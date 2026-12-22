@@ -11,6 +11,11 @@ export type CoreEvent =
   | { is: 'rings'; supported: boolean; capabilities: string }
   | { is: 'goal_answer'; goal: GoalName; code: number | null }
   | { is: 'watch_goal'; goal: GoalName; value: number }
+  | { is: 'nights'; nights: WatchNight[] }
+  | { is: 'workouts'; workouts: WatchWorkout[] }
+  | { is: 'skipped'; what: string; why: string }
+  | { is: 'app_answer'; code: number | null }
+  | { is: 'app_said'; text: string }
   | { is: 'other'; service: number; command: number; body: string }
   | { is: 'failed'; why: string };
 
@@ -23,6 +28,26 @@ export type Sample = {
   heart: number | null;
   spo2: number | null;
   resting: number | null;
+};
+
+/** Times in seconds. Stages are [kind, minutes]: 1 light, 2 REM, 3 deep, 4 awake, 5 nap */
+export type WatchNight = {
+  start: number;
+  end: number;
+  stages: [number, number][];
+  score: number | null;
+  heart: number | null;
+  oxygen: number | null;
+  breaths: number | null;
+  hrv: number | null;
+};
+export type WatchWorkout = {
+  start: number;
+  end: number;
+  kind: number | null;
+  seconds: number | null;
+  calories: number | null;
+  distance: number | null;
 };
 
 export type Output = { frames: string[]; events: CoreEvent[]; timeout: number | null };
@@ -40,7 +65,9 @@ type Request =
     }
   | { do: 'receive'; bytes: string }
   | { do: 'timeout' }
-  | { do: 'sync'; from: number; to: number }
+  | { do: 'sync' | 'sleep' | 'workouts'; from: number; to: number }
+  | { do: 'ping_app' }
+  | { do: 'tell_app'; message: string }
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };
 
 const native = requireNativeModule<{ call(request: string): string }>('StickyCore');

@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { ACTIVITIES, FIRST_EIGHT, span } from '../activities';
 import { average, dayStart, lastDays, moveDay, sum } from '../calc';
-import { minutesOf, useData, type Data } from '../data';
+import { minutesOf, sleepOf, useData, type Data } from '../data';
+import { Night } from '../Night';
 import { Rings } from '../Rings';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, Grid, Head, Label, Section, Touch } from '../ui';
@@ -16,28 +17,36 @@ const METRICS = {
   Calories: { unit: ' kcal', goal: 'move', tint: color.red, dim: '#7a1c1c' },
   Distance: { unit: ' m', goal: null, tint: color.orange, dim: color.orange },
   Water: { unit: ' ml', goal: 'water', tint: color.blue, dim: '#124a86' },
+  Sleep: { unit: '', goal: 'sleep', tint: color.purple, dim: '#3b3480' },
+  Heart: { unit: ' bpm', goal: null, tint: color.red, dim: color.red },
 } as const;
 type Metric = keyof typeof METRICS;
+const FIRST_ROW = ['Steps', 'Calories', 'Distance'] as const;
+const SECOND_ROW = ['Water', 'Sleep', 'Heart'] as const;
+const show = (value: number, metric: Metric) => (metric === 'Sleep' ? span(value) : `${number(value)}${METRICS[metric].unit}`);
 type Bar = { label: string; value: number | null; goal: number };
 
 function valueOf(data: Data, day: string, metric: Metric): number | null {
   if (metric === 'Water') return sum(data.water.filter((glass) => glass.day === day).map((glass) => glass.ml));
-  return data.days[day]?.[metric === 'Steps' ? 'steps' : metric === 'Calories' ? 'calories' : 'distance'] ?? null;
+  if (metric === 'Sleep') return sum(sleepOf(data, day).map((night) => night.asleep));
+  return data.days[day]?.[({ Steps: 'steps', Calories: 'calories', Distance: 'distance', Heart: 'heart' } as const)[metric]] ?? null;
 }
 function goalOf(data: Data, day: string, metric: Metric) {
   const { goal } = METRICS[metric];
+  if (goal === 'sleep') return data.settings.sleep * 60;
   return !goal ? 0 : goal === 'water' ? data.settings.water : (data.days[day]?.goals[goal] ?? 0);
 }
 
 function barsOf(data: Data, period: (typeof PERIODS)[number], day: string, metric: Metric): Bar[] {
   if (period === 'Day') {
-    const column = { Steps: 1, Calories: 2, Distance: 3, Water: 0 }[metric];
+    const column = { Steps: 1, Calories: 2, Distance: 3, Water: 0, Sleep: 0, Heart: 4 }[metric];
+    const add = metric === 'Heart' ? average : sum;
     const minutes = column ? minutesOf(day) : [];
     return Array.from({ length: 24 }, (_, hour) => ({
       label: hour % 6 === 0 ? String(hour) : '',
       goal: 0,
       value: column
-        ? sum(minutes.filter((minute) => Math.floor(minute[0] / 60) === hour).map((minute) => minute[column]))
+        ? add(minutes.filter((minute) => Math.floor(minute[0] / 60) === hour).map((minute) => minute[column]))
         : sum(data.water.filter((glass) => glass.day === day && new Date(glass.time).getHours() === hour).map((glass) => glass.ml)),
     }));
   }
@@ -83,7 +92,7 @@ function Bars({ bars, metric, marks }: { bars: Bar[]; metric: Metric; marks: boo
             ];
           })}
           {goal > 0 && <Line x1={0} x2={width} y1={line} y2={line} stroke="#fff" strokeOpacity={0.45} strokeDasharray="3 4" />}
-          {goal > 0 && <SvgText {...text} x={width} y={line - 5} textAnchor="end">{`goal ${number(goal)}`}</SvgText>}
+          {goal > 0 && <SvgText {...text} x={width} y={line - 5} textAnchor="end">{`goal ${show(goal, metric)}`}</SvgText>}
         </Svg>
       )}
     </View>
@@ -102,7 +111,6 @@ export function History({ open }: { open: Open }) {
   const first = { Day: day, Week: week[0], Month: moveDay(data.today, -29), Year: moveDay(data.today, -364) }[period];
   const last = period === 'Day' ? day : data.today;
   const bars = barsOf(data, period, day, metric);
-  const { unit } = METRICS[metric];
   const shown = period === 'Day' ? valueOf(data, day, metric) : average(bars.map((bar) => bar.value));
 
   const done = data.activity.filter((item) => item.day >= first && item.day <= last);
@@ -143,11 +151,16 @@ export function History({ open }: { open: Open }) {
         <View style={styles.between}>
           <Label>{metric}</Label>
           <Text style={styles.dim}>
-            {shown === null ? 'no data yet' : period === 'Day' ? `${number(shown)}${unit}` : `avg ${number(shown)}${unit} a day`}
+            {shown === null ? 'no data yet' : period === 'Day' ? show(shown, metric) : `avg ${show(shown, metric)} a day`}
           </Text>
         </View>
-        <Bars bars={bars} metric={metric} marks={period === 'Week'} />
-        <Choice options={Object.keys(METRICS) as Metric[]} chosen={metric} onChoose={setMetric} />
+        {period === 'Day' && metric === 'Sleep' ? (
+          sleepOf(data, day).map((night) => <Night key={night.id} night={night} />)
+        ) : (
+          <Bars bars={bars} metric={metric} marks={period === 'Week'} />
+        )}
+        <Choice<Metric> options={FIRST_ROW} chosen={metric} onChoose={setMetric} />
+        <Choice<Metric> options={SECOND_ROW} chosen={metric} onChoose={setMetric} />
       </Card>
       <View style={styles.between}>
         <Section>ACTIVITIES</Section>

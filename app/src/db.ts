@@ -1,7 +1,7 @@
 // The copy on the phone. The server has the main one; `dirty` marks what it has not got yet.
 import { openDatabaseSync } from 'expo-sqlite';
 
-export type Kind = 'day' | 'minutes' | 'water' | 'food' | 'activity' | 'settings';
+export type Kind = 'day' | 'minutes' | 'sleep' | 'water' | 'food' | 'activity' | 'settings';
 export type Stored = { kind: Kind; id: string; data: string | null; updated: number };
 
 const db = openDatabaseSync('stickyshoes.db');
@@ -20,6 +20,10 @@ export const readAll = () =>
 
 export const readOne = (kind: Kind, id: string) =>
   db.getFirstSync<{ data: string | null }>('SELECT data FROM records WHERE kind = ? AND id = ?', [kind, id])?.data ?? null;
+
+/** Also true for what was deleted: that must not come back from the watch */
+export const has = (kind: Kind, id: string) =>
+  db.getFirstSync('SELECT 1 FROM records WHERE kind = ? AND id = ?', [kind, id]) !== null;
 
 /** A change made on this phone */
 export const write = (kind: Kind, id: string, data: string | null) =>

@@ -7,7 +7,7 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-const KINDS: [&str; 6] = ["day", "minutes", "water", "food", "activity", "settings"];
+const KINDS: [&str; 7] = ["day", "minutes", "sleep", "water", "food", "activity", "settings"];
 const PAGE: usize = 200;
 const LARGEST: usize = 256 * 1024;
 const MOST_BYTES: i64 = 300 * 1024 * 1024;

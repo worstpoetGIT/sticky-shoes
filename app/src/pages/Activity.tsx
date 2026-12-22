@@ -81,7 +81,7 @@ export function Activity({ type, close }: { type?: string; close: () => void }) 
           </Grid>
         </>
       )}
-      <Note>Workouts you start on the watch are not read yet. Until then you can add them here.</Note>
+      <Note>Workouts you start on the watch come in by themselves at the next sync.</Note>
     </>
   );
 }

@@ -32,6 +32,18 @@ export function sum(values: (number | null | undefined)[]): number | null {
 const BRISK = 100; // steps a minute
 const MODERATE = 0.64; // of the highest heart rate, 220 minus age
 
+export const average = (values: (number | null | undefined)[]) => {
+  const known = values.filter((value) => value != null);
+  return known.length ? Math.round(known.reduce((total, value) => total + value, 0) / known.length) : null;
+};
+
+/** Heart rate and oxygen of a day. The watch writes 0 for a resting heart rate it does not know yet. */
+export const vitals = (minutes: Minute[]) => ({
+  heart: average(minutes.map((minute) => minute[4] || null)),
+  oxygen: average(minutes.map((minute) => minute[5] || null)),
+  resting: minutes.findLast((minute) => minute[6])?.[6] ?? null,
+});
+
 /**
  * The watch does not hand over its own exercise minutes and standing hours, so these are worked out:
  * minutes of brisk walking or a raised heart rate, and hours with at least one minute of steps.
@@ -62,8 +74,3 @@ export function restingCalories({ born, height, weight, sex }: Profile, year: nu
 
 export const goalsFor = (day: string, goals: { normal: RingGoals; gym: RingGoals }, gymDays: number[]) =>
   gymDays.includes(dayStart(day).getDay()) ? goals.gym : goals.normal;
-
-export const average = (values: (number | null)[]) => {
-  const known = values.filter((value) => value !== null);
-  return known.length ? Math.round(known.reduce((total, value) => total + value, 0) / known.length) : null;
-};

@@ -6,12 +6,16 @@
 use std::collections::VecDeque;
 
 use crate::crypto;
+use crate::files::{self, File};
 use crate::goals::{self, Goal};
 use crate::health::{self, Sample, Totals};
 use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_from_pin};
 use crate::link::{self, Link, SUCCESS};
 use crate::packet::{Packet, Reassembler};
+use crate::sleep::{self, Night};
 use crate::tlv::Tlv;
+use crate::water_app;
+use crate::workouts::{self, Workout};
 
 const SET_TIME: u8 = 0x05;
 const SUPPORTED_COMMANDS: u8 = 0x03;
@@ -86,6 +90,14 @@ pub enum Event {
     GoalsDone,
     /// A goal the watch reported, for example after a change on the watch
     WatchGoal { goal: Goal, value: u64 },
+    Nights(Vec<Night>),
+    Workouts(Vec<Workout>),
+    /// Something the watch would not give. The connection goes on without it.
+    Skipped { what: &'static str, why: String },
+    /// The answer to a ping or message for our watch app: 200 not installed, 201 closed, 202 open,
+    /// 207 received, `None` for silence
+    AppAnswered(Option<u64>),
+    AppSaid(String),
     /// Anything else the watch said, decrypted, for the log
     Other { service: u8, command: u8, body: Vec<u8> },
     Failed(Failure),
@@ -126,6 +138,12 @@ enum Stage {
     Count,
     Samples { index: u64, count: u64, found: Vec<Sample> },
     Goal { sent: Goal, rest: VecDeque<(Goal, u32)> },
+    FileOpen,
+    FileInfo { id: u8, size: usize },
+    FileBlock { file: File, asked: usize, found: Vec<u8> },
+    WorkoutList,
+    Workout { rest: VecDeque<u16>, found: Vec<Workout> },
+    App { sequence: u16 },
     Dead,
 }
 
@@ -138,6 +156,8 @@ pub struct Session {
     support: Support,
     stage: Stage,
     reassembler: Reassembler,
+    /// Number of the last message to our watch app
+    messages: u16,
 }
 
 impl Session {
@@ -150,6 +170,7 @@ impl Session {
             support: Support::default(),
             stage: Stage::Link,
             reassembler: Reassembler::default(),
+            messages: 0,
         };
         let mut out = Output::default();
         if let Err(failure) = session.send(&mut out, link::SERVICE, link::LINK_PARAMS, link::link_request(), 10) {
@@ -183,6 +204,41 @@ impl Session {
         out
     }
 
+    /// Ask for the nights between two Unix times. Only once `Ready`, like the ones below.
+    pub fn sleep(&mut self, from: u32, to: u32) -> Output {
+        self.begin(Stage::FileOpen, files::SERVICE, files::OPEN, files::open_request(sleep::DETAILS, from, to))
+    }
+
+    pub fn workouts(&mut self, from: u32, to: u32) -> Output {
+        self.begin(Stage::WorkoutList, workouts::SERVICE, workouts::LIST, workouts::list_request(from, to))
+    }
+
+    /// Is our watch app open? Huawei says this also opens it.
+    pub fn ping_app(&mut self) -> Output {
+        self.message_app(water_app::PING, &[])
+    }
+
+    pub fn tell_app(&mut self, message: &str) -> Output {
+        self.message_app(water_app::DATA, message.as_bytes())
+    }
+
+    fn message_app(&mut self, kind: u8, data: &[u8]) -> Output {
+        self.messages = self.messages % 32_000 + 1;
+        let request = water_app::request(kind, self.messages, data);
+        self.begin(Stage::App { sequence: self.messages }, water_app::SERVICE, water_app::MESSAGE, request)
+    }
+
+    fn begin(&mut self, stage: Stage, service: u8, command: u8, request: Tlv) -> Output {
+        let mut out = Output::default();
+        if matches!(self.stage, Stage::Ready) {
+            self.stage = stage;
+            if let Err(failure) = self.send(&mut out, service, command, request, 6) {
+                self.fail(&mut out, failure);
+            }
+        }
+        out
+    }
+
     pub fn receive(&mut self, bytes: &[u8]) -> Output {
         let mut out = Output::default();
         for result in self.reassembler.feed(bytes) {
@@ -210,6 +266,14 @@ impl Session {
         }
         let result = match self.stage {
             Stage::Ready | Stage::Dead => Ok(()),
+            Stage::App { .. } => {
+                self.settle(&mut out, Event::AppAnswered(None));
+                Ok(())
+            }
+            Stage::FileOpen | Stage::FileInfo { .. } | Stage::FileBlock { .. } | Stage::WorkoutList | Stage::Workout { .. } => {
+                self.skip(&mut out, "no answer");
+                Ok(())
+            }
             // Some watches apply the setup status without ever answering
             Stage::SetupStatus => {
                 self.ready(&mut out);
@@ -229,6 +293,18 @@ impl Session {
         out.events.push(Event::Failed(failure));
     }
 
+    /// Done with something the app asked for
+    fn settle(&mut self, out: &mut Output, event: Event) {
+        self.stage = Stage::Ready;
+        out.timeout = None;
+        out.events.push(event);
+    }
+
+    fn skip(&mut self, out: &mut Output, why: impl Into<String>) {
+        let what = self.waiting_for();
+        self.settle(out, Event::Skipped { what, why: why.into() });
+    }
+
     fn waiting_for(&self) -> &'static str {
         match self.stage {
             Stage::Link => "link parameters",
@@ -244,6 +320,9 @@ impl Session {
             Stage::Totals { .. } => "today's totals",
             Stage::Count | Stage::Samples { .. } => "health records",
             Stage::Goal { .. } => "goal",
+            Stage::FileOpen | Stage::FileInfo { .. } | Stage::FileBlock { .. } => "sleep",
+            Stage::WorkoutList | Stage::Workout { .. } => "workouts",
+            Stage::App { .. } => "watch app",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
@@ -264,11 +343,22 @@ impl Session {
             Stage::Count => (health::SERVICE, health::SAMPLE_COUNT),
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
             Stage::Goal { .. } => (goals::SERVICE, goals::CONFIG),
-            Stage::Ready | Stage::Dead => return None,
+            Stage::FileOpen => (files::SERVICE, files::OPEN),
+            Stage::FileInfo { .. } => (files::SERVICE, files::INFO),
+            Stage::FileBlock { .. } => (files::SERVICE, files::BLOCK),
+            Stage::WorkoutList => (workouts::SERVICE, workouts::LIST),
+            Stage::Workout { .. } => (workouts::SERVICE, workouts::TOTALS),
+            // Messages of apps are sorted out before anyone asks what is expected
+            Stage::App { .. } | Stage::Ready | Stage::Dead => return None,
         })
     }
 
     fn handle(&mut self, packet: &Packet, out: &mut Output) -> Result<(), Failure> {
+        match (packet.service, packet.command) {
+            (water_app::SERVICE, water_app::MESSAGE) => return self.app_message(packet, out),
+            (files::SERVICE, files::BLOCK) => return self.file_piece(packet, out),
+            _ => {}
+        }
         let asked = self.expected() == Some((packet.service, packet.command));
         let phone_info = (packet.service, packet.command) == (link::SERVICE, PHONE_INFO);
         if !asked && !phone_info {
@@ -294,6 +384,85 @@ impl Session {
         }
     }
 
+    fn app_message(&mut self, packet: &Packet, out: &mut Output) -> Result<(), Failure> {
+        let Ok(message) = self.open(packet) else { return Ok(()) };
+        if let Stage::App { sequence } = self.stage
+            && message.int(0x01) != Some(u64::from(water_app::DATA))
+            && message.int(0x02) == Some(u64::from(sequence))
+        {
+            // One byte from some watches, four from others
+            let code = message.int(0x08).map(|code| code & 0xFF);
+            self.settle(out, Event::AppAnswered(code));
+            return Ok(());
+        }
+        if self.session_key.is_none() {
+            return Ok(());
+        }
+        if let Some(answer) = water_app::answer(&message) {
+            self.send_aside(out, water_app::SERVICE, water_app::MESSAGE, answer)?;
+        }
+        match water_app::text(&message) {
+            Some(text) => out.events.push(Event::AppSaid(text)),
+            None => self.overheard(packet, out),
+        }
+        Ok(())
+    }
+
+    fn file_piece(&mut self, packet: &Packet, out: &mut Output) -> Result<(), Failure> {
+        let stage = std::mem::replace(&mut self.stage, Stage::Ready);
+        let Stage::FileBlock { file, asked, mut found } = stage else {
+            self.stage = stage;
+            return Ok(()); // late, after we gave up on it
+        };
+        let opened = match (&self.session_key, &self.link) {
+            (Some(key), Some(link)) if packet.body.starts_with(&[0x7C, 0x01, 0x01]) => {
+                Tlv::parse(&packet.body).ok().and_then(|body| link::open_bytes(&body, key, link).ok().flatten())
+            }
+            _ => Some(packet.body.clone()),
+        };
+        let part = opened.as_deref().and_then(files::piece).filter(|(id, _)| *id == file.id);
+        let Some((_, data)) = part else {
+            self.stage = Stage::FileBlock { file, asked, found };
+            self.skip(out, "an unreadable piece");
+            return Ok(());
+        };
+        found.extend_from_slice(data);
+        if found.len() < asked {
+            out.timeout = Some(file.patience);
+            self.stage = Stage::FileBlock { file, asked, found };
+            return Ok(());
+        }
+        self.next_block(out, file, found)
+    }
+
+    fn next_block(&mut self, out: &mut Output, file: File, found: Vec<u8>) -> Result<(), Failure> {
+        if found.len() >= file.size {
+            self.send(out, files::SERVICE, files::DONE, files::done_request(file.id), 5)?;
+            self.settle(out, Event::Nights(sleep::nights(&found)));
+            return Ok(());
+        }
+        let request = files::block_request(&file, sleep::DETAILS, found.len());
+        if file.plain {
+            let packet = Packet { service: files::SERVICE, command: files::ASK_BLOCK, body: request.serialize() };
+            out.frames.push(packet.serialize());
+            out.timeout = Some(file.patience);
+        } else {
+            self.send(out, files::SERVICE, files::ASK_BLOCK, request, file.patience)?;
+        }
+        let asked = file.size.min(found.len() + file.block);
+        self.stage = Stage::FileBlock { file, asked, found };
+        Ok(())
+    }
+
+    fn next_workout(&mut self, out: &mut Output, mut rest: VecDeque<u16>, found: Vec<Workout>) -> Result<(), Failure> {
+        let Some(number) = rest.pop_front() else {
+            self.settle(out, Event::Workouts(found));
+            return Ok(());
+        };
+        self.stage = Stage::Workout { rest, found };
+        self.send(out, workouts::SERVICE, workouts::TOTALS, workouts::totals_request(number), 6)
+    }
+
     /// The watch talks about many things nobody asked for. None of it may end the connection.
     fn overheard(&self, packet: &Packet, out: &mut Output) {
         let Ok(body) = self.open(packet) else { return };
@@ -310,7 +479,14 @@ impl Session {
         let stage = std::mem::replace(&mut self.stage, Stage::Dead);
         // HiChain reads its own error codes; the negotiation reply uses 0x7F for the pairing type
         if let Some(code) = code
-            && !matches!(stage, Stage::Chain(..) | Stage::Negotiate | Stage::Goal { .. })
+            && matches!(stage, Stage::FileOpen | Stage::FileInfo { .. } | Stage::WorkoutList)
+        {
+            self.stage = stage;
+            self.skip(out, format!("code {code}"));
+            return Ok(());
+        }
+        if let Some(code) = code
+            && !matches!(stage, Stage::Chain(..) | Stage::Negotiate | Stage::Goal { .. } | Stage::Workout { .. })
         {
             self.stage = stage;
             return Err(Failure::Rejected(self.waiting_for(), code));
@@ -404,7 +580,36 @@ impl Session {
                 out.events.extend(goals::read(&reply).into_iter().map(|(goal, value)| Event::WatchGoal { goal, value }));
                 self.next_goal(out, rest)
             }
-            Stage::Ready | Stage::Dead => Ok(()),
+            Stage::FileOpen => match files::opened(&reply) {
+                Some((id, size)) if size > 0 => {
+                    self.stage = Stage::FileInfo { id, size };
+                    self.send(out, files::SERVICE, files::INFO, files::info_request(id), 8)
+                }
+                Some((id, _)) => {
+                    self.send(out, files::SERVICE, files::DONE, files::done_request(id), 5)?;
+                    self.settle(out, Event::Nights(Vec::new()));
+                    Ok(())
+                }
+                None => {
+                    self.stage = Stage::FileOpen;
+                    self.skip(out, "nothing stored");
+                    Ok(())
+                }
+            },
+            Stage::FileInfo { id, size } => match files::info(id, size, &reply) {
+                Some(file) => self.next_block(out, file, Vec::new()),
+                None => {
+                    self.stage = Stage::FileOpen;
+                    self.skip(out, "no block size");
+                    Ok(())
+                }
+            },
+            Stage::WorkoutList => self.next_workout(out, workouts::list(&reply).into(), Vec::new()),
+            Stage::Workout { rest, mut found } => {
+                found.extend(workouts::totals(&reply));
+                self.next_workout(out, rest, found)
+            }
+            Stage::FileBlock { .. } | Stage::App { .. } | Stage::Ready | Stage::Dead => Ok(()),
         }
     }
 
@@ -497,14 +702,19 @@ impl Session {
                 _ => answer.with(tag, [0x00]),
             };
         }
-        // Sent on the side: the timeout of whatever we are waiting for stays as it is
+        self.send_aside(out, link::SERVICE, PHONE_INFO, answer)
+    }
+
+    /// The timeout of whatever we are waiting for stays as it is
+    fn send_aside(&mut self, out: &mut Output, service: u8, command: u8, body: Tlv) -> Result<(), Failure> {
         let waiting = out.timeout;
-        self.send(out, link::SERVICE, PHONE_INFO, answer, 10)?;
+        self.send(out, service, command, body, 0)?;
         out.timeout = waiting;
         Ok(())
     }
 
-    /// Encrypts once a session key exists. Pairing messages are never encrypted, and may be sliced.
+    /// Encrypts once a session key exists. Pairing messages are never encrypted. They and messages
+    /// to our watch app are long, so those are sliced.
     fn send(&mut self, out: &mut Output, service: u8, command: u8, body: Tlv, seconds: u64) -> Result<(), Failure> {
         let pairing = service == link::SERVICE && command == link::HICHAIN;
         let body = match (&self.session_key, &self.link) {
@@ -512,7 +722,7 @@ impl Session {
             _ => body,
         };
         let packet = Packet { service, command, body: body.serialize() };
-        if pairing {
+        if pairing || service == water_app::SERVICE {
             let slice = self.link.map_or(0xF4, |link| link.slice_size as usize).min(self.config.max_write);
             out.frames.extend(packet.serialize_sliced(slice));
         } else {

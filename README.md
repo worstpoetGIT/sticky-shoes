@@ -7,14 +7,15 @@ A small fitness and water tracker: rings, steps, distance, calories, sleep and w
 
 React Native screens (TypeScript), a Rust core for the watch and a Rust server for the data.
 
-**Status:** the watch edition for iPhone. Pairing and reading the day work with a real Watch Fit 4. Sending goals
-to a real watch is not confirmed yet. Sleep and workouts are not read from the watch, and exercise minutes and
-standing hours are estimates made from steps and heart rate.
+**Status:** the watch edition for iPhone. Pairing and reading the day work with a real Watch Fit 4. Sending goals,
+reading sleep and workouts, and sharing water with the watch app are written and tested against a simulated watch,
+not yet confirmed on a real one. Exercise minutes and standing hours are estimates made from steps and heart rate.
 
 ## Layout
 
 - `core`: the watch protocol in Rust, with no Bluetooth or timers in it. `cd core && cargo test`
 - `app`: the app. `cd app && npm ci && npm run check`
+- `watch-app`: the list of drinks of the water app on the watch, and how it stays equal to the phone's
 - `server`: accounts and storage (axum, SQLite). `cd server && cargo test`
 - `app/modules/sticky-core`: the small Swift module between the two
 
@@ -33,8 +34,8 @@ The Huawei account ID and the pairing key stay in the iPhone's Keychain and neve
 
 AGPL-3.0. The Huawei watch protocol in `core` is a Rust port of code from
 [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios), which is itself
-ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). Ring goals are ported from
-Gadgetbridge directly.
+ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). Ring goals,
+sleep and workouts are ported from Gadgetbridge directly.
 Unofficial: not affiliated with or endorsed by Huawei.
 
 The app icon (`app/assets/icon.png`) was drawn by [worstpoetGIT](https://github.com/worstpoetGIT). All rights reserved:

@@ -4,10 +4,14 @@
 
 pub mod crypto;
 pub mod ffi;
+pub mod files;
 pub mod goals;
 pub mod health;
 pub mod hichain;
 pub mod link;
 pub mod packet;
 pub mod session;
+pub mod sleep;
 pub mod tlv;
+pub mod water_app;
+pub mod workouts;

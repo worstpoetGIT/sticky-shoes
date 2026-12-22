@@ -2,11 +2,12 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, lastDays } from './calc';
 import { core, type CoreEvent, type GoalName, type Output, type Sample } from './core';
-import { getData, minutesOf, reload, saveDay, todaysGoals } from './data';
+import { getData, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkouts, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import { accountId, deviceId, isAccountId, saveWatchKey, watchKey } from './store';
+import { read as readDrinks, talk } from './wrist';
 
 const SERVICE = 'FE86';
 const WRITE = 'FE01';
@@ -19,6 +20,8 @@ type WatchState = {
   message: string;
   battery: number | null;
   syncedAt: Date | null;
+  /** Why the water on the watch and here may differ, or empty */
+  water: string;
 };
 
 let state: WatchState = {
@@ -26,6 +29,7 @@ let state: WatchState = {
   message: 'Not connected',
   battery: null,
   syncedAt: noted('synced_at') ? new Date(Number(noted('synced_at'))) : null,
+  water: '',
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<WatchState>) => {
@@ -52,7 +56,10 @@ const seconds = (time = Date.now()) => Math.floor(time / 1000);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const FRESH = 10 * 60_000;
-const DAYS_BACK = 7;
+const DAYS_BACK = 14;
+const DAY = 86_400;
+/** How far the first sync looks for days the watch kept from before */
+const FIRST_LOOK = 45;
 
 /** When the app opens: only with a watch that was paired before, and not every few minutes */
 export async function syncIfStale() {
@@ -133,9 +140,11 @@ function plan() {
   reload(); // it may be a new day since the last look
   const { today, days } = getData();
   const last = minutesOf(today).at(-1)?.[0] ?? 0;
-  pieces = lastDays(today, DAYS_BACK)
+  // Version 0.2 looked back 7 days. Look once more, further, also at days that came back empty.
+  const first = !noted('first_look');
+  pieces = lastDays(today, first ? FIRST_LOOK : DAYS_BACK)
     .reverse()
-    .filter((day) => day === today || !days[day]?.full)
+    .filter((day) => day === today || !days[day]?.full || (first && days[day].steps === null))
     .map((day) =>
       day === today
         ? { day, from: seconds(dayStart(day).getTime()) + Math.max(0, last - 10) * 60, to: seconds(), full: false }
@@ -145,10 +154,47 @@ function plan() {
 
 function readNext() {
   const piece = pieces[0];
-  if (!piece) return finish();
-  const name = dayStart(piece.day).toLocaleDateString('en', { weekday: 'long' });
+  if (!piece) {
+    note('first_look', '1');
+    return readSleep();
+  }
+  const name = dayStart(piece.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   set({ phase: 'busy', message: piece.full ? `Reading ${name}…` : 'Reading today…' });
   run(() => core({ do: 'sync', from: piece.from, to: piece.to }));
+}
+
+/** From a few days before the last time, because the watch may finish a night later */
+const since = (key: string) => (noted(key) ? Number(noted(key)) - 3 * DAY : seconds() - FIRST_LOOK * DAY);
+
+function readSleep() {
+  set({ message: 'Reading your sleep…' });
+  run(() => core({ do: 'sleep', from: since('sleep_read'), to: seconds() }));
+}
+
+function readWorkouts() {
+  set({ message: 'Reading your workouts…' });
+  run(() => core({ do: 'workouts', from: since('workouts_read'), to: seconds() }));
+}
+
+let talking: ReturnType<typeof talk> | null = null;
+
+function bringWaterTogether() {
+  set({ message: 'Syncing water…' });
+  talking = talk({
+    ping: () => run(() => core({ do: 'ping_app' })),
+    tell: (message) => run(() => core({ do: 'tell_app', message })),
+    save: saveDrinks,
+    today: () => {
+      const { today, water, settings } = getData();
+      return { day: today, goal: settings.water, bottle: settings.bottle, drinks: water.filter((drink) => drink.day === today) };
+    },
+    done: (problem) => {
+      log(problem ? `✗ Water: ${problem}` : '✓ Water is the same on both');
+      set({ water: problem });
+      finish();
+    },
+  });
+  talking.start();
 }
 
 function finish() {
@@ -180,6 +226,8 @@ export const release = () => stop('Not connected', false);
 function stop(message: string, failed: boolean) {
   attempt++;
   clearTimeout(timer);
+  talking?.stop();
+  talking = null;
   pieces = [];
   totals = null;
   manager.stopDeviceScan().catch(() => {});
@@ -331,6 +379,34 @@ function handle(event: CoreEvent) {
       // The app decides: when it wants something else, it says so at the next sync
       note('sent_goals', JSON.stringify({ ...sentGoals(), [event.goal]: event.value }));
       return log(`⌚ Goal on the watch: ${event.goal} ${event.value} ${UNITS[event.goal]}`);
+    case 'nights':
+      clearTimeout(timer);
+      log(`✓ Sleep: ${event.nights.length} night(s)`);
+      for (const { start, end, score, stages } of event.nights)
+        log(`  ${new Date(start * 1000).toLocaleString('en-GB')} to ${new Date(end * 1000).toLocaleTimeString('en-GB')}, score ${score}, ${stages.length} stages`);
+      saveNights(event.nights);
+      if (event.nights.length) note('sleep_read', String(seconds()));
+      return readWorkouts();
+    case 'workouts':
+      clearTimeout(timer);
+      log(`✓ Workouts: ${JSON.stringify(event.workouts)}`);
+      saveWorkouts(event.workouts);
+      note('workouts_read', String(seconds()));
+      return bringWaterTogether();
+    case 'skipped':
+      clearTimeout(timer);
+      log(`✗ No ${event.what}: ${event.why}`);
+      return event.what === 'sleep' ? readWorkouts() : bringWaterTogether();
+    case 'app_answer':
+      clearTimeout(timer);
+      log(`⌚ Water app answered ${event.code}`);
+      return talking?.answered(event.code);
+    case 'app_said':
+      log(`⌚ Water app: ${event.text}`);
+      // Before its turn: kept here now, and confirmed when the water is brought together
+      if (talking) talking.heard(event.text);
+      else saveDrinks(readDrinks(event.text)?.e ?? []);
+      return;
     case 'other': {
       const battery = /22706F77657256616C7565223A((?:3\d)+)/.exec(event.body); // "powerValue":87
       if (battery) set({ battery: Number(battery[1].replace(/3(\d)/g, '$1')) });

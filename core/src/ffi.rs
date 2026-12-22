@@ -1,6 +1,7 @@
 //! The door between the app and the core: one C function, JSON in, JSON out.
 //!
-//! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "device_id", ...}`.
+//! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "workouts" |
+//! "ping_app" | "tell_app" | "device_id", ...}`.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -13,6 +14,8 @@ use serde_json::{Value, json};
 use crate::goals::Goal;
 use crate::health::Sample;
 use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
+use crate::sleep::Night;
+use crate::workouts::Workout;
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
@@ -65,9 +68,21 @@ fn call(request: &[u8]) -> Value {
             None => error("no bytes"),
         },
         "timeout" => output(session.timed_out()),
-        "sync" => match (number("from"), number("to")) {
-            (Some(from), Some(to)) => output(session.sync(from as u32, to as u32)),
+        "sync" | "sleep" | "workouts" => match (number("from"), number("to")) {
+            (Some(from), Some(to)) => {
+                let (from, to) = (from as u32, to as u32);
+                output(match action {
+                    "sleep" => session.sleep(from, to),
+                    "workouts" => session.workouts(from, to),
+                    _ => session.sync(from, to),
+                })
+            }
             _ => error("no times"),
+        },
+        "ping_app" => output(session.ping_app()),
+        "tell_app" => match request["message"].as_str() {
+            Some(message) => output(session.tell_app(message)),
+            None => error("no message"),
         },
         "goals" => {
             let wanted = |goal: Goal| Some((goal, u32::try_from(request["goals"][goal.name()].as_u64()?).ok()?));
@@ -120,6 +135,11 @@ fn event(event: &Event) -> Value {
         Event::GoalAnswered { goal, code } => json!({ "is": "goal_answer", "goal": goal.name(), "code": code }),
         Event::GoalsDone => json!({ "is": "goals_done" }),
         Event::WatchGoal { goal, value } => json!({ "is": "watch_goal", "goal": goal.name(), "value": value }),
+        Event::Nights(nights) => json!({ "is": "nights", "nights": nights.iter().map(night).collect::<Vec<_>>() }),
+        Event::Workouts(all) => json!({ "is": "workouts", "workouts": all.iter().map(workout).collect::<Vec<_>>() }),
+        Event::Skipped { what, why } => json!({ "is": "skipped", "what": what, "why": why }),
+        Event::AppAnswered(code) => json!({ "is": "app_answer", "code": code }),
+        Event::AppSaid(text) => json!({ "is": "app_said", "text": text }),
         Event::Other { service, command, body } => {
             json!({ "is": "other", "service": service, "command": command, "body": hex(body) })
         }
@@ -131,6 +151,20 @@ fn sample(sample: &Sample) -> Value {
     json!({
         "time": sample.time, "steps": sample.steps, "calories": sample.calories, "distance": sample.distance,
         "heart": sample.heart_rate, "spo2": sample.spo2, "resting": sample.resting_heart_rate,
+    })
+}
+
+fn night(night: &Night) -> Value {
+    json!({
+        "start": night.start, "end": night.end, "stages": night.stages, "score": night.score,
+        "heart": night.heart, "oxygen": night.oxygen, "breaths": night.breaths, "hrv": night.hrv,
+    })
+}
+
+fn workout(workout: &Workout) -> Value {
+    json!({
+        "start": workout.start, "end": workout.end, "kind": workout.kind, "seconds": workout.seconds,
+        "calories": workout.calories, "distance": workout.distance,
     })
 }
 

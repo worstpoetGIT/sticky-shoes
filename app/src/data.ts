@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import {
-  calorieScale, dayId, goalsFor, mergeMinutes, restingCalories, summary,
+  calorieScale, dayId, goalsFor, mergeMinutes, restingCalories, summary, vitals,
   type Minute, type Profile, type RingGoals,
 } from './calc';
-import type { Sample } from './core';
-import { note, noted, readAll, readOne, wipe, write, type Kind } from './db';
+import { activityFromWatch } from './activities';
+import type { Sample, WatchNight, WatchWorkout } from './core';
+import { has, note, noted, readAll, readOne, wipe, write, type Kind } from './db';
 import { log } from './log';
+import type { Drink } from './wrist';
 
 export type Day = {
   steps: number | null;
@@ -13,11 +15,16 @@ export type Day = {
   distance: number | null;
   exercise: number | null;
   stand: number | null;
+  heart?: number | null;
+  resting?: number | null;
+  oxygen?: number | null;
   /** The goals of that day, so that later changes do not rewrite the past */
   goals: RingGoals;
   /** Read after the day had ended, so there is nothing more to get */
   full: boolean;
 };
+/** Belongs to the day it ended on. `asleep` leaves out the minutes awake. */
+export type Night = WatchNight & { day: string; asleep: number };
 export type Water = { day: string; time: number; ml: number };
 export type Food = { day: string; time: number; name: string; calories: number };
 export type Activity = { day: string; time: number; type: string; minutes: number; km: number; calories: number };
@@ -46,6 +53,7 @@ const START: Settings = {
 export type Data = {
   today: string;
   days: Record<string, Day>;
+  sleep: With<Night>[];
   water: With<Water>[];
   food: With<Food>[];
   activity: With<Activity>[];
@@ -53,17 +61,27 @@ export type Data = {
 };
 
 function load(): Data {
-  const all: Data = { today: dayId(new Date()), days: {}, water: [], food: [], activity: [], settings: START };
+  const all: Data = { today: dayId(new Date()), days: {}, sleep: [], water: [], food: [], activity: [], settings: START };
   for (const { kind, id, data } of readAll()) {
     const value = JSON.parse(data!);
     if (kind === 'day') all.days[id] = value;
     else if (kind === 'settings') all.settings = { ...START, ...value };
-    else if (kind !== 'minutes') all[kind].push({ ...value, id });
+    else if (kind === 'sleep' || kind === 'water' || kind === 'food' || kind === 'activity') all[kind].push({ ...value, id });
   }
   for (const list of [all.water, all.food, all.activity]) list.sort((a, b) => a.time - b.time);
+  all.sleep.sort((a, b) => a.start - b.start);
   return all;
 }
 
+/** Days saved by version 0.2 have no heart rate or oxygen, but their minutes do */
+function upgrade() {
+  if (noted('vitals')) return;
+  for (const { kind, id, data } of readAll())
+    if (kind === 'day') write('day', id, JSON.stringify({ ...JSON.parse(data!), ...vitals(minutesOf(id)) }));
+  note('vitals', '1');
+}
+
+upgrade();
 let data = load();
 const listeners = new Set<() => void>();
 let changed = () => {};
@@ -109,7 +127,9 @@ export function saveSettings(change: Partial<Settings>) {
   changed();
 }
 
-export const minutesOf = (day: string): Minute[] => JSON.parse(readOne('minutes', day) ?? '[]');
+export function minutesOf(day: string): Minute[] {
+  return JSON.parse(readOne('minutes', day) ?? '[]');
+}
 
 /** Minutes read from the watch. `totals` is what the watch itself says, which it only does for today. */
 export function saveDay(
@@ -137,10 +157,59 @@ export function saveDay(
   const calories = scale && counted.calories !== null ? Math.round(counted.calories * scale) : null;
   const goals = data.days[day]?.goals ?? goalsFor(day, settings.goals, settings.gymDays);
   write('minutes', day, JSON.stringify(minutes));
-  write('day', day, JSON.stringify({ ...counted, calories, ...totals, goals, full } satisfies Day));
+  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...totals, goals, full } satisfies Day));
   reload();
   changed();
 }
+
+export function saveNights(nights: WatchNight[]) {
+  for (const night of nights) {
+    const id = `night-${night.start}`;
+    const awake = night.stages.filter(([kind]) => kind === 4).reduce((total, [, minutes]) => total + minutes, 0);
+    const text = JSON.stringify({
+      ...night,
+      day: dayId(new Date(night.end * 1000)),
+      asleep: Math.round((night.end - night.start) / 60) - awake,
+    } satisfies Night);
+    // The watch may correct a night it had already given
+    for (const old of data.sleep)
+      if (old.id !== id && old.start < night.end && old.end > night.start) write('sleep', old.id, null);
+    if (readOne('sleep', id) !== text) write('sleep', id, text);
+  }
+  reload();
+  changed();
+}
+
+export function saveWorkouts(workouts: WatchWorkout[]) {
+  for (const { start, end, kind, seconds, calories, distance } of workouts) {
+    const id = `watch-${start}`;
+    if (has('activity', id)) continue;
+    write('activity', id, JSON.stringify({
+      day: dayId(new Date(start * 1000)),
+      time: start * 1000,
+      type: activityFromWatch(kind),
+      minutes: Math.max(1, Math.round((seconds ?? end - start) / 60)),
+      km: Math.round((distance ?? 0) / 10) / 100,
+      calories: calories ?? 0,
+    } satisfies Activity));
+  }
+  reload();
+  changed();
+}
+
+/** Drinks logged on the watch, or taken back there */
+export function saveDrinks(drinks: Drink[]) {
+  for (const [id, ml, time, gone] of drinks) {
+    if (gone) {
+      if (readOne('water', id)) write('water', id, null);
+    } else if (!has('water', id))
+      write('water', id, JSON.stringify({ day: dayId(new Date(time * 1000)), time: time * 1000, ml } satisfies Water));
+  }
+  reload();
+  changed();
+}
+
+export const sleepOf = ({ sleep }: Data, day: string) => sleep.filter((night) => night.day === day);
 
 export const todaysGoals = () => goalsFor(data.today, data.settings.goals, data.settings.gymDays);
 

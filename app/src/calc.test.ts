@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, calorieScale, goalsFor, lastDays, mergeMinutes, moveDay, restingCalories, summary, type Minute } from './calc.ts';
+import { average, calorieScale, goalsFor, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute } from './calc.ts';
 
 test('days cross months, years and the change of the clocks', () => {
   assert.equal(moveDay('2026-12-31', 1), '2027-01-01');
@@ -38,4 +38,10 @@ test('goals, resting calories and averages', () => {
   assert.equal(restingCalories({ born: 0, height: 180, weight: 80, sex: 'male' }, 2026), null);
   assert.equal(average([10, null, 20]), 15);
   assert.equal(average([null]), null);
+});
+
+test('a resting heart rate of 0 is not a heart rate', () => {
+  const minutes: Minute[] = [[1, null, null, null, 60, 97, 58], [2, null, null, null, 70, null, 0], [3, 5, null, null, null, null, null]];
+  assert.deepEqual(vitals(minutes), { heart: 65, oxygen: 97, resting: 58 });
+  assert.deepEqual(vitals([]), { heart: null, oxygen: null, resting: null });
 });

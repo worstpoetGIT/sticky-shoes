@@ -28,6 +28,9 @@ struct Watch {
     session_key: Option<Vec<u8>>,
     asked: Vec<(u8, u8)>,
     goals: Vec<(Goal, u64)>,
+    told: Vec<Tlv>,
+    /// Sends file blocks without encryption, as some watches do
+    plain: bool,
 }
 
 impl Watch {
@@ -39,7 +42,10 @@ impl Watch {
     fn reply(&mut self, frames: &[Vec<u8>]) -> Vec<u8> {
         let packets: Vec<Packet> =
             frames.iter().flat_map(|frame| self.reassembler.feed(frame)).map(Result::unwrap).collect();
-        let [packet] = packets.as_slice() else { panic!("one request at a time, got {}", packets.len()) };
+        packets.iter().flat_map(|packet| self.reply_to(packet)).collect()
+    }
+
+    fn reply_to(&mut self, packet: &Packet) -> Vec<u8> {
         self.asked.push((packet.service, packet.command));
         let mut request = Tlv::parse(&packet.body).unwrap();
         let encrypted = request.value(0x7E).is_some();
@@ -48,12 +54,38 @@ impl Watch {
         {
             request = link::open(request, key, &Self::link()).unwrap();
         }
+        if (packet.service, packet.command) == (0x2C, 0x04) {
+            assert_eq!(encrypted, !self.plain);
+            return self.block(&request);
+        }
+        if (packet.service, packet.command) == (0x2C, 0x06) {
+            return Vec::new();
+        }
         let answer = self.answer(packet.service, packet.command, &request);
         let answer = match &self.session_key {
             Some(key) if encrypted => link::seal(&answer, key, &Self::link()).unwrap(),
             _ => answer,
         };
         Packet { service: packet.service, command: packet.command, body: answer.serialize() }.serialize()
+    }
+
+    /// A block of the sleep file in pieces of 50 bytes
+    fn block(&self, request: &Tlv) -> Vec<u8> {
+        let (at, size) = (request.int(0x02).unwrap() as usize, request.int(0x03).unwrap() as usize);
+        sleep::tests::file()[at..at + size]
+            .chunks(50)
+            .flat_map(|chunk| {
+                let raw = [&[9, 0, 0, 0, 0, 0][..], chunk].concat();
+                let body = if self.plain {
+                    raw
+                } else {
+                    let key = self.session_key.as_ref().unwrap();
+                    let sealed = crypto::gcm_seal(key, &[5; 16], &raw, &[]).unwrap();
+                    Tlv::new().with(0x7C, [1]).with(0x7D, [5; 16]).with(0x7E, sealed).serialize()
+                };
+                Packet { service: 0x2C, command: 0x05, body }.serialize()
+            })
+            .collect()
     }
 
     fn answer(&mut self, service: u8, command: u8, request: &Tlv) -> Tlv {
@@ -85,6 +117,35 @@ impl Watch {
                 let entry = Tlv::new().with(0x05, [1]).with(0x06, [0x02, 0x00, 0x50]).serialize();
                 let container = Tlv::new().with(0x03, 6000u32.to_be_bytes()).with(0x84, entry);
                 Tlv::new().with(0x81, container.serialize())
+            }
+            (0x2C, 0x01) => {
+                let size = sleep::tests::file().len() as u32;
+                Tlv::new().with(0x02, [0x16]).with(0x03, [9]).with(0x04, size.to_be_bytes())
+            }
+            (0x2C, 0x03) => {
+                let info = Tlv::new().with(0x01, [9]).with(0x02, [10]).with(0x04, 120u32.to_be_bytes());
+                info.with(0x05, [self.plain.into()])
+            }
+            (0x17, 0x07) => {
+                let entry = |number: u8| Tlv::new().with(0x06, [0, number]).with(0x07, [0, number]).serialize();
+                let list = Tlv::new().with(0x02, [0, 2]).with(0x85, entry(1)).with(0x85, entry(2)).with(0x85, entry(0));
+                Tlv::new().with(0x81, list.serialize())
+            }
+            (0x17, 0x08) if request.nested(0x81).unwrap().int(0x02) == Some(1) => Tlv::new().with(0x7F, [1]),
+            (0x17, 0x08) => {
+                let totals = Tlv::new()
+                    .with(0x04, 6000u32.to_be_bytes())
+                    .with(0x05, 7800u32.to_be_bytes())
+                    .with(0x06, 210u32.to_be_bytes())
+                    .with(0x07, [0xFF; 4])
+                    .with(0x12, 1750u32.to_be_bytes())
+                    .with(0x14, [140]);
+                Tlv::new().with(0x81, totals.serialize())
+            }
+            (0x34, 0x01) => {
+                self.told.push(request.clone());
+                let code = if request.int(0x01) == Some(1) { 202 } else { 207 };
+                Tlv::new().with(0x01, [3]).with(0x02, request.value(0x02).unwrap()).with(0x08, [code])
             }
             (0x37, 0x01) => {
                 self.goals.extend(goals::read(request));
@@ -233,4 +294,63 @@ fn a_goal_changed_on_the_watch_is_reported() {
     let body = link::seal(&message, watch.session_key.as_ref().unwrap(), &Watch::link()).unwrap();
     let packet = Packet { service: 0x37, command: 0x01, body: body.serialize() };
     assert_eq!(session.receive(&packet.serialize()).events, [Event::WatchGoal { goal: Goal::Move, value: 610 }]);
+}
+
+#[test]
+fn a_night_is_read_in_blocks() {
+    for plain in [false, true] {
+        let (mut session, mut watch) = connected();
+        watch.plain = plain;
+        let out = session.sleep(1, 2);
+        let events = run(&mut session, &mut watch, out);
+        let [Event::Nights(nights)] = events.as_slice() else { panic!("{events:?}") };
+        assert_eq!((nights.len(), nights[0].score), (1, Some(82)));
+        assert!(watch.asked.iter().filter(|asked| **asked == (0x2C, 0x04)).count() > 1);
+        let out = session.sync(6000, 9000);
+        assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+    }
+}
+
+#[test]
+fn a_watch_without_sleep_goes_on() {
+    let (mut session, mut watch) = connected();
+    session.sleep(1, 2);
+    let skipped = Event::Skipped { what: "sleep", why: "no answer".into() };
+    assert_eq!(session.timed_out().events, [skipped]);
+    let out = session.workouts(1, 2);
+    let events = run(&mut session, &mut watch, out);
+    let expected = Workout {
+        start: 6000,
+        end: 7800,
+        kind: Some(140),
+        seconds: Some(1750),
+        calories: Some(210),
+        distance: None,
+    };
+    assert_eq!(events, [Event::Workouts(vec![expected])]);
+}
+
+#[test]
+fn talks_with_the_watch_app() {
+    let (mut session, mut watch) = connected();
+    let out = session.ping_app();
+    assert_eq!(run(&mut session, &mut watch, out), [Event::AppAnswered(Some(202))]);
+    let long = "x".repeat(900);
+    let out = session.tell_app(&long);
+    assert!(out.frames.len() > 1);
+    assert_eq!(run(&mut session, &mut watch, out), [Event::AppAnswered(Some(207))]);
+    assert_eq!(watch.told[1].value(0x07), Some(long.as_bytes()));
+
+    // The watch app speaks first, while we wait for something else
+    session.sync(6000, 9000);
+    let message = Tlv::new()
+        .with(0x01, [2])
+        .with(0x02, [0, 7])
+        .with(0x03, *b"com.stickyshoes.water")
+        .with(0x04, *b"com.stickyshoes.phone")
+        .with(0x07, *b"{}");
+    let body = link::seal(&message, watch.session_key.as_ref().unwrap(), &Watch::link()).unwrap();
+    let out = session.receive(&Packet { service: 0x34, command: 1, body: body.serialize() }.serialize());
+    assert_eq!((out.events, out.timeout, out.frames.len()), (vec![Event::AppSaid("{}".into())], None, 1));
+    session.timed_out();
 }

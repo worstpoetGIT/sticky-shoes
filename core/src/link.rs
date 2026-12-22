@@ -107,13 +107,18 @@ pub fn seal(body: &Tlv, key: &[u8], link: &Link) -> Result<Tlv, CryptoError> {
 
 /// Returns a body that was not encrypted unchanged.
 pub fn open(body: Tlv, key: &[u8], link: &Link) -> Result<Tlv, CryptoError> {
-    let (Some(iv), Some(sealed)) = (body.value(0x7D), body.value(0x7E)) else { return Ok(body) };
-    let plain = if link.uses_gcm() {
-        crypto::gcm_open(key, iv, sealed, &[])?
-    } else {
-        crypto::cbc_decrypt(key, iv, sealed)?
-    };
-    Tlv::parse(&plain).map_err(|_| CryptoError)
+    match open_bytes(&body, key, link)? {
+        Some(plain) => Tlv::parse(&plain).map_err(|_| CryptoError),
+        None => Ok(body),
+    }
+}
+
+/// `None` when the body was not encrypted.
+pub fn open_bytes(body: &Tlv, key: &[u8], link: &Link) -> Result<Option<Vec<u8>>, CryptoError> {
+    let (Some(iv), Some(sealed)) = (body.value(0x7D), body.value(0x7E)) else { return Ok(None) };
+    let plain =
+        if link.uses_gcm() { crypto::gcm_open(key, iv, sealed, &[])? } else { crypto::cbc_decrypt(key, iv, sealed)? };
+    Ok(Some(plain))
 }
 
 #[cfg(test)]

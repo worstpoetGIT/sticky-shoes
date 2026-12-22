@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { balance, addWater, remove, todaysGoals, useData } from '../data';
+import { span } from '../activities';
+import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { Rings } from '../Rings';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
@@ -46,12 +48,20 @@ export function Equation() {
 
 export function Today({ open }: { open: Open }) {
   const data = useData();
-  const { phase, message } = useWatch();
+  const { phase, message, water: waterProblem } = useWatch();
   const day = data.days[data.today];
   const goals = todaysGoals();
   const drunk = data.water.filter((glass) => glass.day === data.today);
   const last = drunk.at(-1);
-  const { water, bottle } = data.settings;
+  const { water, bottle, sleep } = data.settings;
+  const nights = sleepOf(data, data.today);
+  const asleep = nights.reduce((total, night) => total + night.asleep, 0);
+  const longest = [...nights].sort((a, b) => b.asleep - a.asleep)[0];
+  const latest = useMemo(() => {
+    const minutes = minutesOf(data.today);
+    return { heart: minutes.findLast((minute) => minute[4]), oxygen: minutes.findLast((minute) => minute[5]) };
+  }, [data]);
+  const at = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
   const rings = [
     { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: '' },
     { name: 'Exercise', tint: color.yellow, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
@@ -125,11 +135,37 @@ export function Today({ open }: { open: Open }) {
         <Card style={styles.tile}>
           <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
           <View>
-            <Text style={styles.big}>–</Text>
-            <Text style={styles.small}>not read yet</Text>
+            <Text style={styles.big}>{longest ? span(asleep) : '–'}</Text>
+            {longest ? (
+              <>
+                <Text style={styles.small}>{clock(longest.start * 1000)} – {clock(longest.end * 1000)}</Text>
+                <Text style={styles.small}>
+                  {[longest.score && `score ${longest.score}`, sleep && `goal ${sleep} h`].filter(Boolean).join(' · ')}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.small}>no night from the watch yet</Text>
+            )}
+          </View>
+        </Card>
+        <Card style={styles.tile}>
+          <CardTitle shape="heart" tint={color.red}>Heart rate</CardTitle>
+          <View>
+            <Text style={styles.big}>{number(latest.heart?.[4])}</Text>
+            <Text style={styles.small}>
+              {latest.heart ? `bpm at ${at(latest.heart[0])}${day?.resting ? ` · resting ${day.resting}` : ''}` : 'no data yet'}
+            </Text>
+          </View>
+        </Card>
+        <Card style={styles.tile}>
+          <CardTitle shape="oxygen" tint={color.cyan}>Blood oxygen</CardTitle>
+          <View>
+            <Text style={styles.big}>{latest.oxygen ? `${latest.oxygen[5]}%` : '–'}</Text>
+            <Text style={styles.small}>{latest.oxygen ? `at ${at(latest.oxygen[0])}` : 'not measured today'}</Text>
           </View>
         </Card>
       </Grid>
+      {waterProblem !== '' && <Note>{waterProblem}</Note>}
       <Note>≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.</Note>
     </>
   );
