@@ -2,6 +2,9 @@
 //!
 //! Rust port of HuaSideload's protocol code (AGPL-3.0), itself ported from Gadgetbridge.
 
+pub mod crypto;
 pub mod health;
+pub mod hichain;
+pub mod link;
 pub mod packet;
 pub mod tlv;

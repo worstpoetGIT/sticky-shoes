@@ -5,3 +5,11 @@ edition = "2024"
 license = "AGPL-3.0-only"
 
 [dependencies]
+aes = "0.9"
+aes-gcm = "0.11"
+cbc = "0.2"
+getrandom = "0.4"
+hkdf = "0.13"
+hmac = "0.13"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"

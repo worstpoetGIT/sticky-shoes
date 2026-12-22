@@ -5,8 +5,8 @@ A small fitness and water tracker: steps, distance, calories, sleep and water.
 - **Watch edition:** reads a Huawei Watch Fit 4 directly over Bluetooth.
 - **Phone edition:** reads Apple Health (iOS) or Health Connect (Android).
 
-React Native (JavaScript) screens on a Rust core. Early development: only the core's
-protocol layer exists so far.
+React Native (JavaScript) screens on a Rust core. Early development: the core handles framing,
+health data parsing and HiChain pairing, not yet tried against a real watch. There is no app yet.
 
 ## Core
 
