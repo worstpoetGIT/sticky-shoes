@@ -42,10 +42,7 @@ function SyncChip({ open }: { open: Open }) {
 
 /** What you burned, and the balance once there is food to weigh against it. A tap shows how it is worked out. */
 export function Burned() {
-  const data = useData();
-  const { eaten, burned, resting, moving, aDay } = balance(data);
-  const found = planOf(data);
-  const plan = typeof found === 'string' ? null : found;
+  const { eaten, burned, resting, moving, aDay } = balance(useData());
   const [explained, setExplained] = useState(false);
   const left = burned === null ? null : eaten - burned;
   const part = (name: string, value: string, tint: string = color.text) => (
@@ -63,12 +60,6 @@ export function Burned() {
         </View>
         {resting !== null && part('Body at rest, estimate', `≈${number(resting)}`, color.dim)}
       </View>
-      {plan && (
-        <View style={styles.pair}>
-          {part('To burn today, in all', number(plan.burn), color.red)}
-          {moving < plan.move ? part('Still to burn by moving', number(plan.move - moving)) : part('Burned enough by moving', '✓', color.green)}
-        </View>
-      )}
       {eaten > 0 && (
         <View style={styles.pair}>
           {part('Eaten', number(eaten), color.orange)}
@@ -84,14 +75,38 @@ export function Burned() {
               At rest: a body with your age, height and weight burns about {number(aDay)} kcal in 24 hours. It is {clock(new Date())} now, so about {number(resting)} so far.
             </Text>
           )}
-          {plan && (
-            <Text style={styles.small}>
-              For your target weight: burn {number(plan.burn)} kcal in the whole day, {number(plan.move)} of it by moving, and eat about {number(plan.eat)}.
-            </Text>
-          )}
           {eaten > 0 && left !== null && <Text style={styles.small}>{number(eaten)} eaten − {number(burned)} burned = {number(left).replace('-', '−')}.</Text>}
         </Animated.View>
       )}
+    </Touch>
+  );
+}
+
+/** Next to the calories, which are the same with and without a target */
+function TargetCard({ open }: { open: Open }) {
+  const data = useData();
+  const plan = planOf(data);
+  if (!plan || typeof plan === 'string') return null;
+  const { moving, eaten } = balance(data);
+  const left = plan.move - moving;
+  const part = (name: string, value: string, under: string, tint: string) => (
+    <View style={styles.half}>
+      <Text style={styles.big}>{value}</Text>
+      <Text style={[styles.small, { color: tint }]}>{name}</Text>
+      <Text style={styles.small}>{under}</Text>
+    </View>
+  );
+  return (
+    <Touch name="Target weight" radius={22} onPress={() => open('settings')} style={styles.target}>
+      <CardTitle shape="flame" tint={color.green}>Target weight, {data.settings.target.weight} kg</CardTitle>
+      <View style={styles.pair}>
+        {part(left > 0 ? 'Still to burn by moving' : 'Burned enough by moving', left > 0 ? number(left) : '✓', `of ${number(plan.move)} kcal`, left > 0 ? color.red : color.green)}
+        {part(eaten <= plan.eat ? 'Left to eat' : 'Eaten too much', number(Math.abs(plan.eat - eaten)), `of ${number(plan.eat)} kcal`, color.orange)}
+      </View>
+      <Text style={styles.small}>
+        ≈{number(plan.burn)} kcal to burn in the whole day, at rest and by moving.
+        {plan.change ? ` ${Math.abs(plan.change)} kg to ${plan.change < 0 ? 'lose' : 'gain'}, about ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'}.` : ''}
+      </Text>
     </Touch>
   );
 }
@@ -170,6 +185,7 @@ export function Today({ open }: { open: Open }) {
         </View>
         <Burned />
       </Card>
+      <TargetCard open={open} />
       <Grid>
         <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>
           <CardTitle shape="steps" tint={color.green}>Steps</CardTitle>
@@ -268,6 +284,7 @@ const styles = StyleSheet.create({
   plus: { width: 92 },
   now: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: color.card, borderRadius: 22, padding: 16 },
   nowNumber: { color: color.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  target: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 12 },
   burned: { gap: 12 },
   pair: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   half: { width: '50%' },
