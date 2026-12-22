@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { color } from './theme';
 
@@ -17,6 +19,19 @@ const SIGNS = [
     <Path d="M-7-3H7M0-3V2L-4 8M0 2L4 8" />
   </G>,
 ];
+
+const MovingPath = Animated.createAnimatedComponent(Path);
+
+/** Fills up to where it should be, from where it was */
+function Filling({ d, length, part, stroke }: { d: string; length: number; part: number; stroke: string }) {
+  const filled = useSharedValue(0);
+  useEffect(() => {
+    filled.value = withTiming(Math.min(part, 1), { duration: 900, easing: Easing.out(Easing.cubic) });
+  }, [part]);
+  const props = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - filled.value) }));
+  // The gap is longer than the arc, so that the round end of the next dash stays out of sight
+  return <MovingPath d={d} stroke={stroke} strokeDasharray={[length, length * 2]} animatedProps={props} />;
+}
 
 /** Move, exercise and stand as three open arcs. 1 is a reached goal. */
 export function Rings({ size, parts, signs = false }: { size: number; parts: number[]; signs?: boolean }) {
@@ -39,7 +54,9 @@ export function Rings({ size, parts, signs = false }: { size: number; parts: num
         return (
           <G key={full}>
             <Path d={arc(radius, 1)} stroke={dim} />
-            {parts[index] > 0.005 && <Path d={arc(radius, parts[index])} stroke={full} />}
+            {parts[index] > 0.005 && (signs
+              ? <Filling d={arc(radius, 1)} length={1.5 * Math.PI * radius} part={parts[index]} stroke={full} />
+              : <Path d={arc(radius, parts[index])} stroke={full} />)}
             {signs && parts[index] > 0.005 && <G transform={`translate(${x} ${y}) scale(${width / 27})`}>{SIGNS[index]}</G>}
           </G>
         );

@@ -1,6 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { feel } from './haptics';
+import { LIVELY } from './motion';
 import { color } from './theme';
 import { Touch } from './ui';
 
@@ -16,41 +20,37 @@ export function Swipe({ open, onOpen, onEdit, onDelete, name, children }: {
   name: string;
   children: ReactNode;
 }) {
-  const x = useRef(new Animated.Value(0)).current;
-  const now = useRef({ open, onOpen });
-  now.current = { open, onOpen };
-
+  const x = useSharedValue(0);
   // Letting go after a slide must not count as a tap
   const slidAt = useRef(0);
+  const slid = (to: boolean) => {
+    slidAt.current = Date.now();
+    if (to !== open) feel.tick();
+    onOpen(to);
+  };
+  useEffect(() => {
+    x.value = withSpring(open ? -OPEN : 0, LIVELY);
+  }, [open]);
 
-  const settle = (to: boolean) =>
-    Animated.spring(x, { toValue: to ? -OPEN : 0, useNativeDriver: true, speed: 24, bounciness: 4 }).start();
-  useEffect(() => settle(open), [open]);
-
-  const pan = useRef(
-    PanResponder.create({
-      // Only a sideways slide: up and down still scrolls the page
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-        Math.abs(dx) > 8 && Math.abs(dx) > 1.5 * Math.abs(dy) && (dx < 0 || now.current.open),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dx }) => {
-        const at = Math.min(0, dx - (now.current.open ? OPEN : 0));
-        x.setValue(at < -OPEN ? -OPEN + (at + OPEN) / 4 : at);
-      },
-      onPanResponderRelease: (_, { dx, vx }) => {
-        slidAt.current = Date.now();
-        const was = now.current.open;
-        const to = dx - (was ? OPEN : 0) + vx * 150 < -OPEN / 2;
-        if (to !== was) feel.tick();
-        settle(to);
-        now.current.onOpen(to);
-      },
-      onPanResponderTerminate: () => settle(now.current.open),
-    }),
-  ).current;
+  const pan = usePanGesture({
+    // Only a sideways slide: up and down still scrolls the page
+    activeOffsetX: open ? [-8, 8] : -8,
+    failOffsetX: open ? undefined : 8,
+    failOffsetY: [-10, 10],
+    onUpdate: ({ translationX }) => {
+      const at = Math.min(0, translationX - (open ? OPEN : 0));
+      x.value = at < -OPEN ? -OPEN + (at + OPEN) / 4 : at;
+    },
+    onDeactivate: ({ velocityX }) => {
+      const to = x.value + velocityX * 0.15 < -OPEN / 2;
+      x.value = withSpring(to ? -OPEN : 0, { ...LIVELY, velocity: velocityX });
+      scheduleOnRN(slid, to);
+    },
+  });
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <View>
+    <Animated.View layout={LinearTransition.duration(260)} entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
       <View style={styles.buttons} pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open}>
         <Touch name={`Edit ${name}`} onPress={onEdit} style={styles.button}>
           <Text style={[styles.text, { color: color.blue }]}>Edit</Text>
@@ -59,12 +59,14 @@ export function Swipe({ open, onOpen, onEdit, onDelete, name, children }: {
           <Text style={[styles.text, { color: color.red }]}>Delete</Text>
         </Touch>
       </View>
-      <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>
+      <GestureDetector gesture={pan}>
+      <Animated.View style={place}>
         <Touch radius={22} onPress={() => Date.now() - slidAt.current > 300 && onOpen(!open)} style={styles.card}>
           {children}
         </Touch>
       </Animated.View>
-    </View>
+      </GestureDetector>
+    </Animated.View>
   );
 }
 

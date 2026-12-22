@@ -17,9 +17,10 @@ export function Session({ id, close }: { id: string; close: () => void }) {
   const { activity } = useData();
   const [view, setView] = useState<(typeof VIEWS)[number]>('3D');
   const [width, setWidth] = useState(0);
-  const points = useMemo(() => routeOf(id), [id, activity]);
-  const item = activity.find((other) => other.id === id);
-  if (!item) return <Head title="Activity"><Button small title="Done" onPress={close} /></Head>;
+  // After Delete it is still on the screen while the page slides away
+  const [first] = useState(() => activity.find((other) => other.id === id)!);
+  const item = activity.find((other) => other.id === id) ?? first;
+  const points = useMemo(() => routeOf(id), [item]);
 
   const { name, shape, tint, outdoor, tempo: kind = 'pace' } = ACTIVITIES[item.type];
   const seconds = item.seconds ?? item.minutes * 60;
@@ -59,8 +60,8 @@ export function Session({ id, close }: { id: string; close: () => void }) {
           {fact('Time', duration(seconds))}
           {fast && fact(fast.name, fast.value, fast.unit)}
           {fact('Calories', item.calories ? number(item.calories) : '–', 'kcal')}
-          {fact('Heart rate, lowest to highest', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
-          {item.heart?.average ? fact('Average heart rate', String(item.heart.average), 'bpm') : null}
+          {fact('BPM, low – high', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
+          {item.heart?.average ? fact('BPM, average', String(item.heart.average), 'bpm') : null}
         </View>
       </Card>
       <Button

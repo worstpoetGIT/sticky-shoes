@@ -18,7 +18,7 @@ test('a square stays a square', () => {
 });
 
 test('however it is turned, it stays in the picture', () => {
-  for (const upright of [true, false])
+  for (const upright of [0, 0.5, 1])
     for (let turn = 0; turn < 7; turn += 0.5)
       for (const { x, top, foot } of look(shapeOf(square, 90), 300, turn, upright))
         assert.ok(x >= 0 && x <= 300 && top >= 0 && foot <= 300 && top <= foot, `${turn} ${x} ${top} ${foot}`);

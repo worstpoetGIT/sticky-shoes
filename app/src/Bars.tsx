@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, type GestureResponderHandlers } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { METRICS, show, type Bar, type Metric } from './metrics';
 import { color } from './theme';
@@ -34,7 +35,7 @@ export function Bars({ bars, metric, marks, height: tall = 150, chosen = null, s
       {...slide}
     >
       {width > 0 && (
-        <View pointerEvents="none">
+        <Animated.View key={metric + bars.map((bar) => bar.name).join()} entering={FadeIn.duration(220)} pointerEvents="none">
           <Svg width={width} height={tall + 22}>
             {chosen !== null && <Rect x={chosen * cell} y={0} width={cell} height={tall} rx={Math.min(8, cell / 2)} fill="#fff" fillOpacity={0.12} />}
             {bars.map(({ value, goal: own, label }, index) => {
@@ -52,7 +53,7 @@ export function Bars({ bars, metric, marks, height: tall = 150, chosen = null, s
             {goal > 0 && <Line x1={0} x2={width} y1={line} y2={line} stroke="#fff" strokeOpacity={0.45} strokeDasharray="3 4" />}
             {goal > 0 && <SvgText {...text} x={width} y={line - 5} textAnchor="end">{`goal ${show(goal, metric)}`}</SvgText>}
           </Svg>
-        </View>
+        </Animated.View>
       )}
     </View>
   );

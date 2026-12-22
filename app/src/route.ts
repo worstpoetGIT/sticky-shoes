@@ -61,19 +61,19 @@ export function shapeOf(points: RoutePoint[], most: number): Shape {
   return flat.map(({ x, y }, index) => ({ x: x / far, y: y / far, z: high ? (high[index] - low) / (top - low) : 0 }));
 }
 
-/** On the screen: `top` is the path, `foot` the ground under it, `far` how far away it is */
-export type Seen = { x: number; top: number; foot: number; far: number };
+/** On the screen: `top` is the path, `foot` the ground under it */
+export type Seen = { x: number; top: number; foot: number };
 
-/** `turn` in radians. `upright` 0 looks straight down, like a map. */
-export function look(shape: Shape, size: number, turn: number, upright: boolean): Seen[] {
+/** `turn` in radians. `upright` 1 is seen from the side, 0 straight from above like a map, and all between. */
+export function look(shape: Shape, size: number, turn: number, upright: number): Seen[] {
+  'worklet';
   const scale = size * 0.42;
-  const wall = upright ? size * 0.13 : 0;
-  const hill = upright ? size * 0.2 : 0;
-  const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+  const wall = upright * size * 0.13;
+  const hill = upright * size * 0.2;
+  const [sin, cos] = [Math.sin(turn * upright), Math.cos(turn * upright)];
   return shape.map(({ x, y, z }) => {
-    const far = x * sin + y * cos;
-    const foot = size / 2 - far * scale * (upright ? 0.62 : 1) + (wall + hill) / 2;
-    return { x: size / 2 + (x * cos - y * sin) * scale, foot, top: foot - wall - z * hill, far };
+    const foot = size / 2 - (x * sin + y * cos) * scale * (1 - 0.38 * upright) + (wall + hill) / 2;
+    return { x: size / 2 + (x * cos - y * sin) * scale, foot, top: foot - wall - z * hill };
   });
 }
 

@@ -1,87 +1,101 @@
-import { useRef, useState, type ComponentType } from 'react';
-import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import { useState, type ComponentType } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Glass } from './Glass';
 import { feel } from './haptics';
+import { LIVELY } from './motion';
 
 const CELL = 58;
 const HEIGHT = 54;
 const LEFT = 16;
 /** How far above the bar the finger may go before letting go means "never mind" */
 const GIVE_UP = 70;
+const NONE = -1;
 
 type Tab = { name: string; Icon: ComponentType };
 
+function Cell({ index, at, over, children }: { index: number; at: SharedValue<number>; over: SharedValue<number>; children: React.ReactNode }) {
+  // Lights up along with the page that comes in
+  const light = useAnimatedStyle(() => ({
+    opacity: 1 - 0.58 * Math.min(1, Math.abs((over.value === NONE ? at.value : over.value) - index)),
+  }));
+  return <Animated.View style={[styles.cell, light]}>{children}</Animated.View>;
+}
+
 /** Tap an icon, or hold the bar and slide: the glass follows the finger and the page opens on release. */
-export function Footer({ tabs, selected, onSelect, bottom }: {
+export function Footer({ tabs, selected, at, onSelect, bottom }: {
   tabs: Tab[];
   selected: number;
+  at: SharedValue<number>;
   onSelect: (index: number) => void;
   bottom: number;
 }) {
-  const [held, setHeld] = useState<number | null>(null);
-  const x = useRef(new Animated.Value(0)).current;
-  const size = useRef(new Animated.Value(1)).current;
-  const over = useRef<number | null>(null);
+  const [held, setHeld] = useState(false);
+  const x = useSharedValue(0);
+  const size = useSharedValue(1);
+  const over = useSharedValue(NONE);
   const last = tabs.length - 1;
-  const select = useRef(onSelect);
-  select.current = onSelect;
 
-  const hold = (index: number | null) => {
-    if (index === over.current) return;
-    over.current = index;
-    if (index !== null) feel.tick();
-    setHeld(index);
-    Animated.spring(size, { toValue: index === null ? 1 : 1.18, useNativeDriver: false, speed: 30 }).start();
+  useAnimatedReaction(
+    () => over.value,
+    (now, before) => {
+      if (before === null || now === before) return;
+      if (now !== NONE) scheduleOnRN(feel.tick);
+      if ((now === NONE) !== (before === NONE)) {
+        size.value = withSpring(now === NONE ? 1 : 1.18, LIVELY);
+        scheduleOnRN(setHeld, now !== NONE);
+      }
+    },
+  );
+
+  const cell = (finger: number) => {
+    'worklet';
+    return Math.min(last, Math.max(0, Math.floor(finger / CELL)));
   };
-  const cell = (pageX: number) => Math.min(last, Math.max(0, Math.floor((pageX - LEFT) / CELL)));
-  const place = (pageX: number) => Math.min(last * CELL, Math.max(0, pageX - LEFT - CELL / 2));
-
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (event) => {
-        const index = cell(event.nativeEvent.pageX);
-        x.setValue(index * CELL);
-        hold(index);
-      },
-      onPanResponderMove: (_, move) => {
-        if (move.dy < -GIVE_UP) return hold(null);
-        if (Math.abs(move.dx) > 4) x.setValue(place(move.moveX));
-        hold(cell(move.moveX || move.x0));
-      },
-      onPanResponderRelease: () => {
-        const index = over.current;
-        if (index !== null) {
-          Animated.spring(x, { toValue: index * CELL, useNativeDriver: false, speed: 30 }).start();
-          select.current(index);
-        }
-        hold(null);
-      },
-      onPanResponderTerminate: () => hold(null),
-    }),
-  ).current;
+  const pan = usePanGesture({
+    minDistance: 0,
+    shouldCancelWhenOutside: false,
+    onBegin: (event) => {
+      over.value = cell(event.x);
+      x.value = over.value * CELL;
+    },
+    onUpdate: (event) => {
+      over.value = event.translationY < -GIVE_UP ? NONE : cell(event.x);
+      if (Math.abs(event.translationX) > 4) x.value = Math.min(last * CELL, Math.max(0, event.x - CELL / 2));
+    },
+    // Comes after a tap too, which never becomes a slide
+    onFinalize: () => {
+      if (over.value === NONE) return;
+      x.value = withSpring(over.value * CELL, LIVELY);
+      scheduleOnRN(onSelect, over.value);
+      over.value = NONE;
+    },
+  });
+  const glass = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { scale: size.value }] }));
 
   return (
-    <View style={[styles.bar, { bottom, width: CELL * tabs.length }]} {...pan.panHandlers}>
-      <Animated.View pointerEvents="none" style={[styles.glass, { transform: [{ translateX: x }, { scale: size }] }]}>
-        <Glass on={held !== null} radius={HEIGHT / 2} />
-      </Animated.View>
-      {tabs.map(({ name, Icon }, index) => (
-        <View
-          key={name}
-          accessible
-          accessibilityRole="tab"
-          accessibilityLabel={name}
-          accessibilityState={{ selected: index === selected }}
-          onAccessibilityTap={() => onSelect(index)}
-          pointerEvents="none"
-          style={[styles.cell, { opacity: index === (held ?? selected) ? 1 : 0.42 }]}
-        >
-          <Icon />
-        </View>
-      ))}
-    </View>
+    <GestureDetector gesture={pan}>
+      <View style={[styles.bar, { bottom, width: CELL * tabs.length }]}>
+        <Animated.View pointerEvents="none" style={[styles.glass, glass]}>
+          <Glass on={held} radius={HEIGHT / 2} />
+        </Animated.View>
+        {tabs.map(({ name, Icon }, index) => (
+          <View
+            key={name}
+            accessible
+            accessibilityRole="tab"
+            accessibilityLabel={name}
+            accessibilityState={{ selected: index === selected }}
+            onAccessibilityTap={() => onSelect(index)}
+            pointerEvents="none"
+          >
+            <Cell index={index} at={at} over={over}><Icon /></Cell>
+          </View>
+        ))}
+      </View>
+    </GestureDetector>
   );
 }
 

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
-import { addActivity, routeOf, useData } from '../data';
+import { addActivity, routeOf, useData, type Activity as Done } from '../data';
 import { Icon } from '../icons';
 import { RouteSmall } from '../Route';
 import { duration } from '../route';
@@ -10,6 +10,22 @@ import { color } from '../theme';
 import { Button, Card, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 import { bpm } from './Today';
+
+const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open }) => {
+  const { shape, tint } = ACTIVITIES[item.type];
+  const path = useMemo(() => routeOf(item.id), [item]);
+  const time = duration(item.seconds ?? item.minutes * 60);
+  return (
+    <Touch radius={22} style={styles.entry} onPress={() => open('session', item.id)}>
+      <View style={styles.square}>{path.length > 1 ? <RouteSmall points={path} size={74} tint={tint} /> : <Icon shape={shape} tint={tint} size={34} />}</View>
+      <View style={styles.wide}>
+        <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+        <Text style={styles.main}>{item.km ? `${item.km.toFixed(2)} km` : time}</Text>
+        <Text style={styles.dim}>{[item.km && time, item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}</Text>
+      </View>
+    </Touch>
+  );
+});
 
 /** Add an activity by hand, or look at the ones of one type */
 export function Activity({ type, open, close }: { type?: string; open: Open; close: () => void }) {
@@ -31,7 +47,7 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
       </>
     );
 
-  const { name, km, shape, tint } = ACTIVITIES[chosen];
+  const { name, km } = ACTIVITIES[chosen];
   const past = activity.filter((item) => item.type === chosen).reverse();
   const field = (key: keyof typeof typed, label: string, decimal = false) => (
     <Card style={styles.field}>
@@ -53,21 +69,7 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
   return (
     <>
       <Head over="Activity" title={name}><Button small title="Done" onPress={close} /></Head>
-      {past.slice(0, 50).map((item) => {
-        const path = routeOf(item.id);
-        return (
-          <Touch key={item.id} radius={22} style={styles.entry} onPress={() => open('session', item.id)}>
-            <View style={styles.square}>{path.length > 1 ? <RouteSmall points={path} size={74} tint={tint} /> : <Icon shape={shape} tint={tint} size={34} />}</View>
-            <View style={styles.wide}>
-              <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-              <Text style={styles.main}>{item.km ? `${item.km.toFixed(2)} km` : duration(item.seconds ?? item.minutes * 60)}</Text>
-              <Text style={styles.dim}>
-                {[item.km && duration(item.seconds ?? item.minutes * 60), item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
-          </Touch>
-        );
-      })}
+      {past.slice(0, 50).map((item) => <Entry key={item.id} item={item} open={open} />)}
       <Section>ADD ONE BY HAND</Section>
       <View style={styles.fields}>
         {field('minutes', 'Minutes')}
