@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { average, calorieScale, goalsFor, lastDays, mergeMinutes, moveDay, restingCalories, summary, type Minute } from './calc.ts';
+
+test('days cross months, years and the change of the clocks', () => {
+  assert.equal(moveDay('2026-12-31', 1), '2027-01-01');
+  assert.equal(moveDay('2027-03-01', -1), '2027-02-28');
+  assert.deepEqual(lastDays('2026-10-26', 3), ['2026-10-24', '2026-10-25', '2026-10-26']);
+});
+
+test('a day is added up, and missing stays missing', () => {
+  const minutes: Minute[] = [
+    [60, 110, 5, 80, 90, null, null],
+    [61, 20, null, 10, 150, null, null],
+    [200, null, null, null, 60, null, null],
+  ];
+  assert.deepEqual(summary(minutes, null), { steps: 130, calories: 5, distance: 90, exercise: 1, stand: 1 });
+  assert.equal(summary(minutes, 30).exercise, 2);
+  assert.deepEqual(summary([], 30), { steps: null, calories: null, distance: null, exercise: null, stand: null });
+});
+
+test('newer minutes replace older ones', () => {
+  assert.deepEqual(mergeMinutes([[2, 1], [1, 1]], [[2, 9]]), [[1, 1], [2, 9]]);
+});
+
+test('calories only count when they fit the total of the watch', () => {
+  assert.equal(calorieScale(180, 172), 1);
+  assert.equal(calorieScale(172_000, 172), 0.001);
+  assert.equal(calorieScale(900, 172), null);
+  assert.equal(calorieScale(null, 172), null);
+});
+
+test('goals, resting calories and averages', () => {
+  const [normal, gym] = [300, 600].map((move) => ({ move, exercise: 0, stand: 0, steps: 0 }));
+  assert.equal(goalsFor('2026-12-25', { normal, gym }, [5, 6, 0]).move, 600); // a Friday
+  assert.equal(goalsFor('2026-12-24', { normal, gym }, [5, 6, 0]).move, 300);
+  assert.equal(restingCalories({ born: 1996, height: 180, weight: 80, sex: 'male' }, 2026), 1780);
+  assert.equal(restingCalories({ born: 0, height: 180, weight: 80, sex: 'male' }, 2026), null);
+  assert.equal(average([10, null, 20]), 15);
+  assert.equal(average([null]), null);
+});

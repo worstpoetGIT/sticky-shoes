@@ -1,0 +1,92 @@
+import * as Clipboard from 'expo-clipboard';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { note } from '../db';
+import { feel } from '../haptics';
+import { clearLog, log, useLog } from '../log';
+import { accountId, forgetWatchKey, isAccountId, saveAccountId } from '../store';
+import { color } from '../theme';
+import { Button, Card, Field, Head, Label, Note, Section } from '../ui';
+import { release, syncWatch, useWatch } from '../watch';
+
+/** Pairing, and what to look at when something does not work */
+export function Watch({ close }: { close: () => void }) {
+  const { phase, message } = useWatch();
+  const lines = useLog();
+  const [saved, setSaved] = useState('');
+  const [typed, setTyped] = useState('');
+  const [changing, setChanging] = useState(false);
+  useEffect(() => void accountId().then(setSaved, (error) => log(`✗ Could not read the account ID: ${error.message}`)), []);
+
+  const save = async () => {
+    try {
+      await saveAccountId(typed);
+      setSaved(typed);
+      setTyped('');
+      setChanging(false);
+      feel.done();
+    } catch {
+      feel.failed();
+      Alert.alert('Not saved', 'The iPhone Keychain refused it.');
+    }
+  };
+  const forget = () =>
+    Alert.alert('Forget the pairing?', 'You will have to pair again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Forget',
+        style: 'destructive',
+        onPress: () => {
+          if (phase !== 'off') release();
+          note('sent_goals', '{}');
+          forgetWatchKey().then(() => log('Pairing forgotten'), () => feel.failed());
+        },
+      },
+    ]);
+  const copy = async () => {
+    await Clipboard.setStringAsync(lines.join('\n'));
+    feel.done();
+  };
+
+  return (
+    <>
+      <Head title="Watch"><Button small title="Done" onPress={close} /></Head>
+      <Card>
+        <Text style={styles.status}>{message}</Text>
+        {phase === 'off' ? (
+          <Button strong title="Sync now" onPress={syncWatch} disabled={!saved} />
+        ) : (
+          <Button title="Stop" onPress={release} />
+        )}
+      </Card>
+      <Note>If the watch is not found, turn off Bluetooth for Huawei Health while you sync. The watch is let go again after every sync.</Note>
+      <Section>HUAWEI ACCOUNT ID</Section>
+      {saved && !changing ? (
+        <Card style={styles.between}>
+          <Text style={styles.status}>Saved ✓</Text>
+          <Button small title="Change" onPress={() => setChanging(true)} />
+        </Card>
+      ) : (
+        <Card>
+          <Field value={typed} onChangeText={(text) => setTyped(text.trim())} keyboardType="number-pad" secureTextEntry placeholder="Numbers only" />
+          <Button strong title="Save" onPress={save} disabled={!isAccountId(typed)} />
+        </Card>
+      )}
+      <Note>It must be the account your watch is set up with. A wrong ID can make the watch reset itself. It stays in this iPhone's Keychain and goes only to the watch, never to our server.</Note>
+      <Section>LOG</Section>
+      <View style={styles.between}>
+        <Button strong small title="Copy log" onPress={copy} disabled={!lines.length} />
+        <Button small title="Clear" onPress={clearLog} disabled={!lines.length} />
+        <Button small title="Forget the pairing" onPress={forget} />
+      </View>
+      <Label>{lines.length ? 'It contains health data. Do not post it in public.' : 'Empty'}</Label>
+      {lines.length > 0 && <Card><Text selectable style={styles.log}>{lines.slice(-200).join('\n')}</Text></Card>}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  status: { color: color.text, fontSize: 18, fontWeight: '700' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  log: { color: color.soft, fontFamily: 'Menlo', fontSize: 11, lineHeight: 16 },
+});

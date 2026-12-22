@@ -1,0 +1,129 @@
+use super::*;
+use axum::{
+    body::{Body, to_bytes},
+    http::Request,
+};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+fn app() -> App {
+    App {
+        db: Arc::new(Mutex::new(db::open(":memory:").unwrap())),
+        mail: Arc::new(mail::Mail::Kept(Mutex::default())),
+        secret: Arc::from(&b"0123456789abcdef0123456789abcdef"[..]),
+    }
+}
+
+async fn call(app: &App, method: &str, path: &str, token: &str, body: Value) -> (u16, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header("content-type", "application/json")
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let answer = routes(app.clone()).oneshot(request).await.unwrap();
+    let status = answer.status().as_u16();
+    let bytes = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+fn last_code(app: &App) -> String {
+    let mail::Mail::Kept(codes) = &*app.mail else { unreachable!() };
+    codes.lock().unwrap().last().unwrap().clone()
+}
+
+async fn sign_in(app: &App, email: &str) -> String {
+    assert_eq!(call(app, "POST", "/v1/code", "", json!({ "email": email })).await.0, 200);
+    let (status, answer) = call(app, "POST", "/v1/login", "", json!({ "email": email, "code": last_code(app) })).await;
+    assert_eq!(status, 200);
+    answer["token"].as_str().unwrap().to_string()
+}
+
+fn water(id: &str, ml: Value, updated: i64) -> Value {
+    json!({ "kind": "water", "id": id, "data": ml, "updated": updated })
+}
+
+#[tokio::test]
+async fn a_code_works_once_and_only_for_its_email() {
+    let app = app();
+    call(&app, "POST", "/v1/code", "", json!({ "email": "One@Example.com " })).await;
+    let code = last_code(&app);
+    assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "two@example.com", "code": code })).await.0, 400);
+    assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "one@example.com", "code": code })).await.0, 200);
+    assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "one@example.com", "code": code })).await.0, 400);
+}
+
+#[tokio::test]
+async fn guessing_and_flooding_are_stopped() {
+    let app = app();
+    let email = json!({ "email": "a@example.com" });
+    call(&app, "POST", "/v1/code", "", email.clone()).await;
+    let code = last_code(&app);
+    let wrong = if code == "000000" { "000001" } else { "000000" };
+    for _ in 0..5 {
+        assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "a@example.com", "code": wrong })).await.0, 400);
+    }
+    assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "a@example.com", "code": code })).await.0, 400);
+    assert_eq!(call(&app, "POST", "/v1/code", "", email.clone()).await.0, 200);
+    assert_eq!(call(&app, "POST", "/v1/code", "", email.clone()).await.0, 200);
+    assert_eq!(call(&app, "POST", "/v1/code", "", email).await.0, 429);
+    for bad in ["", "a", "a@b", "a@b.c\nBcc: d@e.f", "a b@c.de"] {
+        assert_eq!(call(&app, "POST", "/v1/code", "", json!({ "email": bad })).await.0, 400, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn people_only_see_their_own_data() {
+    let app = app();
+    let (one, two) = (sign_in(&app, "one@example.com").await, sign_in(&app, "two@example.com").await);
+    call(&app, "POST", "/v1/sync", &one, json!({ "since": 0, "records": [water("w", json!(750), 5)] })).await;
+    let (_, answer) = call(&app, "POST", "/v1/sync", &two, json!({ "since": 0, "records": [] })).await;
+    assert_eq!(answer["records"], json!([]));
+    assert_eq!(call(&app, "POST", "/v1/sync", "nonsense", json!({ "since": 0, "records": [] })).await.0, 401);
+}
+
+#[tokio::test]
+async fn the_newest_change_wins_and_deleting_travels() {
+    let app = app();
+    let token = sign_in(&app, "one@example.com").await;
+    let send = |since: i64, records: Value| {
+        let (app, token) = (app.clone(), token.clone());
+        async move { call(&app, "POST", "/v1/sync", &token, json!({ "since": since, "records": records })).await.1 }
+    };
+    let first = send(0, json!([water("w", json!(750), 10)])).await;
+    send(0, json!([water("w", json!(1), 9)])).await;
+    assert_eq!(send(0, json!([])).await["records"][0]["data"], 750);
+    let since = first["seq"].as_i64().unwrap();
+    let deleted = send(since, json!([water("w", Value::Null, 11)])).await;
+    assert_eq!(deleted["records"], json!([water("w", Value::Null, 11)]));
+    assert_eq!(send(deleted["seq"].as_i64().unwrap(), json!([])).await["records"], json!([]));
+}
+
+#[tokio::test]
+async fn long_lists_come_in_pages() {
+    let app = app();
+    let token = sign_in(&app, "one@example.com").await;
+    for page in 0..2 {
+        let records: Vec<Value> = (0..150).map(|n| water(&format!("{page}-{n}"), json!(1), 1)).collect();
+        call(&app, "POST", "/v1/sync", &token, json!({ "since": 1_000_000, "records": records })).await;
+    }
+    let (_, first) = call(&app, "POST", "/v1/sync", &token, json!({ "since": 0, "records": [] })).await;
+    let (_, second) = call(&app, "POST", "/v1/sync", &token, json!({ "since": first["seq"], "records": [] })).await;
+    assert_eq!((first["records"].as_array().unwrap().len(), first["more"].clone()), (200, json!(true)));
+    assert_eq!((second["records"].as_array().unwrap().len(), second["more"].clone()), (100, json!(false)));
+}
+
+#[tokio::test]
+async fn signing_out_and_deleting_the_account() {
+    let app = app();
+    let (phone, tablet) = (sign_in(&app, "one@example.com").await, sign_in(&app, "one@example.com").await);
+    let nothing = json!({ "since": 0, "records": [] });
+    call(&app, "POST", "/v1/sync", &phone, json!({ "since": 0, "records": [water("w", json!(750), 5)] })).await;
+    assert_eq!(call(&app, "POST", "/v1/logout", &tablet, Value::Null).await.0, 204);
+    assert_eq!(call(&app, "POST", "/v1/sync", &tablet, nothing.clone()).await.0, 401);
+    assert_eq!(call(&app, "DELETE", "/v1/account", &phone, Value::Null).await.0, 204);
+    assert_eq!(call(&app, "POST", "/v1/sync", &phone, nothing).await.0, 401);
+    let left: i64 = app.db().query_row("SELECT (SELECT count(*) FROM records) + (SELECT count(*) FROM users)", [], |row| row.get(0)).unwrap();
+    assert_eq!(left, 0);
+}

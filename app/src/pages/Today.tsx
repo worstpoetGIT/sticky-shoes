@@ -1,0 +1,161 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { balance, addWater, remove, todaysGoals, useData } from '../data';
+import { Rings } from '../Rings';
+import { color } from '../theme';
+import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
+import { syncWatch, useWatch } from '../watch';
+import type { Open } from '../../App';
+
+export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
+export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+export const clock = (time: number | Date) => new Date(time).toTimeString().slice(0, 5);
+export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
+
+function SyncChip({ open }: { open: Open }) {
+  const { phase, message, syncedAt } = useWatch();
+  const busy = phase !== 'off';
+  const failed = !busy && !['Synced', 'Not connected'].includes(message);
+  const synced = syncedAt && syncedAt.toDateString() === new Date().toDateString() ? `Synced ${clock(syncedAt)}` : 'Sync watch';
+  return (
+    <Touch name="Sync the watch" onPress={() => (busy ? open('watch') : syncWatch())} radius={16} style={styles.chip}>
+      <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.yellow : syncedAt ? color.green : color.off }]} />
+      <Text numberOfLines={1} style={styles.chipText}>{busy ? message : failed ? 'Not synced' : synced}</Text>
+    </Touch>
+  );
+}
+
+export function Equation() {
+  const { eaten, burned } = balance(useData());
+  const left = burned === null ? null : eaten - burned;
+  const part = (name: string, value: string, tint: string = color.text) => (
+    <View>
+      <Text style={styles.small}>{name}</Text>
+      <Text style={[styles.equationNumber, { color: tint }]}>{value}</Text>
+    </View>
+  );
+  return (
+    <View style={styles.equation}>
+      {part('Eaten', number(eaten))}
+      <Text style={styles.sign}>−</Text>
+      {part('Burned', number(burned))}
+      <Text style={styles.sign}>=</Text>
+      {part('Balance', number(left).replace('-', '−'), left !== null && left <= 0 ? color.green : color.text)}
+    </View>
+  );
+}
+
+export function Today({ open }: { open: Open }) {
+  const data = useData();
+  const { phase, message } = useWatch();
+  const day = data.days[data.today];
+  const goals = todaysGoals();
+  const drunk = data.water.filter((glass) => glass.day === data.today);
+  const last = drunk.at(-1);
+  const { water, bottle } = data.settings;
+  const rings = [
+    { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: '' },
+    { name: 'Exercise', tint: color.yellow, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
+    { name: 'Stand', tint: color.blue, value: day?.stand, goal: goals.stand, unit: 'h', about: '≈' },
+  ];
+  const problem = phase === 'off' && !['Synced', 'Not connected'].includes(message);
+
+  return (
+    <>
+      <Head over={longDate(new Date())} title="Today">
+        <SyncChip open={open} />
+      </Head>
+      {problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
+      <View style={styles.hero}>
+        <Rings signs size={284} parts={rings.map(({ value, goal }) => fraction(value, goal))} />
+        <View style={styles.middle}>
+          {[...rings].reverse().map(({ name, tint, value }) => (
+            <Text key={name} style={[styles.middleNumber, { color: tint }]}>{number(value)}</Text>
+          ))}
+        </View>
+      </View>
+      <View style={styles.legend}>
+        {rings.map(({ name, tint, value, goal, unit, about }) => (
+          <View key={name}>
+            <View style={styles.legendName}>
+              <View style={[styles.dot, { backgroundColor: tint }]} />
+              <Text style={styles.legendText}>{name}</Text>
+            </View>
+            <Text style={styles.legendNumber}>
+              {value == null ? '' : about}{number(value)}
+              <Text style={styles.small}>{goal ? `/${number(goal)}` : ''} {unit}</Text>
+            </Text>
+          </View>
+        ))}
+      </View>
+      <Card>
+        <View style={styles.between}>
+          <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
+          <Button strong small title="+ Log food" onPress={() => open('food')} />
+        </View>
+        <Equation />
+      </Card>
+      <Grid>
+        <Card style={styles.tile}>
+          <CardTitle shape="steps" tint={color.green}>Steps</CardTitle>
+          <View>
+            <Text style={styles.big}>{number(day?.steps)}</Text>
+            <Text style={styles.small}>{goals.steps ? `of ${number(goals.steps)}` : day ? 'today' : 'no data yet'}</Text>
+          </View>
+        </Card>
+        <Card style={styles.tile}>
+          <CardTitle shape="distance" tint={color.orange}>Distance</CardTitle>
+          <View>
+            <Text style={styles.big}>{day?.distance == null ? '–' : (day.distance / 1000).toFixed(2)}</Text>
+            <Text style={styles.small}>{day?.distance == null ? 'no data yet' : 'km'}</Text>
+          </View>
+        </Card>
+        <Card style={styles.tile}>
+          <CardTitle shape="water" tint={color.blue}>Water</CardTitle>
+          <View>
+            <Text style={styles.big}>{number(drunk.reduce((total, glass) => total + glass.ml, 0))}</Text>
+            <Text style={styles.small}>{water ? `of ${number(water)} ml` : 'ml'}</Text>
+          </View>
+          <View style={styles.between}>
+            <Touch name="Take the last water back" disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.minus}>
+              <Text style={styles.minusText}>−</Text>
+            </Touch>
+            <Button strong small title={`+ ${bottle}`} onPress={() => addWater(bottle)} style={styles.plus} />
+          </View>
+        </Card>
+        <Card style={styles.tile}>
+          <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
+          <View>
+            <Text style={styles.big}>–</Text>
+            <Text style={styles.small}>not read yet</Text>
+          </View>
+        </Card>
+      </Grid>
+      <Note>≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.</Note>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingHorizontal: 10, maxWidth: 210 },
+  chipText: { color: color.text, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  problem: { padding: 6 },
+  problemText: { color: color.red, fontSize: 14, lineHeight: 19 },
+  hero: { alignItems: 'center', height: 252 },
+  middle: { position: 'absolute', top: 168, alignItems: 'center' },
+  middleNumber: { fontSize: 28, lineHeight: 31, fontWeight: '800' },
+  legend: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 4 },
+  legendName: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendText: { color: color.soft, fontSize: 14 },
+  legendNumber: { color: color.text, fontSize: 19, fontWeight: '700' },
+  small: { color: color.dim, fontSize: 13, fontWeight: '400' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tile: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between' },
+  big: { color: color.text, fontSize: 29, fontWeight: '700' },
+  minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
+  minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },
+  plus: { width: 92 },
+  equation: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  equationNumber: { fontSize: 25, fontWeight: '700' },
+  sign: { color: color.off, fontSize: 19, fontWeight: '600', paddingBottom: 3 },
+});

@@ -5,15 +5,17 @@ A small fitness and water tracker: rings, steps, distance, calories, sleep and w
 - **Watch edition:** reads a Huawei Watch Fit 4 directly over Bluetooth.
 - **Phone edition:** reads Apple Health (iOS) or Health Connect (Android). Not started.
 
-React Native screens (TypeScript) on a Rust core.
+React Native screens (TypeScript), a Rust core for the watch and a Rust server for the data.
 
-**Status:** a test version of the watch edition for iPhone. It pairs, reads today's totals and sends ring goals,
-but has not been tried against a real watch yet.
+**Status:** the watch edition for iPhone. Pairing and reading the day work with a real Watch Fit 4. Sending goals
+to a real watch is not confirmed yet. Sleep and workouts are not read from the watch, and exercise minutes and
+standing hours are estimates made from steps and heart rate.
 
 ## Layout
 
 - `core`: the watch protocol in Rust, with no Bluetooth or timers in it. `cd core && cargo test`
 - `app`: the app. `cd app && npm ci && npm run check`
+- `server`: accounts and storage (axum, SQLite). `cd server && cargo test`
 - `app/modules/sticky-core`: the small Swift module between the two
 
 The *iPhone app (unsigned)* workflow builds an IPA and puts it on the Releases page. On a Mac:
@@ -23,7 +25,9 @@ The *iPhone app (unsigned)* workflow builds an IPA and puts it on the Releases p
 
 ## Privacy
 
-The Huawei account ID and the pairing key stay in the iPhone's Keychain. The app has no server.
+You sign in with a code sent by email. Health data, food, water, activities and goals are stored on the Sticky Shoes
+server, with a copy on the phone; you can export it, or delete the account with everything in it from Settings.
+The Huawei account ID and the pairing key stay in the iPhone's Keychain and never go to the server.
 
 ## Credits and licence
 

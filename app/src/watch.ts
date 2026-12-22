@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
+import { dayId, dayStart, lastDays } from './calc';
 import { core, type CoreEvent, type GoalName, type Output, type Sample } from './core';
+import { getData, minutesOf, reload, saveDay, todaysGoals } from './data';
+import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import { accountId, deviceId, isAccountId, saveWatchKey, watchKey } from './store';
@@ -10,25 +13,19 @@ const WRITE = 'FE01';
 const NOTIFY = 'FE02';
 const SEARCH_SECONDS = 15;
 
-type Phase = 'off' | 'connecting' | 'ready' | 'busy';
+type Phase = 'off' | 'connecting' | 'busy';
 type WatchState = {
   phase: Phase;
   message: string;
-  steps: number | null;
-  calories: number | null;
-  distance: number | null;
-  minutes: number | null;
+  battery: number | null;
   syncedAt: Date | null;
 };
 
 let state: WatchState = {
   phase: 'off',
   message: 'Not connected',
-  steps: null,
-  calories: null,
-  distance: null,
-  minutes: null,
-  syncedAt: null,
+  battery: null,
+  syncedAt: noted('synced_at') ? new Date(Number(noted('synced_at'))) : null,
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<WatchState>) => {
@@ -54,7 +51,17 @@ let withResponse = false;
 const seconds = (time = Date.now()) => Math.floor(time / 1000);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export async function connect() {
+const FRESH = 10 * 60_000;
+const DAYS_BACK = 7;
+
+/** When the app opens: only with a watch that was paired before, and not every few minutes */
+export async function syncIfStale() {
+  const ready = isAccountId(await accountId()) && (await watchKey());
+  if (ready && Date.now() - (state.syncedAt?.getTime() ?? 0) > FRESH) await syncWatch();
+}
+
+/** Connects, sends changed goals, reads what is new, and lets go of the watch again. */
+export async function syncWatch() {
   if (state.phase !== 'off') return;
   const account = await accountId();
   if (!isAccountId(account)) {
@@ -117,19 +124,55 @@ export async function connect() {
   }
 }
 
-export function sync() {
-  if (state.phase !== 'ready') return;
-  set({ phase: 'busy', message: 'Reading today…' });
-  const midnight = new Date().setHours(0, 0, 0, 0);
-  run(() => core({ do: 'sync', from: seconds(midnight), to: seconds() }));
+type Piece = { day: string; from: number; to: number; full: boolean };
+let pieces: Piece[] = [];
+let totals: { steps: number; calories: number; distance: number } | null = null;
+
+/** Today first, then the days before it that were never read to the end */
+function plan() {
+  reload(); // it may be a new day since the last look
+  const { today, days } = getData();
+  const last = minutesOf(today).at(-1)?.[0] ?? 0;
+  pieces = lastDays(today, DAYS_BACK)
+    .reverse()
+    .filter((day) => day === today || !days[day]?.full)
+    .map((day) =>
+      day === today
+        ? { day, from: seconds(dayStart(day).getTime()) + Math.max(0, last - 10) * 60, to: seconds(), full: false }
+        : { day, from: seconds(dayStart(day).getTime()), to: seconds(dayStart(day, 1).getTime()) - 1, full: true },
+    );
 }
 
-export function sendGoals(goals: Partial<Record<GoalName, number>>) {
-  if (state.phase !== 'ready') return;
+function readNext() {
+  const piece = pieces[0];
+  if (!piece) return finish();
+  const name = dayStart(piece.day).toLocaleDateString('en', { weekday: 'long' });
+  set({ phase: 'busy', message: piece.full ? `Reading ${name}…` : 'Reading today…' });
+  run(() => core({ do: 'sync', from: piece.from, to: piece.to }));
+}
+
+function finish() {
+  const now = new Date();
+  note('synced_at', String(now.getTime()));
+  stop('Synced', false);
+  set({ syncedAt: now });
+  feel.done();
+}
+
+const sentGoals = (): Partial<Record<GoalName, number>> => JSON.parse(noted('sent_goals') ?? '{}');
+
+function sendGoalsThenRead() {
+  const sent = sentGoals();
+  const goals = Object.fromEntries(
+    Object.entries(todaysGoals()).filter(([name, value]) => value > 0 && sent[name as GoalName] !== value),
+  );
+  if (!Object.keys(goals).length) return readNext();
   log(`Sending goals ${JSON.stringify(goals)}`);
-  set({ phase: 'busy', message: 'Sending goals…' });
+  asked = goals;
+  set({ phase: 'busy', message: 'Sending your goals…' });
   run(() => core({ do: 'goals', goals, now: seconds() }));
 }
+let asked: Partial<Record<GoalName, number>> = {};
 
 /** Let go of the watch, so that Huawei Health can have it back. */
 export const release = () => stop('Not connected', false);
@@ -137,6 +180,8 @@ export const release = () => stop('Not connected', false);
 function stop(message: string, failed: boolean) {
   attempt++;
   clearTimeout(timer);
+  pieces = [];
+  totals = null;
   manager.stopDeviceScan().catch(() => {});
   subscriptions.forEach((subscription) => subscription.remove());
   subscriptions = [];
@@ -248,26 +293,32 @@ function handle(event: CoreEvent) {
     case 'ready':
       clearTimeout(timer);
       log('✓ Ready');
-      feel.done();
-      return set({ phase: 'ready', message: 'Connected' });
+      plan();
+      return sendGoalsThenRead();
     case 'totals':
       log(`Totals: ${event.steps} steps, ${event.calories} kcal, ${event.distance} m`);
       log(`Totals raw: ${event.raw}`);
-      return set({ steps: event.steps, calories: event.calories, distance: event.distance });
+      totals = { steps: event.steps, calories: event.calories, distance: event.distance };
+      return;
     case 'samples': {
       const count = (has: (minute: Sample) => number | null) =>
         event.samples.filter((minute) => has(minute) !== null).length;
       log(
         `${event.samples.length} minutes: ${count((m) => m.steps)} with steps, ${count((m) => m.heart)} with heart rate, ${count((m) => m.calories)} with calories`,
       );
-      return set({ minutes: event.samples.length });
+      const piece = pieces[0];
+      // A day that ended while reading: its totals are already those of the new day
+      const own = piece && !piece.full && piece.day === dayId(new Date()) ? totals : null;
+      if (piece) saveDay(piece.day, event.samples, own, piece.full);
+      return;
     }
     case 'synced':
       clearTimeout(timer);
-      log('✓ Synced');
-      feel.done();
-      return set({ phase: 'ready', message: 'Synced', syncedAt: new Date() });
+      log(`✓ Read ${pieces[0]?.day}`);
+      pieces.shift();
+      return readNext();
     case 'goal_answer':
+      if (event.code === 100_000) note('sent_goals', JSON.stringify({ ...sentGoals(), [event.goal]: asked[event.goal] }));
       return log(
         event.code === null
           ? `✗ ${event.goal}: no answer from the watch`
@@ -275,12 +326,16 @@ function handle(event: CoreEvent) {
       );
     case 'goals_done':
       clearTimeout(timer);
-      feel.done();
-      return set({ phase: 'ready', message: 'Goals sent. Check the rings on your watch.' });
+      return readNext();
     case 'watch_goal':
+      // The app decides: when it wants something else, it says so at the next sync
+      note('sent_goals', JSON.stringify({ ...sentGoals(), [event.goal]: event.value }));
       return log(`⌚ Goal on the watch: ${event.goal} ${event.value} ${UNITS[event.goal]}`);
-    case 'other':
+    case 'other': {
+      const battery = /22706F77657256616C7565223A((?:3\d)+)/.exec(event.body); // "powerValue":87
+      if (battery) set({ battery: Number(battery[1].replace(/3(\d)/g, '$1')) });
       return log(`⌚ ${hex(event.service)}/${hex(event.command)} ${event.body}`);
+    }
     case 'failed':
       return stop(event.why, true);
   }

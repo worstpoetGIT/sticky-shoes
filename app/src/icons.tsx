@@ -1,4 +1,4 @@
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import { color } from './theme';
 
 const point = (radius: number, degrees: number) => {
@@ -41,5 +41,40 @@ export const GearIcon = () => (
   <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke={color.blue} strokeWidth={2.2} strokeLinejoin="round">
     <Path d={gear} />
     <Circle cx={12} cy={12} r={3.2} />
+  </Svg>
+);
+
+const shapes = {
+  steps: null,
+  distance: <><Path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" /><Circle cx={12} cy={9} r={2.3} /></>,
+  water: <Path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />,
+  sleep: <Path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  food: <Path d="M7 3v7M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21v-7h-3c0-6 1-10 3-11z" />,
+  run: <><Circle cx={15} cy={4.5} r={1.8} /><Path d="M13 9l-3 5 4 3-1 5M10 14l-4 5M13 9l4 3 3-1M13 9L8 9l-2 3" /></>,
+  walk: <><Circle cx={12.5} cy={4.5} r={1.8} /><Path d="M12 9v6l3 6M12 15l-3 6M12 9l-3 4M12 9l4 4" /></>,
+  bike: <><Circle cx={6} cy={16} r={4} /><Circle cx={18} cy={16} r={4} /><Path d="M6 16l4-8h5l3 8M10 8l3 8h-7M14 5h3" /></>,
+  lift: <Path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10" />,
+  flame: <Path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 3 2 3 3 1-2 2-4 1-8z" />,
+  mountain: <Path d="M2.5 19.5L9 7l4 7 2.5-4 6 9.5z" />,
+  stairs: <Path d="M3 20h5v-5h5v-5h5V5h3" />,
+  swim: <><Circle cx={16.5} cy={7.5} r={1.8} /><Path d="M4 12l6-5 5 6M2.5 17c2 0 2-1.3 4-1.3s2 1.3 4 1.3 2-1.3 4-1.3 2 1.3 4 1.3 2-1.3 3-1.3" /></>,
+  stretch: <><Circle cx={12} cy={5} r={1.8} /><Path d="M12 9v5M4 11l8-2 8 2M5 19l7-5 7 5M5 19h14" /></>,
+  racket: <><Circle cx={10} cy={9} r={6} /><Path d="M14.5 13.5L20 19.5" /><Circle cx={19} cy={7} r={1} /></>,
+  skate: <Path d="M7 3v9l9 2c2 .5 2 3 2 3H5V3M4 21h15" />,
+};
+export type Shape = keyof typeof shapes;
+
+export const Icon = ({ shape, tint, size = 22 }: { shape: Shape; tint: string; size?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={tint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    {shape === 'steps' ? (
+      <G fill={tint} stroke="none">
+        <Ellipse cx={7.5} cy={8} rx={3.3} ry={5} />
+        <Ellipse cx={7.8} cy={16} rx={2.3} ry={2} />
+        <Ellipse cx={16.5} cy={11} rx={3.3} ry={5} />
+        <Ellipse cx={16.2} cy={19} rx={2.3} ry={2} />
+      </G>
+    ) : (
+      shapes[shape]
+    )}
   </Svg>
 );

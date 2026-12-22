@@ -1,35 +1,79 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Footer } from './src/Footer';
 import { ChartIcon, GearIcon, RingsIcon } from './src/icons';
-import { LogScreen, Settings, Today } from './src/screens';
+import { reload } from './src/data';
+import { Activity } from './src/pages/Activity';
+import { Food } from './src/pages/Food';
+import { History } from './src/pages/History';
+import { Settings } from './src/pages/Settings';
+import { SignIn } from './src/pages/SignIn';
+import { Today } from './src/pages/Today';
+import { Watch } from './src/pages/Watch';
+import { start, useAccount } from './src/server';
+import { syncIfStale } from './src/watch';
 import { color } from './src/theme';
+
+type Page = 'food' | 'activity' | 'watch';
+export type Open = (page: Page, detail?: string) => void;
 
 const TABS = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
-  { name: 'Log', Icon: ChartIcon, Screen: LogScreen },
+  { name: 'History', Icon: ChartIcon, Screen: History },
   { name: 'Settings', Icon: GearIcon, Screen: Settings },
 ];
 
 function Pages() {
   const [selected, setSelected] = useState(0);
+  const [page, setPage] = useState<{ name: Page; detail?: string }>();
   const { top, bottom } = useSafeAreaInsets();
+  const { ready, email } = useAccount();
   const under = Math.max(bottom, 16);
   const { name, Screen } = TABS[selected];
+  const signedIn = email !== null;
+
+  useEffect(() => void start(), []);
+  useEffect(() => {
+    if (!signedIn) return;
+    const look = () => {
+      reload(); // the day may have changed
+      syncIfStale().catch(() => {});
+    };
+    look();
+    const watching = AppState.addEventListener('change', (now) => now === 'active' && look());
+    return () => watching.remove();
+  }, [signedIn]);
+
+  const open: Open = (next, detail) => setPage({ name: next, detail });
+  const close = () => setPage(undefined);
+  const content = !signedIn ? (
+    <SignIn />
+  ) : page?.name === 'food' ? (
+    <Food close={close} />
+  ) : page?.name === 'activity' ? (
+    <Activity type={page.detail} close={close} />
+  ) : page?.name === 'watch' ? (
+    <Watch close={close} />
+  ) : (
+    <Screen open={open} />
+  );
+  if (!ready) return <View style={styles.page} />;
   return (
     <View style={styles.page}>
       <ScrollView
-        key={name}
+        key={signedIn ? (page?.name ?? name) : 'sign in'}
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: top + 12, paddingBottom: under + 90, paddingHorizontal: 16, gap: 12 }}
       >
-        <Screen />
+        {content}
       </ScrollView>
+      {signedIn && (
+        <>
       <View pointerEvents="none" style={[styles.fade, { height: under + 90 }]}>
         <Svg width="100%" height="100%">
           <Defs>
@@ -41,7 +85,17 @@ function Pages() {
           <Rect width="100%" height="100%" fill="url(#fade)" />
         </Svg>
       </View>
-      <Footer tabs={TABS} selected={selected} onSelect={setSelected} bottom={under} />
+      <Footer
+        tabs={TABS}
+        selected={selected}
+        bottom={under}
+        onSelect={(index) => {
+          close();
+          setSelected(index);
+        }}
+      />
+        </>
+      )}
     </View>
   );
 }
