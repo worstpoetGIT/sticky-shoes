@@ -11,6 +11,7 @@ import { together } from '../route';
 import { streaksOf } from '../streaks';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, Grid, Head, Label, Section, Touch } from '../ui';
+import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
 import { StreakCard } from './Streaks';
 import { bpm, fraction, longDate } from './Today';
@@ -33,13 +34,27 @@ export function History({ open }: { open: Open }) {
   const bars = barsOf(data, period, period === 'Day' ? day : data.today, metric);
   const shown = period === 'Day' ? valueOf(data, day, metric) : average(bars.map((bar) => bar.value));
 
+  const [width, setWidth] = useState(0);
+  const { chosen, clear, slide } = useSlide((x) => (width ? Math.min(bars.length - 1, Math.max(0, Math.floor((x / width) * bars.length))) : null));
+  const bar = chosen === null ? undefined : bars[chosen];
+  const whole = shown === null ? 'no data yet' : period === 'Day' ? show(shown, metric) : `avg ${show(shown, metric)} a day`;
+  // Only these have a page of their own
+  const page = metric === 'Steps' || metric === 'Sleep';
+
+  const heading = (
+    <>
+      <Label>{bar ? bar.name : metric}</Label>
+      <Text style={styles.dim}>{bar ? (bar.value === null ? 'no data' : show(bar.value, metric)) : whole}{page ? '  ›' : ''}</Text>
+    </>
+  );
+
   const done = data.activity.filter((item) => item.day >= first && item.day <= last);
   const types = [...new Set([...FIRST_EIGHT, ...done.map((item) => item.type)])].filter((type) => type in ACTIVITIES);
 
   return (
     <>
       <Head over={period === 'Day' ? longDate(dayStart(day)) : `${short(first)} – ${short(last)}`} title="History" />
-      <Choice options={PERIODS} chosen={period} onChoose={setPeriod} />
+      <Choice options={PERIODS} chosen={period} onChoose={(next) => { setPeriod(next); clear(); }} />
       <View style={styles.week}>
         {week.map((id) => {
           const past = data.days[id];
@@ -50,6 +65,7 @@ export function History({ open }: { open: Open }) {
               name={longDate(dayStart(id))}
               onPress={() => {
                 setPicked(id);
+                clear();
                 setPeriod('Day');
               }}
               style={styles.day}
@@ -63,24 +79,26 @@ export function History({ open }: { open: Open }) {
                 <View style={styles.missing}><Text style={styles.dayName}>?</Text></View>
               )}
               <Text style={[styles.dayName, current && styles.current]}>{dayStart(id).toLocaleDateString('en', { weekday: 'narrow' })}</Text>
+              <View style={[styles.dot, current && styles.chosen]} />
             </Touch>
           );
         })}
       </View>
       <Card>
-        <View style={styles.between}>
-          <Label>{metric}</Label>
-          <Text style={styles.dim}>
-            {shown === null ? 'no data yet' : period === 'Day' ? show(shown, metric) : `avg ${show(shown, metric)} a day`}
-          </Text>
-        </View>
+        {page ? (
+          <Touch radius={14} onPress={() => open('stats', `${metric} ${period === 'Day' ? day : data.today}`)} style={[styles.between, styles.top]}>
+            {heading}
+          </Touch>
+        ) : (
+          <View style={[styles.between, styles.top]}>{heading}</View>
+        )}
         {period === 'Day' && metric === 'Sleep' ? (
           sleepOf(data, day).map((night) => <Night key={night.id} night={night} />)
         ) : (
-          <Bars bars={bars} metric={metric} marks={period === 'Week'} />
+          <Bars bars={bars} metric={metric} marks={period === 'Week'} chosen={chosen} slide={slide} onWidth={setWidth} />
         )}
-        <Choice<Metric> options={FIRST_ROW} chosen={metric} onChoose={setMetric} />
-        <Choice<Metric> options={SECOND_ROW} chosen={metric} onChoose={setMetric} />
+        <Choice<Metric> options={FIRST_ROW} chosen={metric} onChoose={(next) => { setMetric(next); clear(); }} />
+        <Choice<Metric> options={SECOND_ROW} chosen={metric} onChoose={(next) => { setMetric(next); clear(); }} />
       </Card>
       <StreakCard open={open} />
       <View style={styles.between}>
@@ -120,6 +138,9 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { alignItems: 'center', gap: 2, width: 46, paddingTop: 2, paddingBottom: 4 },
   dayName: { color: color.dim, fontSize: 11, fontWeight: '600' },
+  dot: { width: 5, height: 5, borderRadius: 3 },
+  chosen: { backgroundColor: color.blue },
+  top: { minHeight: 32 },
   current: { color: color.text },
   missing: { width: 38, height: 38, margin: 2, borderRadius: 19, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#555', alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

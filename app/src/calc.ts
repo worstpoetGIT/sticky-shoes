@@ -79,6 +79,9 @@ export function restingCalories({ born, height, weight, sex }: Profile, year: nu
   return Math.round(10 * weight + 6.25 * height - 5 * (year - born) + (sex === 'male' ? 5 : -161));
 }
 
+/** A day from before any goal was set has none of its own */
+export const hasGoals = (goals?: RingGoals) => !!goals && Object.values(goals).some((goal) => goal > 0);
+
 export const goalsFor = (day: string, goals: { normal: RingGoals; gym: RingGoals }, gymDays: number[]) =>
   gymDays.includes(dayStart(day).getDay()) ? goals.gym : goals.normal;
 

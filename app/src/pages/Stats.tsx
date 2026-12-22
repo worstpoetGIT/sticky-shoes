@@ -25,10 +25,10 @@ const Fact = ({ name, value, tint = color.soft }: { name: string; value: string;
 );
 
 /** Everything about steps, standing or sleep */
-export function Stats({ metric, open, close }: { metric: Shown; open: Open; close: () => void }) {
+export function Stats({ metric, from, open, close }: { metric: Shown; from?: string; open: Open; close: () => void }) {
   const data = useData();
   const [period, setPeriod] = useState<Period>('Day');
-  const [end, setEnd] = useState(data.today);
+  const [end, setEnd] = useState(from ?? data.today);
   const [width, setWidth] = useState(0);
   const { tint } = METRICS[metric];
   const bars = barsOf(data, period, end, metric);

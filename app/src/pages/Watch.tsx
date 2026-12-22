@@ -39,6 +39,7 @@ export function Watch({ close }: { close: () => void }) {
         onPress: () => {
           if (phase !== 'off') release();
           note('sent_goals', '{}');
+          note('silent_goals', '{}');
           forgetWatchKey().then(() => log('Pairing forgotten'), () => feel.failed());
         },
       },

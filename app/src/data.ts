@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import {
-  average, calorieScale, climbOf, dayId, dayStart, during, goalsFor, guessCalories, mergeMinutes, restingCalories, summary, vitals,
+  average, calorieScale, climbOf, dayId, dayStart, during, goalsFor, guessCalories, hasGoals, mergeMinutes, restingCalories, summary, vitals,
   type Minute, type Profile, type RingGoals, type Span,
 } from './calc';
 import { ACTIVITIES, activityFromWatch } from './activities';
@@ -190,7 +190,8 @@ export function saveDay(
   }
   const scale = Number(noted('calorie_scale')) || null;
   const calories = scale && counted.calories !== null ? Math.round(counted.calories * scale) : null;
-  const goals = data.days[day]?.goals ?? goalsFor(day, settings.goals, settings.gymDays);
+  const own = data.days[day]?.goals;
+  const goals = own && hasGoals(own) ? own : goalsFor(day, settings.goals, settings.gymDays);
   write('minutes', day, JSON.stringify(minutes));
   write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...totals, goals, full } satisfies Day));
   reload();

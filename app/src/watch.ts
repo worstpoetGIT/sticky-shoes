@@ -236,28 +236,33 @@ function bringWaterTogether() {
     done: (problem) => {
       log(problem ? `✗ Water: ${problem}` : '✓ Water is the same on both');
       set({ water: problem });
-      finish();
+      sendGoals();
     },
   });
   talking.start();
 }
 
 function finish() {
-  const now = new Date();
-  note('synced_at', String(now.getTime()));
-  set({ syncedAt: now });
   stop('Synced', false);
   if (!quiet) feel.done();
 }
 
 const sentGoals = (): Partial<Record<GoalName, number>> => JSON.parse(noted('sent_goals') ?? '{}');
 
-function sendGoalsThenRead() {
-  const sent = sentGoals();
+/** Goals the watch stayed silent about, as this one does: tried again tomorrow, not at every sync */
+const silentGoals = (): { day?: string; goals?: Partial<Record<GoalName, number>> } => JSON.parse(noted('silent_goals') ?? '{}');
+
+/** Last, because every silent goal costs seconds, and a closed app has few of them. All that was read is safe by now. */
+function sendGoals() {
+  const now = new Date();
+  note('synced_at', String(now.getTime()));
+  set({ syncedAt: now });
+  const silent = silentGoals();
+  const sent = { ...sentGoals(), ...(silent.day === dayId(now) && silent.goals) };
   const goals = Object.fromEntries(
     Object.entries(todaysGoals()).filter(([name, value]) => value > 0 && sent[name as GoalName] !== value),
   );
-  if (!Object.keys(goals).length) return readNext();
+  if (!Object.keys(goals).length) return finish();
   log(`Sending goals ${JSON.stringify(goals)}`);
   asked = goals;
   set({ phase: 'busy', message: 'Sending your goals…' });
@@ -393,7 +398,7 @@ function run(step: () => Output) {
 function write(frame: string) {
   const bytes = Uint8Array.from(atob(frame), (letter) => letter.charCodeAt(0));
   // Not the thousands of parts of an app: they would push everything else out of the log
-  if (!errand || bytes[3] === 0) log(`→ ${bytes.length} bytes${bytes[3] === 0 ? `, ${hex(bytes[4])}/${hex(bytes[5])}` : ', part'}`);
+  if (!(bytes[4] === 0x28 && bytes[5] === 0x06) && (!errand || bytes[3] === 0)) log(`→ ${bytes.length} bytes${bytes[3] === 0 ? `, ${hex(bytes[4])}/${hex(bytes[5])}` : ', part'}`);
   const mine = attempt;
   for (let at = 0; at < bytes.length; at += writeLimit) {
     const part = btoa(String.fromCharCode(...bytes.subarray(at, at + writeLimit)));
@@ -446,7 +451,7 @@ function handle(event: CoreEvent) {
         return run(() => core(request));
       }
       plan();
-      return sendGoalsThenRead();
+      return readNext();
     case 'totals':
       log(`Totals: ${event.steps} steps, ${event.calories} kcal, ${event.distance} m`);
       log(`Totals raw: ${event.raw}`);
@@ -456,7 +461,7 @@ function handle(event: CoreEvent) {
       const count = (has: (minute: Sample) => number | null) =>
         event.samples.filter((minute) => has(minute) !== null).length;
       log(
-        `${event.samples.length} minutes: ${count((m) => m.steps)} with steps, ${count((m) => m.heart)} with heart rate, ${count((m) => m.calories)} with calories`,
+        `${event.samples.length} minutes: ${count((m) => m.steps)} with steps, ${count((m) => m.heart)} with heart rate, ${count((m) => m.calories)} with calories${event.samples.length ? `, from ${new Date(event.samples[0].time * 1000).toLocaleString('en-GB')}` : ''}`,
       );
       const piece = pieces[0];
       // A day that ended while reading: its totals are already those of the new day
@@ -470,6 +475,10 @@ function handle(event: CoreEvent) {
       pieces.shift();
       return readNext();
     case 'goal_answer':
+      if (event.code === null) {
+        const [today, { day, goals }] = [dayId(new Date()), silentGoals()];
+        note('silent_goals', JSON.stringify({ day: today, goals: { ...(day === today && goals), [event.goal]: asked[event.goal] } }));
+      }
       if (event.code === 100_000) note('sent_goals', JSON.stringify({ ...sentGoals(), [event.goal]: asked[event.goal] }));
       return log(
         event.code === null
@@ -478,7 +487,7 @@ function handle(event: CoreEvent) {
       );
     case 'goals_done':
       settled();
-      return readNext();
+      return finish();
     case 'watch_goal':
       // The app decides: when it wants something else, it says so at the next sync
       note('sent_goals', JSON.stringify({ ...sentGoals(), [event.goal]: event.value }));

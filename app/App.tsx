@@ -62,7 +62,10 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'plan') return <Plan type={detail!} open={open} close={close} />;
   if (name === 'running') return <Running open={open} close={close} />;
   if (name === 'session') return <Session id={detail!} close={close} />;
-  if (name === 'stats') return <Stats metric={detail as Shown} open={open} close={close} />;
+  if (name === 'stats') {
+    const [metric, from] = detail!.split(' ');
+    return <Stats metric={metric as Shown} from={from} open={open} close={close} />;
+  }
   if (name === 'streaks') return <Streaks close={close} />;
   if (name === 'apps') return <WatchApps close={close} />;
   return <Watch close={close} />;
