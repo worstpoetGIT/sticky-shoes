@@ -40,6 +40,35 @@ impl Packet {
         bytes.extend_from_slice(&crc.to_be_bytes());
         bytes
     }
+
+    /// Frames of at most `slice_size` bytes. A packet that fits stays a single unsliced frame.
+    pub fn serialize_sliced(&self, slice_size: usize) -> Vec<Vec<u8>> {
+        // 5 bytes of header and 2 of checksum around each slice
+        let room = slice_size.saturating_sub(7).max(3);
+        if self.body.len() + 2 <= room {
+            return vec![self.serialize()];
+        }
+        let payload = [&[self.service, self.command][..], &self.body].concat();
+        let count = payload.len().div_ceil(room);
+        payload
+            .chunks(room)
+            .enumerate()
+            .map(|(index, chunk)| {
+                let kind = match index {
+                    0 => 1,
+                    i if i + 1 == count => 3,
+                    _ => 2,
+                };
+                let mut bytes = vec![MAGIC];
+                bytes.extend_from_slice(&((chunk.len() + 2) as u16).to_be_bytes());
+                bytes.extend_from_slice(&[kind, index as u8]);
+                bytes.extend_from_slice(chunk);
+                let crc = crc16(&bytes);
+                bytes.extend_from_slice(&crc.to_be_bytes());
+                bytes
+            })
+            .collect()
+    }
 }
 
 /// Reassembles Bluetooth notification bytes into complete packets.
@@ -148,6 +177,16 @@ mod tests {
         let mut reassembler = Reassembler::default();
         assert!(reassembler.feed(&slice(1, 0, &[0x07, 0x03, 0x01])).is_empty());
         assert_eq!(reassembler.feed(&slice(3, 1, &[0x00])), vec![Ok(packet())]);
+    }
+
+    #[test]
+    fn a_long_packet_survives_slicing() {
+        let long = Packet { service: 1, command: 0x28, body: (0..=255).cycle().take(600).collect() };
+        let frames = long.serialize_sliced(244);
+        assert!(frames.len() == 3 && frames.iter().all(|frame| frame.len() <= 244));
+        let mut reassembler = Reassembler::default();
+        let out: Vec<_> = frames.iter().flat_map(|frame| reassembler.feed(frame)).collect();
+        assert_eq!(out, vec![Ok(long)]);
     }
 
     #[test]

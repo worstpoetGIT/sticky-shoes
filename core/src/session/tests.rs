@@ -1,0 +1,193 @@
+//! A stand-in watch that plays the other side of a whole connection.
+
+use serde_json::{Value, json};
+
+use super::*;
+
+const DEVICE: &str = "0123456789ABCDEF0123456789ABCDEF";
+const PIN: &[u8] = b"654321";
+const PIN_KEY: [u8; 16] =
+    [0x70, 0xFB, 0x6C, 0x24, 0x03, 0x5F, 0xDB, 0x55, 0x2F, 0x38, 0x89, 0x8A, 0xEE, 0xDE, 0x3F, 0x69];
+const PERMANENT: [u8; 32] = [7; 32];
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02X}")).collect()
+}
+
+fn unhex(value: &Value) -> Vec<u8> {
+    let text = value.as_str().unwrap();
+    (0..text.len()).step_by(2).map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap()).collect()
+}
+
+#[derive(Default)]
+struct Watch {
+    reassembler: Reassembler,
+    psk: [u8; 32],
+    salts: Vec<u8>,
+    operation: u64,
+    session_key: Option<Vec<u8>>,
+    asked: Vec<(u8, u8)>,
+}
+
+impl Watch {
+    fn link() -> Link {
+        Link { slice_size: 0xF4, auth_version: 1, support_type: 4, encrypt_method: 0 }
+    }
+
+    /// Takes the phone's frames, returns the watch's reply as bytes.
+    fn reply(&mut self, frames: &[Vec<u8>]) -> Vec<u8> {
+        let packets: Vec<Packet> =
+            frames.iter().flat_map(|frame| self.reassembler.feed(frame)).map(Result::unwrap).collect();
+        let [packet] = packets.as_slice() else { panic!("one request at a time, got {}", packets.len()) };
+        self.asked.push((packet.service, packet.command));
+        let mut request = Tlv::parse(&packet.body).unwrap();
+        let encrypted = request.value(0x7E).is_some();
+        if let Some(key) = &self.session_key
+            && encrypted
+        {
+            request = link::open(request, key, &Self::link()).unwrap();
+        }
+        let answer = self.answer(packet.service, packet.command, &request);
+        let answer = match &self.session_key {
+            Some(key) if encrypted => link::seal(&answer, key, &Self::link()).unwrap(),
+            _ => answer,
+        };
+        Packet { service: packet.service, command: packet.command, body: answer.serialize() }.serialize()
+    }
+
+    fn answer(&mut self, service: u8, command: u8, request: &Tlv) -> Tlv {
+        let ok = Tlv::new().with(0x7F, 100_000u32.to_be_bytes());
+        match (service, command) {
+            (1, 1) => Tlv::new().with(0x02, [0xF4]).with(0x05, [0, 1].repeat(9)).with(0x07, [4]),
+            (1, 0x33) => Tlv::new().with(0x02, [6]),
+            (1, 0x2C) => {
+                let sealed = crypto::cbc_encrypt(&PIN_KEY, &[3; 16], PIN).unwrap();
+                Tlv::new().with(0x01, sealed).with(0x02, [3; 16])
+            }
+            (1, 0x28) => self.hichain(request),
+            (1, 0x03) => {
+                let flags = Tlv::new().with(0x02, [1]).with(0x04, [1, 1, 1]).with(0x02, [0x1A]).with(0x04, [1, 1]);
+                Tlv::new().with(0x81, flags.serialize())
+            }
+            (1, 0x37) => {
+                let mut bits = vec![0; 22];
+                bits[109 / 8] |= 1 << (109 % 8);
+                Tlv::new().with(0x01, bits)
+            }
+            (7, 0x03) => {
+                let part = Tlv::new().with(0x05, 4661u16.to_be_bytes()).with(0x06, [115]).serialize();
+                Tlv::new().with(0x81, Tlv::new().with(0x83, part).serialize())
+            }
+            (7, 0x0A) => Tlv::new().with(0x81, Tlv::new().with(0x02, [2]).serialize()),
+            (7, 0x0B) => {
+                let entry = Tlv::new().with(0x05, [1]).with(0x06, [0x02, 0x00, 0x50]).serialize();
+                let container = Tlv::new().with(0x03, 6000u32.to_be_bytes()).with(0x84, entry);
+                Tlv::new().with(0x81, container.serialize())
+            }
+            _ => ok,
+        }
+    }
+
+    fn hichain(&mut self, request: &Tlv) -> Tlv {
+        let message: Value = serde_json::from_slice(request.value(0x01).unwrap()).unwrap();
+        let payload = &message["payload"];
+        let step = message["message"].as_u64().unwrap() & 0x0F;
+        let watch_salt = [9; 16];
+        let watch_id = b"the-watch";
+        let reply = |payload: Value| {
+            Tlv::new().with(0x04, [0]).with(0x01, json!({ "payload": payload }).to_string().into_bytes())
+        };
+        if step == 1 {
+            self.operation = payload["operationCode"].as_u64().unwrap();
+            let key = if self.operation == 1 { key_from_pin(PIN).to_vec() } else { PERMANENT.to_vec() };
+            let phone_salt = unhex(&payload["isoSalt"]);
+            self.psk = crypto::hmac(&key, &unhex(&payload["seed"]));
+            self.salts = [&phone_salt[..], &watch_salt].concat();
+            let proof = [&watch_salt[..], &phone_salt, DEVICE.as_bytes(), watch_id].concat();
+            return reply(json!({
+                "isoSalt": hex(&watch_salt),
+                "peerAuthId": hex(watch_id),
+                "token": hex(&crypto::hmac(&self.psk, &proof)),
+            }));
+        }
+        let iso = crypto::hkdf32(&self.psk, &self.salts, "hichain_iso_session_key");
+        if payload.get("token").is_some() {
+            return reply(json!({ "returnCodeMac": hex(&crypto::hmac(&self.psk, &[0; 4])) }));
+        }
+        if payload.get("encData").is_some() {
+            let challenge =
+                crypto::gcm_open(&iso, &unhex(&payload["nonce"]), &unhex(&payload["encData"]), b"hichain_iso_exchange")
+                    .unwrap();
+            let sealed = crypto::gcm_seal(&iso, &[8; 12], &PERMANENT, &challenge).unwrap();
+            return reply(json!({ "nonce": hex(&[8; 12]), "encAuthToken": hex(&sealed) }));
+        }
+        if self.operation == 2 {
+            self.session_key = Some(crypto::hkdf32(&iso, &self.salts, "hichain_return_key").to_vec());
+        }
+        Tlv::new().with(0x04, [1])
+    }
+}
+
+fn config(saved_key: Option<Vec<u8>>) -> Config {
+    Config {
+        device_id: DEVICE.to_string(),
+        account_id: "12345678901234567".to_string(),
+        watch_name: "Fit 4".to_string(),
+        saved_key,
+        now: 1_798_000_000,
+        utc_offset: 0,
+        max_write: 244,
+    }
+}
+
+/// Keeps answering until the phone has nothing more to say.
+fn run(session: &mut Session, watch: &mut Watch, mut out: Output) -> Vec<Event> {
+    let mut events = std::mem::take(&mut out.events);
+    while !out.frames.is_empty() {
+        out = session.receive(&watch.reply(&out.frames));
+        events.append(&mut out.events);
+    }
+    events
+}
+
+#[test]
+fn pairs_for_the_first_time_then_syncs() {
+    let mut watch = Watch::default();
+    let (mut session, out) = Session::start(config(None));
+    let events = run(&mut session, &mut watch, out);
+    assert_eq!(events, [Event::ConfirmOnWatch, Event::SaveKey(PERMANENT.to_vec()), Event::Ready]);
+
+    let out = session.sync(6000, 9000);
+    let events = run(&mut session, &mut watch, out);
+    let [Event::Totals { totals, .. }, Event::Samples(samples), Event::SyncDone] = events.as_slice() else {
+        panic!("{events:?}")
+    };
+    assert_eq!((totals.steps, totals.calories), (4661, 115));
+    assert_eq!(samples.len(), 2);
+    assert_eq!(samples[0].steps, Some(80));
+}
+
+#[test]
+fn a_saved_key_skips_the_pin_and_runs_the_whole_setup() {
+    let mut watch = Watch::default();
+    let (mut session, out) = Session::start(config(Some(PERMANENT.to_vec())));
+    assert_eq!(run(&mut session, &mut watch, out), [Event::Ready]);
+    assert!(!watch.asked.contains(&(1, 0x2C)));
+    for setup in [(1, 0x05), (1, 0x03), (1, 0x37), (0x1A, 0x05), (1, 0x30), (1, 0x3E)] {
+        assert!(watch.asked.contains(&setup), "{setup:?} missing");
+    }
+}
+
+#[test]
+fn a_stale_key_is_reported() {
+    let mut watch = Watch::default();
+    let (mut session, out) = Session::start(config(Some(vec![1; 32])));
+    assert_eq!(run(&mut session, &mut watch, out), [Event::Failed(Failure::WrongKey)]);
+}
+
+#[test]
+fn silence_is_a_failure() {
+    let (mut session, _) = Session::start(config(None));
+    assert_eq!(session.timed_out().events, [Event::Failed(Failure::NoAnswer("link parameters"))]);
+    assert_eq!(session.timed_out(), Output::default());
+}

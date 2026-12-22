@@ -7,4 +7,5 @@ pub mod health;
 pub mod hichain;
 pub mod link;
 pub mod packet;
+pub mod session;
 pub mod tlv;
