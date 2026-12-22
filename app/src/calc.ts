@@ -81,3 +81,49 @@ export function restingCalories({ born, height, weight, sex }: Profile, year: nu
 
 export const goalsFor = (day: string, goals: { normal: RingGoals; gym: RingGoals }, gymDays: number[]) =>
   gymDays.includes(dayStart(day).getDay()) ? goals.gym : goals.normal;
+
+/** Seconds since 1970, without the pauses */
+export type Span = [number, number];
+
+/** What the watch measured in these times. Of a minute that was only partly in it, that part counts. */
+export function during(minutes: Minute[], midnight: number, spans: Span[]) {
+  const totals = { steps: 0, calories: 0, distance: 0, covered: 0 };
+  const beats: number[] = [];
+  for (const [minute, steps, calories, distance, heart] of minutes) {
+    const start = midnight + minute * 60;
+    const part = spans.reduce((sum, [from, end]) => sum + Math.max(0, Math.min(end, start + 60) - Math.max(from, start)), 0) / 60;
+    if (!part) continue;
+    totals.steps += part * (steps ?? 0);
+    totals.calories += part * (calories ?? 0);
+    totals.distance += part * (distance ?? 0);
+    if (steps !== null || heart !== null) totals.covered += part * 60;
+    if (heart && part >= 0.5) beats.push(heart);
+  }
+  return { ...totals, beats };
+}
+
+/**
+ * Calories burned by moving, for someone without a watch: from weight, distance and climb where there is one,
+ * else from the time and how hard the sport usually is.
+ */
+export function guessCalories(kind: { tempo?: string; effort: number }, kg: number, seconds: number, km: number, climb: number) {
+  const hours = seconds / 3600;
+  if (km > 0.2 && !kind.tempo) {
+    const running = km / hours > 7;
+    // A step up costs far more than one ahead: 9.8 joules for a kilo and a metre, at an efficiency of a quarter
+    return Math.round(kg * (km * (running ? 0.95 : 0.55) + climb * 0.0094));
+  }
+  return Math.round(kg * hours * (kind.effort - 1));
+}
+
+/** Metres up. Below 4 metres it is only noise. */
+export function climbOf(heights: number[]) {
+  let [low, total] = [heights[0] ?? 0, 0];
+  for (const high of heights) {
+    if (high >= low + 4) {
+      total += high - low;
+      low = high;
+    } else if (high < low) low = high;
+  }
+  return total;
+}

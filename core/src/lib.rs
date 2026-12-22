@@ -13,5 +13,6 @@ pub mod packet;
 pub mod session;
 pub mod sleep;
 pub mod tlv;
+pub mod trip;
 pub mod water_app;
 pub mod workouts;

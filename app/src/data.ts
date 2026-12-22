@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import {
-  average, calorieScale, dayId, dayStart, goalsFor, mergeMinutes, restingCalories, summary, vitals,
-  type Minute, type Profile, type RingGoals,
+  average, calorieScale, climbOf, dayId, dayStart, during, goalsFor, guessCalories, mergeMinutes, restingCalories, summary, vitals,
+  type Minute, type Profile, type RingGoals, type Span,
 } from './calc';
-import { activityFromWatch } from './activities';
+import { ACTIVITIES, activityFromWatch } from './activities';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
 import { log } from './log';
-import { tidy, type Heart, type RoutePoint } from './route';
+import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Drink } from './wrist';
 
 export type Day = {
@@ -41,6 +41,13 @@ export type Activity = {
   heart?: Heart | null;
   /** The watch has a route that is not here yet */
   partial?: true;
+  /** The rest only comes with a session that this phone recorded */
+  steps?: number;
+  spans?: Span[];
+  /** Kilometres of the way that was planned */
+  planned?: number;
+  /** The watch was worn: calories and heart rate are its own, not a guess */
+  watched?: true;
 };
 export type Settings = {
   goals: { normal: RingGoals; gym: RingGoals };
@@ -204,11 +211,94 @@ export function knownWorkouts() {
   return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
 }
 
+type Recorded = {
+  type: string;
+  started: number;
+  ended: number;
+  seconds: number;
+  metres: number;
+  spans: Span[];
+  points: RoutePoint[];
+  planned?: number;
+};
+
+/** A session that this phone recorded, or the steps of one that is already here */
+export function saveSession(entry: Recorded | { id: string; steps: number }): string {
+  if ('id' in entry) {
+    const old = data.activity.find((item) => item.id === entry.id);
+    if (old && !old.watched) save('activity', old.id, { ...old, id: undefined, steps: entry.steps });
+    return entry.id;
+  }
+  const { type, started, ended, seconds, metres, spans, points, planned } = entry;
+  const id = `phone-${Math.round(started)}`;
+  const path = tidy(points);
+  if (path.length > 1) writeHere('route', id, JSON.stringify(path));
+  const km = Math.round(metres / 10) / 100;
+  const { weight } = data.settings.profile;
+  const climb = climbOf(heights(path) ?? []);
+  write('activity', id, JSON.stringify({
+    day: dayId(new Date(started * 1000)),
+    time: started * 1000,
+    end: ended * 1000,
+    type,
+    minutes: Math.max(1, Math.round(seconds / 60)),
+    seconds: Math.round(seconds),
+    km,
+    calories: weight ? guessCalories(ACTIVITIES[type], weight, seconds, km, climb) : 0,
+    spans,
+    planned,
+  } satisfies Activity));
+  askWatch(id);
+  reload();
+  changed();
+  return id;
+}
+
+/** With the watch on, what it measured in those minutes replaces the guess. */
+function askWatch(id: string) {
+  const item: Activity | null = JSON.parse(readOne('activity', id) ?? 'null');
+  if (!item?.spans || item.watched) return;
+  const spans = item.spans;
+  const days = [...new Set(spans.flat().map((time) => dayId(new Date(time * 1000))))];
+  const found = days.map((day) => during(minutesOf(day), dayStart(day).getTime() / 1000, spans));
+  const total = (key: 'steps' | 'calories' | 'distance' | 'covered') => found.reduce((sum, day) => sum + day[key], 0);
+  const beats = found.flatMap((day) => day.beats);
+  const scale = Number(noted('calorie_scale')) || null;
+  // Not before the watch has handed over nearly all of it
+  if (!scale || total('covered') < 0.8 * (item.seconds ?? 0)) return;
+  write('activity', id, JSON.stringify({
+    ...item,
+    calories: Math.round(total('calories') * scale),
+    steps: Math.round(total('steps')),
+    // Outside, GPS along the real way is better than counting steps
+    km: item.km || Math.round(total('distance') / 10) / 100,
+    heart: beats.length ? { low: Math.min(...beats), high: Math.max(...beats), average: average(beats) } : null,
+    watched: true,
+  } satisfies Activity));
+}
+
+/** After every sync */
+export function completeSessions() {
+  const recent = Date.now() - 4 * 86_400_000;
+  data.activity.filter((item) => item.spans && !item.watched && item.time > recent).forEach((item) => askWatch(item.id));
+  reload();
+  changed();
+}
+
 export function saveWorkout(workout: WatchWorkout) {
   const { start, end, kind, seconds, calories, distance, heart, route, route_missing } = workout;
   const id = `watch-${start}`;
   const day = dayId(new Date(start * 1000));
   const path = tidy(route);
+  // Started on the watch and on the phone: one session, not two. That of the phone knows the pauses.
+  const both = data.activity.find(
+    (item) => item.spans && item.end && Math.min(item.end / 1000, end) - Math.max(item.time / 1000, start) > 0.5 * Math.min(end - start, item.end / 1000 - item.time / 1000),
+  );
+  if (both) {
+    if (path.length > 1 && routeOf(both.id).length < 2) writeHere('route', both.id, JSON.stringify(path));
+    write('activity', id, null);
+    return changed();
+  }
   if (path.length > 1) writeHere('route', id, JSON.stringify(path));
   write('activity', id, JSON.stringify({
     day,

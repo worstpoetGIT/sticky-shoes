@@ -4,8 +4,10 @@ import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
 import { addActivity, routeOf, useData, type Activity as Done } from '../data';
 import { Icon } from '../icons';
+import { canPlan } from '../places';
 import { RouteSmall } from '../Route';
 import { duration } from '../route';
+import { begin, useSession } from '../session';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
@@ -27,9 +29,10 @@ const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open })
   );
 });
 
-/** Add an activity by hand, or look at the ones of one type */
+/** Start an activity, add one by hand, or look at the ones of one type */
 export function Activity({ type, open, close }: { type?: string; open: Open; close: () => void }) {
   const { activity } = useData();
+  const session = useSession();
   const [chosen, setChosen] = useState(type);
   const [typed, setTyped] = useState({ minutes: '', km: '', calories: '' });
   if (!chosen)
@@ -47,7 +50,7 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
       </>
     );
 
-  const { name, km } = ACTIVITIES[chosen];
+  const { name, km, outdoor } = ACTIVITIES[chosen];
   const past = activity.filter((item) => item.type === chosen).reverse();
   const field = (key: keyof typeof typed, label: string, decimal = false) => (
     <Card style={styles.field}>
@@ -69,6 +72,16 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
   return (
     <>
       <Head over="Activity" title={name}><Button small title="Done" onPress={close} /></Head>
+      <Button
+        strong
+        title={session ? 'Show the running session' : `Start ${name.toLowerCase()}`}
+        onPress={() => {
+          if (session) return open('running');
+          if (outdoor && canPlan(chosen)) return open('plan', chosen);
+          begin(chosen);
+          open('running');
+        }}
+      />
       {past.slice(0, 50).map((item) => <Entry key={item.id} item={item} open={open} />)}
       <Section>ADD ONE BY HAND</Section>
       <View style={styles.fields}>

@@ -79,12 +79,40 @@ type Request =
   | { do: 'tell_app'; message: string }
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };
 
-declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void }> {
+/** How a session stands. Times are in seconds since 1970, see core/src/trip.rs. */
+export type TripStatus = {
+  seconds: number;
+  metres: number;
+  paused: boolean;
+  clock_from: number;
+  along: number | null;
+  to_go: number | null;
+  off_trail: boolean;
+};
+type Fix = { lat: number; lon: number; altitude: number | null; accuracy: number; time: number };
+type TripRequest =
+  | { do: 'trip_start'; plan: [number, number][]; fastest: number; now: number }
+  | { do: 'trip_load'; saved: unknown; now: number }
+  | { do: 'trip_fixes'; fixes: Fix[]; now: number }
+  | { do: 'trip_pause' | 'trip_resume' | 'trip_status' | 'trip_end'; now?: number };
+type TripPath = { spans: [number, number | null][]; parts: RoutePoint[][] };
+
+/** The card on the lock screen, see Live.swift */
+type Card = { paused: boolean; clockFrom: number; seconds: number; metres: number | null; toGo: number | null };
+export type Tap = { do: 'pause' | 'resume' | 'stop'; at: number };
+type Address = { name: string; area: string; lat: number; lon: number };
+
+declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
   wakeIn(watch: string, seconds: number): Promise<void>;
   cancelWake(): Promise<void>;
+  liveStart(name: string, symbol: string, card: Card): Promise<void>;
+  liveUpdate(card: Card): Promise<void>;
+  liveEnd(): Promise<void>;
+  liveCommands(): Tap[];
+  findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
 
@@ -105,3 +133,16 @@ function ask<T>(request: object): T {
 
 export const core = (request: Request) => ask<Output>(request);
 export const newDeviceId = () => ask<{ id: string }>({ do: 'device_id' }).id;
+
+export const trip = (request: TripRequest) => ask<TripStatus>(request);
+export const tripSaved = () => ask<{ saved: unknown }>({ do: 'trip_save' }).saved;
+export const tripPath = () => ask<TripPath>({ do: 'trip_path' });
+
+export const live = {
+  start: (name: string, symbol: string, card: Card) => native.liveStart(name, symbol, card),
+  update: (card: Card) => native.liveUpdate(card),
+  end: () => native.liveEnd(),
+  commands: () => native.liveCommands(),
+};
+export const onLiveTap = (tell: () => void) => native.addListener('live', tell);
+export const findAddresses = (typed: string, near: [number, number] | null) => native.findPlaces(typed, near);

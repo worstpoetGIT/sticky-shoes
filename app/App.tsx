@@ -14,6 +14,8 @@ import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
 import { Food } from './src/pages/Food';
 import { History } from './src/pages/History';
+import { Plan } from './src/pages/Plan';
+import { Running } from './src/pages/Running';
 import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
 import { SignIn } from './src/pages/SignIn';
@@ -23,7 +25,7 @@ import { Watch } from './src/pages/Watch';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'watch' | 'stats';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats';
 export type Open = (page: Page | 'settings', detail?: string) => void;
 
 const TABS = [
@@ -53,6 +55,8 @@ const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; ope
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
   if (name === 'food') return <Food close={close} />;
   if (name === 'activity') return <Activity type={detail} open={open} close={close} />;
+  if (name === 'plan') return <Plan type={detail!} open={open} close={close} />;
+  if (name === 'running') return <Running open={open} close={close} />;
   if (name === 'session') return <Session id={detail!} close={close} />;
   if (name === 'stats') return <Stats metric={detail as Shown} open={open} close={close} />;
   return <Watch close={close} />;

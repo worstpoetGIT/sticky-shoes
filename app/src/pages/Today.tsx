@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { span } from '../activities';
+import { ACTIVITIES, span } from '../activities';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { Battery } from '../icons';
 import { Rings } from '../Rings';
+import { duration } from '../route';
+import { useSession } from '../session';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import type { Open } from '../../App';
+import { useClock } from './Running';
 
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -77,6 +80,20 @@ export function Burned() {
   );
 }
 
+/** The way to start something, or back to what is running */
+function Now({ open }: { open: Open }) {
+  const session = useSession();
+  const seconds = useClock(session);
+  if (!session) return <Button strong title="Start a session" onPress={() => open('activity')} />;
+  const { name, shape, tint, outdoor } = ACTIVITIES[session.type];
+  return (
+    <Touch radius={22} onPress={() => open('running')} style={styles.now}>
+      <CardTitle shape={shape} tint={tint}>{session.status.paused ? `${name}, paused` : name}</CardTitle>
+      <Text style={styles.nowNumber}>{duration(seconds)}{outdoor ? `  ·  ${(session.status.metres / 1000).toFixed(2)} km` : ''}</Text>
+    </Touch>
+  );
+}
+
 export function Today({ open }: { open: Open }) {
   const data = useData();
   const { phase, message, water: waterProblem } = useWatch();
@@ -128,6 +145,7 @@ export function Today({ open }: { open: Open }) {
           </View>
         ))}
       </View>
+      <Now open={open} />
       <Card>
         <View style={styles.between}>
           <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
@@ -231,6 +249,8 @@ const styles = StyleSheet.create({
   minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
   minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },
   plus: { width: 92 },
+  now: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: color.card, borderRadius: 22, padding: 16 },
+  nowNumber: { color: color.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
   burned: { gap: 12 },
   pair: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   half: { width: '50%' },

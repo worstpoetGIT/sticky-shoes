@@ -33,6 +33,9 @@ class Refused extends Error {
   }
 }
 
+/** GET without a body */
+export const askServer = <T>(path: string, body?: object) => ask<T>(path, body, body ? 'POST' : 'GET');
+
 async function ask<T>(path: string, body?: object, method = 'POST'): Promise<T> {
   const cancel = new AbortController();
   const timer = setTimeout(() => cancel.abort(), 30_000);

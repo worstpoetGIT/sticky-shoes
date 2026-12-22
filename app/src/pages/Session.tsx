@@ -59,8 +59,9 @@ export function Session({ id, close }: { id: string; close: () => void }) {
           {item.km > 0 && fact('Distance', item.km.toFixed(2), 'km')}
           {fact('Time', duration(seconds))}
           {fast && fact(fast.name, fast.value, fast.unit)}
-          {fact('Calories', item.calories ? number(item.calories) : '–', 'kcal')}
+          {fact(item.spans && !item.watched ? 'Calories, estimate' : 'Calories', item.calories ? number(item.calories) : '–', 'kcal')}
           {fact('BPM, low – high', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
+          {item.steps ? fact('Steps', number(item.steps)) : null}
           {item.heart?.average ? fact('BPM, average', String(item.heart.average), 'bpm') : null}
         </View>
       </Card>

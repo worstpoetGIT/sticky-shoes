@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, lastDays } from './calc';
 import { core, type CoreEvent, type GoalName, type Output, type Sample } from './core';
-import { getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkout, todaysGoals } from './data';
+import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -437,6 +437,7 @@ function handle(event: CoreEvent) {
     case 'workouts_done':
       clearTimeout(timer);
       log('✓ Workouts read');
+      completeSessions();
       note('workouts_read', String(seconds()));
       return bringWaterTogether();
     case 'skipped':

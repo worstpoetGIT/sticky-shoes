@@ -1,7 +1,7 @@
 //! The door between the app and the core: one C function, JSON in, JSON out.
 //!
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "workouts" |
-//! "ping_app" | "tell_app" | "device_id", ...}`.
+//! "ping_app" | "tell_app" | "device_id", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -15,9 +15,11 @@ use crate::goals::Goal;
 use crate::health::Sample;
 use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
 use crate::sleep::Night;
+use crate::trip::{Fix, Trip};
 use crate::workouts::Workout;
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+static TRIP: Mutex<Option<Trip>> = Mutex::new(None);
 
 /// # Safety
 /// `request` must be a valid C string. Give the result back to `sticky_free`.
@@ -46,9 +48,46 @@ fn error(what: &str) -> Value {
     json!({ "error": what })
 }
 
+/// `start`, `load`, `fixes`, `pause`, `resume` and `status` all answer with how the session stands at `now`
+fn trip(action: &str, request: &Value) -> Value {
+    let mut slot = TRIP.lock().unwrap_or_else(PoisonError::into_inner);
+    let now = request["now"].as_f64().unwrap_or_default();
+    match action {
+        "start" => {
+            let plan = serde_json::from_value(request["plan"].clone()).unwrap_or_default();
+            *slot = Some(Trip::start(plan, request["fastest"].as_f64().unwrap_or(10.0), now));
+        }
+        "load" => match serde_json::from_value(request["saved"].clone()) {
+            Ok(saved) => *slot = Some(saved),
+            Err(_) => return error("this session cannot be read"),
+        },
+        "end" => {
+            *slot = None;
+            return json!({});
+        }
+        _ => {}
+    }
+    let Some(trip) = slot.as_mut() else { return error("no session") };
+    match action {
+        "fixes" => {
+            let fixes: Vec<Fix> = serde_json::from_value(request["fixes"].clone()).unwrap_or_default();
+            fixes.into_iter().for_each(|fix| trip.fix(fix));
+        }
+        "pause" => trip.pause(now),
+        "resume" => trip.resume(now),
+        "save" => return json!({ "saved": trip }),
+        "path" => return json!({ "spans": trip.spans(), "parts": trip.parts() }),
+        _ => {}
+    }
+    json!(trip.status(now))
+}
+
 fn call(request: &[u8]) -> Value {
     let Ok(request) = serde_json::from_slice::<Value>(request) else { return error("not JSON") };
     let number = |name: &str| request[name].as_u64();
+    if let Some(action) = request["do"].as_str().and_then(|action| action.strip_prefix("trip_")) {
+        return trip(action, &request);
+    }
     let mut slot = SESSION.lock().unwrap_or_else(PoisonError::into_inner);
 
     let action = request["do"].as_str().unwrap_or_default();
@@ -206,6 +245,21 @@ mod tests {
             sticky_free(answer);
             value
         }
+    }
+
+    #[test]
+    fn records_a_session() {
+        assert_eq!(ask(json!({ "do": "trip_status", "now": 1 })), json!({ "error": "no session" }));
+        let started = ask(json!({ "do": "trip_start", "plan": [[53.0, -6.0], [53.01, -6.0]], "fastest": 9, "now": 100 }));
+        assert_eq!((started["paused"].as_bool(), started["to_go"].as_f64().map(f64::round)), (Some(false), Some(1113.0)));
+        let fix = |north: f64, time: f64| json!({ "lat": 53.0 + north / 111_320.0, "lon": -6.0, "altitude": null, "accuracy": 4, "time": time });
+        ask(json!({ "do": "trip_fixes", "now": 110, "fixes": [fix(0.0, 101.0), fix(20.0, 108.0)] }));
+        let saved = ask(json!({ "do": "trip_save" }))["saved"].clone();
+        ask(json!({ "do": "trip_end" }));
+        ask(json!({ "do": "trip_load", "saved": saved, "now": 110 }));
+        let paused = ask(json!({ "do": "trip_pause", "now": 120 }));
+        assert!(paused["metres"].as_f64().unwrap() > 15.0 && paused["seconds"] == 20.0, "{paused}");
+        assert_eq!(ask(json!({ "do": "trip_path" }))["spans"], json!([[100.0, 120.0]]));
     }
 
     // One test, because the session is shared

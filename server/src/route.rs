@@ -156,6 +156,10 @@ async fn climb(line: &[Spot]) -> Option<f64> {
 }
 
 pub async fn route(_: User, Json(body): Json<Request>) -> Result<Json<Answer>, Problem> {
+    find(body).await
+}
+
+async fn find(body: Request) -> Result<Json<Answer>, Problem> {
     let Request { from, to, kind, way } = body;
     if ![from, to].iter().all(|spot| spot[0].abs() <= 85.0 && spot[1].abs() <= 180.0) {
         return Err(Problem(StatusCode::BAD_REQUEST, "These are not places on the map."));
@@ -241,6 +245,23 @@ pub async fn places(State(_): State<App>, _: User, Query(asked): Query<Search>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With a real Valhalla: `VALHALLA=http://localhost:8002 cargo test real -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn real_routes() {
+        for (name, from, to, kind) in [
+            ("Killiney Hill", [53.2946, -6.1347], [53.2656, -6.1120], Kind::Foot),
+            ("Spinc", [53.0113, -6.3240], [53.0017, -6.3584], Kind::Hike),
+            ("Bray to Greystones by bike", [53.2043, -6.1006], [53.1440, -6.0610], Kind::Bike),
+        ] {
+            for way in [Way::One, Way::Back, Way::Loop] {
+                let Ok(Json(found)) = find(Request { from, to, kind, way }).await else { panic!("{name}") };
+                println!("{name}: {:.2} km, {:?} m up, {} points, same way back {}", found.km, found.climb, found.line.len(), found.same_way_back);
+                assert!(found.km > 2.0 && found.climb.is_some());
+            }
+        }
+    }
 
     #[test]
     fn lines_are_unpacked() {

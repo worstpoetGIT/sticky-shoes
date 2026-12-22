@@ -69,8 +69,12 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry StickyShoes-unsigned.ipa Payload
-          ls -lh StickyShoes-unsigned.ipa
-          shasum -a 256 StickyShoes-unsigned.ipa
+          # The same app without the card on the lock screen, for a signature that does not cover it
+          test -d "$APP/PlugIns/StickyShoesLive.appex"
+          rm -rf Payload/StickyShoes.app/PlugIns
+          zip -qry StickyShoes-no-lock-screen-unsigned.ipa Payload
+          ls -lh ./*.ipa
+          shasum -a 256 ./*.ipa
 
       - name: Keep the log of a failed build
         if: failure()
@@ -86,9 +90,9 @@ jobs:
         run: |
           TAG="v$(node -p "require('./app/app.json').expo.version")"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" StickyShoes-unsigned.ipa --clobber
+            gh release upload "$TAG" StickyShoes-unsigned.ipa StickyShoes-no-lock-screen-unsigned.ipa --clobber
           else
-            gh release create "$TAG" StickyShoes-unsigned.ipa --target "$GITHUB_SHA" --prerelease \
+            gh release create "$TAG" StickyShoes-unsigned.ipa StickyShoes-no-lock-screen-unsigned.ipa --target "$GITHUB_SHA" --prerelease \
               --title "Sticky Shoes $TAG (test)" \
               --notes "Unsigned IPA of the watch edition, to test pairing, syncing and ring goals. Sign it yourself before installing."
           fi

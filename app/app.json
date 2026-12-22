@@ -18,11 +18,14 @@
       },
       "infoPlist": {
         "UIBackgroundModes": [
-          "fetch"
+          "fetch",
+          "location"
         ],
         "BGTaskSchedulerPermittedIdentifiers": [
           "com.stickyshoes.watch.refresh"
-        ]
+        ],
+        "NSSupportsLiveActivities": true,
+        "NSMotionUsageDescription": "Sticky Shoes counts your steps during a session."
       }
     },
     "plugins": [
@@ -50,7 +53,16 @@
           "imageWidth": 160
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "@maplibre/maplibre-react-native",
+      "@bacons/apple-targets",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Sticky Shoes shows where you are on the map and measures the way you go during a session.",
+          "isIosBackgroundLocationEnabled": true
+        }
+      ]
     ]
   }
 }

@@ -31,6 +31,16 @@ You sign in with a code sent by email. Health data, food, water, activities and 
 server, with a copy on the phone; you can export it, or delete the account with everything in it from Settings.
 The Huawei account ID and the pairing key stay in the iPhone's Keychain and never go to the server.
 
+## Routes and sessions
+
+The phone can record a session itself: distance from GPS, a planned trail with what is left of it, Pause and Stop in the
+app and on the lock screen. The counting is in `core/src/trip.rs`. Planning needs two things next to the server:
+
+- a [Valhalla](https://github.com/valhalla/valhalla) with the map of your country, at the address in `VALHALLA`;
+- the names of places, made with `scripts/build-places.py`, in the file in `PLACES`.
+
+The way you took stays on your phone. Your start and destination go to the server to find a route and are not kept.
+
 ## Credits and licence
 
 AGPL-3.0. The Huawei watch protocol in `core` is a Rust port of code from
@@ -43,3 +53,6 @@ The app icon (`app/assets/icon.png`) was drawn by [worstpoetGIT](https://github.
 it is not covered by the AGPL licence of the code.
 
 The project is built with AI assistance.
+
+Maps: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles. Map data, routes and places:
+© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL.
