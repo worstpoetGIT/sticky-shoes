@@ -20,6 +20,7 @@ import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
 import { SetUp } from './src/pages/SetUp';
 import { SignIn } from './src/pages/SignIn';
+import { Arrange } from './src/pages/Arrange';
 import { Stats, type Shown } from './src/pages/Stats';
 import { Streaks } from './src/pages/Streaks';
 import { Today } from './src/pages/Today';
@@ -29,7 +30,7 @@ import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'arrange';
 export type Open = (page: Page | 'settings', detail?: string) => void;
 
 const TABS = [
@@ -67,6 +68,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
     return <Stats metric={metric as Shown} from={from} open={open} close={close} />;
   }
   if (name === 'streaks') return <Streaks close={close} />;
+  if (name === 'arrange') return <Arrange page={detail as 'today' | 'history'} close={close} />;
   if (name === 'apps') return <WatchApps close={close} />;
   return <Watch close={close} />;
 }

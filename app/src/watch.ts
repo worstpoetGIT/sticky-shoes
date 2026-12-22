@@ -7,7 +7,7 @@ import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import { accountId, deviceId, isAccountId, saveWatchKey, watchKey } from './store';
-import { read as readDrinks, talk } from './wrist';
+import { isNews, tellingOf, read as readDrinks, talk } from './wrist';
 
 const SERVICE = 'FE86';
 const WRITE = 'FE01';
@@ -64,25 +64,36 @@ const DAYS_BACK = 14;
 const DAY = 86_400;
 /** How far the first sync looks for days the watch kept from before */
 const FIRST_LOOK = 45;
+const FRESH = 30 * 60_000;
+
+/** Once nothing is going on with the watch anymore */
+const free = () =>
+  new Promise<void>((done) => {
+    if (state.phase === 'off') return done();
+    const leave = subscribe(() => {
+      if (state.phase !== 'off') return;
+      leave();
+      done();
+    });
+  });
 
 /** Without a tap, so without buzzing. Only with a watch that was paired before. False when it did not work. */
-export async function syncQuietly() {
+export async function syncQuietly(what: 'all' | 'water' = 'all') {
   if (!isAccountId(await accountId()) || !(await watchKey())) return true;
+  // One that is going may be past the water already
+  if (what === 'water') await free();
   const before = state.syncedAt;
+  if (state.phase === 'off') onlyWater = what === 'water';
+  const mine = onlyWater;
+  if (mine) set({ water: 'Your watch did not get the newest water yet.' });
   await connectAndSync(true);
-  // Also when it was already going
-  if (state.phase !== 'off')
-    await new Promise<void>((done) => {
-      const leave = subscribe(() => {
-        if (state.phase !== 'off') return;
-        leave();
-        done();
-      });
-    });
-  return state.syncedAt !== before;
+  await free();
+  return mine ? state.water === '' : state.syncedAt !== before;
 }
 
 let quiet = false;
+/** After a drink in the app: nothing else is exchanged, so that it takes only seconds */
+let onlyWater = false;
 
 type Errand = {
   request: { do: 'apps' } | { do: 'install'; file: string } | { do: 'remove_app'; package: string };
@@ -98,6 +109,7 @@ function go(next: Errand) {
   errand = next;
   set({ apps: { ...state.apps, going: true, message: '', failed: false } });
   void keepScreenOn(true).catch(() => {});
+  onlyWater = false;
   void connectAndSync(false);
 }
 export const listApps = () => go({ request: { do: 'apps' }, start: 'Looking which apps are on your watch…', done: '' });
@@ -115,7 +127,11 @@ function errandOver(message: string, failed: boolean) {
 }
 
 /** Connects, sends changed goals, reads what is new, and lets go of the watch again. */
-export const syncWatch = () => connectAndSync(false);
+export function syncWatch() {
+  if (state.phase !== 'off') return;
+  onlyWater = false;
+  void connectAndSync(false);
+}
 
 async function connectAndSync(byItself: boolean) {
   if (state.phase !== 'off') return;
@@ -179,10 +195,12 @@ async function connectAndSync(byItself: boolean) {
 type Piece = { day: string; from: number; to: number; full: boolean };
 let pieces: Piece[] = [];
 let totals: { steps: number; calories: number; distance: number } | null = null;
+let watered = false;
 
 /** Today first, then the days before it that were never read to the end */
 function plan() {
   reload(); // it may be a new day since the last look
+  watered = false;
   const { today, days } = getData();
   const last = minutesOf(today).at(-1)?.[0] ?? 0;
   // The first builds threw away what it could not read, so every day is read once more, as far back as the watch may go.
@@ -199,6 +217,11 @@ function plan() {
 
 function readNext() {
   const piece = pieces[0];
+  // Right after today: iOS gives a closed app too little time for everything
+  if (!watered && !(piece && !piece.full)) {
+    watered = true;
+    return bringWaterTogether();
+  }
   if (!piece) {
     note('second_look', '1');
     return readSleep();
@@ -231,21 +254,40 @@ function readWorkouts() {
 }
 
 let talking: ReturnType<typeof talk> | null = null;
+let telling = '';
+
+function waterNow() {
+  const { today, water, settings } = getData();
+  return { day: today, goal: settings.water, bottle: settings.bottle, drinks: water.filter((drink) => drink.day === today) };
+}
+/** Does the phone have water that the watch was not told about? */
+export const waterNews = () => isNews(waterNow(), noted('water_told'));
+
+/** Everything was read a moment ago, so opening the app again needs no new sync */
+export function isFresh() {
+  const ago = Date.now() - Number(noted('synced_at') ?? 0);
+  // Not with a build that has to look at everything once more
+  return ago >= 0 && ago < FRESH && dayId(new Date(Date.now() - ago)) === dayId(new Date()) && !!noted('second_look') && !!noted('loads_read');
+}
 
 function bringWaterTogether() {
   set({ message: 'Syncing water…' });
   talking = talk({
+    wake: !quiet || waterNews(),
     ping: () => run(() => core({ do: 'ping_app' })),
     tell: (message) => run(() => core({ do: 'tell_app', message })),
     save: saveDrinks,
     today: () => {
-      const { today, water, settings } = getData();
-      return { day: today, goal: settings.water, bottle: settings.bottle, drinks: water.filter((drink) => drink.day === today) };
+      telling = tellingOf(waterNow());
+      return waterNow();
     },
-    done: (problem) => {
-      log(problem ? `✗ Water: ${problem}` : '✓ Water is the same on both');
+    done: (problem, closed) => {
+      if (!problem && !closed) note('water_told', telling);
+      log(problem ? `✗ Water: ${problem}` : closed ? 'Water: nothing new, and the app on the watch is closed' : '✓ Water is the same on both');
       set({ water: problem });
-      sendGoals();
+      talking = null; // what the watch says from now on is kept, see app_said
+      if (onlyWater) finish();
+      else readNext();
     },
   });
   talking.start();
@@ -459,6 +501,7 @@ function handle(event: CoreEvent) {
         set({ phase: 'busy', message: start });
         return run(() => core(request));
       }
+      if (onlyWater) return bringWaterTogether();
       plan();
       return readNext();
     case 'totals':
@@ -527,12 +570,12 @@ function handle(event: CoreEvent) {
       completeSessions();
       note('workouts_read', String(seconds()));
       note('loads_read', '1');
-      return bringWaterTogether();
+      return sendGoals();
     case 'skipped':
       settled();
       log(`✗ No ${event.what}: ${event.why}`);
       if (event.what === 'sleep') return readStress();
-      if (event.what !== 'stress') return bringWaterTogether();
+      if (event.what !== 'stress') return sendGoals();
       note('no_stress', dayId(new Date()));
       return readWorkouts();
     case 'app_answer':
@@ -543,7 +586,11 @@ function handle(event: CoreEvent) {
       log(`⌚ Water app: ${event.text}`);
       // Before its turn: kept here now, and confirmed when the water is brought together
       if (talking) talking.heard(event.text);
-      else saveDrinks(readDrinks(event.text)?.e ?? []);
+      else {
+        const known = !waterNews();
+        saveDrinks(readDrinks(event.text)?.e ?? []);
+        if (known) note('water_told', tellingOf(waterNow())); // it came from there: no reason to open the app
+      }
       return;
     case 'app_progress':
       return tellProgress(event.sending, event.percent);

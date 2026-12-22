@@ -10,8 +10,9 @@ import { duration } from '../route';
 import { readinessOf, SETTLED } from '../readiness';
 import { useSession } from '../session';
 import { color } from '../theme';
+import { Cards, cardsOf, TODAY } from '../cards';
 import { stressWord, trainingOf } from '../training';
-import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
+import { Button, Card, CardTitle, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import { planOf } from '../weight';
 import type { Open } from '../../App';
@@ -259,111 +260,132 @@ export function Today({ open }: { open: Open }) {
         <SyncChip open={open} />
       </Head>
       {problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
-      <View style={styles.hero}>
-        <Rings signs size={284} parts={rings.map(({ value, goal }) => fraction(value, goal))} />
-        <View style={styles.middle}>
-          {[...rings].reverse().map(({ name, tint, value }) => (
-            <Text key={name} style={[styles.middleNumber, { color: tint }]}>{number(value)}</Text>
-          ))}
-        </View>
-      </View>
-      <View style={styles.legend}>
-        {rings.map(({ name, tint, value, goal, unit, about }) => (
-          <View key={name}>
-            <View style={styles.legendName}>
-              <View style={[styles.dot, { backgroundColor: tint }]} />
-              <Text style={styles.legendText}>{name}</Text>
-            </View>
-            <Text style={styles.legendNumber}>
-              {value == null ? '' : about}{number(value)}
-              <Text style={styles.small}>{goal ? `/${number(goal)}` : ''} {unit}</Text>
-            </Text>
-          </View>
-        ))}
-      </View>
-      <ReadinessCard />
-      <Grid>
-        <StressCard />
-        <TrainingCard />
-      </Grid>
-      <Now open={open} />
-      <StreakCard open={open} />
-      <Card>
-        <View style={styles.between}>
-          <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
-          <Button strong small title="+ Log food" onPress={() => open('food')} />
-        </View>
-        <Burned />
-      </Card>
-      <TargetCard open={open} />
-      <Grid>
-        <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>
-          <CardTitle shape="steps" tint={color.green}>Steps</CardTitle>
-          <View>
-            <Text style={styles.big}>{number(day?.steps)}</Text>
-            <Text style={styles.small}>{goals.steps ? `of ${number(goals.steps)}` : day ? 'today' : 'no data yet'}</Text>
-          </View>
-        </Touch>
-        <Card style={styles.tile}>
-          <CardTitle shape="distance" tint={color.orange}>Distance</CardTitle>
-          <View>
-            <Text style={styles.big}>{day?.distance == null ? '–' : (day.distance / 1000).toFixed(2)}</Text>
-            <Text style={styles.small}>{day?.distance == null ? 'no data yet' : 'km'}</Text>
-          </View>
-        </Card>
-        <Card style={styles.tile}>
-          <CardTitle shape="water" tint={color.blue}>Water</CardTitle>
-          <View>
-            <Text style={styles.big}>{number(drunk.reduce((total, glass) => total + glass.ml, 0))}</Text>
-            <Text style={styles.small}>{water ? `of ${number(water)} ml` : 'ml'}</Text>
-          </View>
-          <View style={styles.between}>
-            <Touch name="Take the last water back" disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.minus}>
-              <Text style={styles.minusText}>−</Text>
+      <Cards order={cardsOf(data, 'today')} of={TODAY}>
+        {{
+          rings: (
+            <>
+              <View style={styles.hero}>
+                <Rings signs size={284} parts={rings.map(({ value, goal }) => fraction(value, goal))} />
+                <View style={styles.middle}>
+                  {[...rings].reverse().map(({ name, tint, value }) => (
+                    <Text key={name} style={[styles.middleNumber, { color: tint }]}>{number(value)}</Text>
+                  ))}
+                </View>
+              </View>
+              <View style={styles.legend}>
+                {rings.map(({ name, tint, value, goal, unit, about }) => (
+                  <View key={name}>
+                    <View style={styles.legendName}>
+                      <View style={[styles.dot, { backgroundColor: tint }]} />
+                      <Text style={styles.legendText}>{name}</Text>
+                    </View>
+                    <Text style={styles.legendNumber}>
+                      {value == null ? '' : about}{number(value)}
+                      <Text style={styles.small}>{goal ? `/${number(goal)}` : ''} {unit}</Text>
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          ),
+          readiness: <ReadinessCard />,
+          stress: <StressCard />,
+          training: <TrainingCard />,
+          session: <Now open={open} />,
+          streaks: <StreakCard open={open} />,
+          calories: (
+            <Card>
+              <View style={styles.between}>
+                <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
+                <Button strong small title="+ Log food" onPress={() => open('food')} />
+              </View>
+              <Burned />
+            </Card>
+          ),
+          target: <TargetCard open={open} />,
+          steps: (
+            <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>
+              <CardTitle shape="steps" tint={color.green}>Steps</CardTitle>
+              <View>
+                <Text style={styles.big}>{number(day?.steps)}</Text>
+                <Text style={styles.small}>{goals.steps ? `of ${number(goals.steps)}` : day ? 'today' : 'no data yet'}</Text>
+              </View>
             </Touch>
-            <Button strong small title={`+ ${bottle}`} onPress={() => addWater(bottle)} style={styles.plus} />
-          </View>
-        </Card>
-        <Touch radius={22} onPress={() => open('stats', 'Sleep')} style={styles.opens}>
-          <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
-          <View>
-            <Text style={styles.big}>{longest ? span(asleep) : '–'}</Text>
-            {longest ? (
-              <>
-                <Text style={styles.small}>{clock(longest.start * 1000)} – {clock(longest.end * 1000)}</Text>
+          ),
+          distance: (
+            <Card style={styles.tile}>
+              <CardTitle shape="distance" tint={color.orange}>Distance</CardTitle>
+              <View>
+                <Text style={styles.big}>{day?.distance == null ? '–' : (day.distance / 1000).toFixed(2)}</Text>
+                <Text style={styles.small}>{day?.distance == null ? 'no data yet' : 'km'}</Text>
+              </View>
+            </Card>
+          ),
+          water: (
+            <Card style={styles.tile}>
+              <CardTitle shape="water" tint={color.blue}>Water</CardTitle>
+              <View>
+                <Text style={styles.big}>{number(drunk.reduce((total, glass) => total + glass.ml, 0))}</Text>
+                <Text style={styles.small}>{water ? `of ${number(water)} ml` : 'ml'}</Text>
+              </View>
+              <View style={styles.between}>
+                <Touch name="Take the last water back" disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.minus}>
+                  <Text style={styles.minusText}>−</Text>
+                </Touch>
+                <Button strong small title={`+ ${bottle}`} onPress={() => addWater(bottle)} style={styles.plus} />
+              </View>
+            </Card>
+          ),
+          sleep: (
+            <Touch radius={22} onPress={() => open('stats', 'Sleep')} style={styles.opens}>
+              <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
+              <View>
+                <Text style={styles.big}>{longest ? span(asleep) : '–'}</Text>
+                {longest ? (
+                  <>
+                    <Text style={styles.small}>{clock(longest.start * 1000)} – {clock(longest.end * 1000)}</Text>
+                    <Text style={styles.small}>
+                      {[longest.score && `score ${longest.score}`, sleep && `goal ${sleep} h`].filter(Boolean).join(' · ')}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={styles.small}>no night from the watch yet</Text>
+                )}
+              </View>
+            </Touch>
+          ),
+          stand: (
+            <Touch radius={22} onPress={() => open('stats', 'Stand')} style={styles.opens}>
+              <CardTitle shape="stand" tint={color.blue}>Stand</CardTitle>
+              <View>
+                <Text style={styles.big}>{day?.stand == null ? '–' : `${day.stand} h`}</Text>
+                <Text style={styles.small}>{goals.stand ? `of ${goals.stand} h` : day ? 'today' : 'no data yet'}</Text>
+              </View>
+            </Touch>
+          ),
+          heart: (
+            <Card style={styles.tile}>
+              <CardTitle shape="heart" tint={color.red}>Heart rate</CardTitle>
+              <View>
+                <Text style={styles.big}>{number(latest.heart?.[4])}</Text>
                 <Text style={styles.small}>
-                  {[longest.score && `score ${longest.score}`, sleep && `goal ${sleep} h`].filter(Boolean).join(' · ')}
+                  {latest.heart ? `bpm at ${atMinute(latest.heart[0])}${day?.resting ? ` · resting ${day.resting}` : ''}` : 'no data yet'}
                 </Text>
-              </>
-            ) : (
-              <Text style={styles.small}>no night from the watch yet</Text>
-            )}
-          </View>
-        </Touch>
-        <Touch radius={22} onPress={() => open('stats', 'Stand')} style={styles.opens}>
-          <CardTitle shape="stand" tint={color.blue}>Stand</CardTitle>
-          <View>
-            <Text style={styles.big}>{day?.stand == null ? '–' : `${day.stand} h`}</Text>
-            <Text style={styles.small}>{goals.stand ? `of ${goals.stand} h` : day ? 'today' : 'no data yet'}</Text>
-          </View>
-        </Touch>
-        <Card style={styles.tile}>
-          <CardTitle shape="heart" tint={color.red}>Heart rate</CardTitle>
-          <View>
-            <Text style={styles.big}>{number(latest.heart?.[4])}</Text>
-            <Text style={styles.small}>
-              {latest.heart ? `bpm at ${atMinute(latest.heart[0])}${day?.resting ? ` · resting ${day.resting}` : ''}` : 'no data yet'}
-            </Text>
-          </View>
-        </Card>
-        <Card style={styles.tile}>
-          <CardTitle shape="oxygen" tint={color.cyan}>Blood oxygen</CardTitle>
-          <View>
-            <Text style={styles.big}>{latest.oxygen ? `${latest.oxygen[5]}%` : '–'}</Text>
-            <Text style={styles.small}>{latest.oxygen ? `at ${atMinute(latest.oxygen[0])}` : 'not measured today'}</Text>
-          </View>
-        </Card>
-      </Grid>
+              </View>
+            </Card>
+          ),
+          oxygen: (
+            <Card style={styles.tile}>
+              <CardTitle shape="oxygen" tint={color.cyan}>Blood oxygen</CardTitle>
+              <View>
+                <Text style={styles.big}>{latest.oxygen ? `${latest.oxygen[5]}%` : '–'}</Text>
+                <Text style={styles.small}>{latest.oxygen ? `at ${atMinute(latest.oxygen[0])}` : 'not measured today'}</Text>
+              </View>
+            </Card>
+          ),
+        }}
+      </Cards>
+      <Button title="Edit cards" onPress={() => open('arrange', 'today')} />
       {waterProblem !== '' && <Note>{waterProblem}</Note>}
       <Note>≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.</Note>
     </>
@@ -386,8 +408,8 @@ const styles = StyleSheet.create({
   legendNumber: { color: color.text, fontSize: 19, fontWeight: '700' },
   small: { color: color.dim, fontSize: 13, fontWeight: '400' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tile: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between' },
-  opens: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  tile: { flexGrow: 1, minHeight: 142, justifyContent: 'space-between' },
+  opens: { flexGrow: 1, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
   minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },

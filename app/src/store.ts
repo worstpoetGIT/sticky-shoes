@@ -6,7 +6,7 @@ const DEVICE = 'device_id';
 const ACCOUNT = 'account_id';
 const KEY = 'watch_key';
 
-/** Readable while the phone is locked, for the sync of every hour */
+/** Readable while the phone is locked, for the syncs in the background */
 export const keep = (name: string, value: string) =>
   SecureStore.setItemAsync(name, value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK });
 

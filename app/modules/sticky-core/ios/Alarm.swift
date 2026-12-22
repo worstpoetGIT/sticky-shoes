@@ -3,7 +3,7 @@ import CoreBluetooth
 import ExpoModulesCore
 import UIKit
 
-/// Wakes the app about an hour after the last sync, also when it is closed. iOS has no timer for that, so there are two:
+/// Wakes the app some time (see auto.ts) after the last sync, also when it is closed. iOS has no timer for that, so there are two:
 /// a connection to the watch that iOS only makes after a delay, and Apple's background refresh, at a moment iOS picks.
 /// Everything here happens on the main queue.
 final class Alarm: NSObject, CBCentralManagerDelegate {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 import watch from '../../watch-app/drinks.js';
-import { read, talk, type Drink } from './wrist.ts';
+import { isNews, read, talk, tellingOf, type Drink } from './wrist.ts';
 
 const NOW = new Date(2026, 11, 22, 16, 0).getTime();
 type Row = { id: string; ml: number; time: number };
@@ -11,16 +11,21 @@ const onPhone = () => [...phone.values()].filter((row) => row !== null);
 const both = () => [onPhone().reduce((total, row) => total + row.ml, 0), watch.total()];
 
 /** Runs one whole conversation. `closed`: hellos the watch app misses. `lose`: messages that never arrive. */
-function sync({ closed = 0, lose = [] as string[], pingCode = 202 as number | null } = {}) {
+function sync({ open = false, wake = true, closed = 0, lose = [] as string[], pingCode = 202 as number | null } = {}) {
   let result: string | undefined;
   const sent: string[] = [];
   const conversation = talk({
-    ping: () => void setTimeout(() => conversation.answered(pingCode), 100),
+    wake,
+    ping: () => {
+      sent.push('ping');
+      open = true;
+      setTimeout(() => conversation.answered(pingCode), 100);
+    },
     tell: (text) => {
       assert.ok(text.length <= 1000, `${text.length} bytes`);
       const message = JSON.parse(text);
-      sent.push(message.t);
-      const missed = (message.t === 'hello' && closed-- > 0) || lose.includes(message.t);
+      sent.push(message.c ? 'today, close' : message.t);
+      const missed = !open || (message.t === 'hello' && closed-- > 0) || lose.includes(message.t);
       setTimeout(() => {
         conversation.answered(missed ? 206 : 207);
         if (missed) return;
@@ -36,7 +41,7 @@ function sync({ closed = 0, lose = [] as string[], pingCode = 202 as number | nu
       }
     },
     today: () => ({ day: '2026-12-22', goal: 3000, bottle: 750, drinks: onPhone() }),
-    done: (problem) => (result = problem),
+    done: (problem, closed) => (result = closed ? 'left closed' : problem),
   });
   conversation.start();
   // In steps: a timer set by another timer must get its turn
@@ -94,6 +99,27 @@ test('an app that opens slowly, one that stays closed, and none at all', () => {
   assert.deepEqual(both(), [750, 750]);
   assert.match(sync({ closed: 9, pingCode: null }).result!, /Open Sticky Shoes/);
   assert.match(sync({ pingCode: 200 }).result!, /not on your watch/);
+});
+
+test('the app on the watch is only opened for a reason, and then closes itself', () => {
+  watch.add(750);
+  assert.deepEqual(sync({ wake: false }), { result: 'left closed', sent: ['hello'] });
+  assert.deepEqual(both(), [0, 750]);
+  assert.deepEqual(sync({ wake: false, open: true }), { result: '', sent: ['hello', 'got', 'today'] });
+  assert.deepEqual(both(), [750, 750]);
+  assert.deepEqual(sync().sent, ['hello', 'ping', 'hello', 'got', 'today, close']);
+});
+
+test('news for the watch: other drinks, another goal or bottle, but not a new day', () => {
+  const water = (day: string, ids: string[], goal = 3000) => ({ day, goal, bottle: 750, drinks: ids.map((id) => ({ id, ml: 750, time: NOW })) });
+  const told = tellingOf(water('2026-12-22', ['a', 'b']));
+  assert.equal(isNews(water('2026-12-22', ['b', 'a']), told), false);
+  assert.equal(isNews(water('2026-12-22', ['a']), told), true);
+  assert.equal(isNews(water('2026-12-22', []), told), true);
+  assert.equal(isNews(water('2026-12-22', ['a', 'b'], 2500), told), true);
+  assert.equal(isNews(water('2026-12-23', []), told), false);
+  assert.equal(isNews(water('2026-12-23', ['c']), told), true);
+  assert.equal(isNews(water('2026-12-23', []), null), true);
 });
 
 test('yesterday is handed over, then forgotten', () => {

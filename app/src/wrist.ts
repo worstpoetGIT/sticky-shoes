@@ -1,8 +1,12 @@
 // The conversation with our water app on the watch, without the Bluetooth, so that it can be tested.
 //
+// A ping opens the app on the watch when it is closed, over whatever is on the screen. So first a hello, which only
+// reaches an app that is open, and a ping only when there is a reason for it.
+//
 // phone: hello          watch: log (drinks the phone does not have, or that were taken back)
 // phone: got            watch: log again, if there are more
-// phone: today (the whole list of today, in parts), which replaces the one on the watch
+// phone: today (the whole list of today, in parts), which replaces the one on the watch. With c: 1 the app was only
+//        opened for this, and closes itself.
 
 /** [id, ml, time in seconds, 1 when taken back] */
 export type Drink = [string, number, number, 0 | 1];
@@ -17,14 +21,27 @@ const PATIENCE = 5000;
 const NOT_INSTALLED = 200;
 const RECEIVED = 207;
 
+export type Water = { day: string; goal: number; bottle: number; drinks: { id: string; ml: number; time: number }[] };
+
+/** What the watch was told, to see later whether there is something new for it. A new day starts empty on both sides. */
+export const tellingOf = ({ day, goal, bottle, drinks }: Water) =>
+  JSON.stringify([goal, bottle, drinks.length ? day : '', ...drinks.map((drink) => drink.id).sort()]);
+export function isNews(water: Water, told: string | null): boolean {
+  if (!told) return true;
+  const [goal, bottle, day, ...ids] = JSON.parse(told);
+  return tellingOf(water) !== JSON.stringify(day === water.day ? [goal, bottle, day, ...ids] : [goal, bottle, '']);
+}
+
 type Needs = {
+  /** Open the app on the watch when it is closed */
+  wake: boolean;
   ping: () => void;
   tell: (message: string) => void;
   save: (drinks: Drink[]) => void;
   /** Today's drinks, once everything from the watch is in */
-  today: () => { day: string; goal: number; bottle: number; drinks: { id: string; ml: number; time: number }[] };
-  /** `problem` is empty when all went well */
-  done: (problem: string) => void;
+  today: () => Water;
+  /** `problem` is empty when all went well. `closed`: the app was not open and was left alone. */
+  done: (problem: string, closed?: boolean) => void;
 };
 
 export function read(text: string): Told | null {
@@ -40,19 +57,20 @@ export function read(text: string): Told | null {
   }
 }
 
-export function talk({ ping, tell, save, today, done }: Needs) {
+export function talk({ wake, ping, tell, save, today, done }: Needs) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let tries = 0;
   let over = false;
+  let opened = false;
   /** Waiting for the watch to confirm this one */
-  let sending: 'ping' | 'hello' | 'got' | 'today' | null = null;
+  let sending: 'look' | 'ping' | 'hello' | 'got' | 'today' | null = null;
   const waiting: { name: 'got' | 'today'; text: string }[] = [];
 
-  const end = (problem: string) => {
+  const end = (problem: string, closed = false) => {
     if (over) return;
     over = true;
     clearTimeout(timer);
-    done(problem);
+    done(problem, closed);
   };
   const later = (what: () => void, wait: number) => {
     clearTimeout(timer);
@@ -73,8 +91,8 @@ export function talk({ ping, tell, save, today, done }: Needs) {
 
   return {
     start() {
-      sending = 'ping';
-      ping();
+      sending = 'look';
+      tell(JSON.stringify({ t: 'hello' }));
     },
     stop() {
       over = true;
@@ -84,12 +102,18 @@ export function talk({ ping, tell, save, today, done }: Needs) {
       if (over) return;
       const what = sending;
       sending = null;
+      if (code === NOT_INSTALLED) return end('Sticky Shoes is not on your watch, so water stays on the phone.');
+      if (what === 'look' && !waiting.length && code !== RECEIVED) {
+        if (!wake) return end('', true);
+        opened = true;
+        sending = 'ping';
+        return ping();
+      }
       if (what === 'ping') {
-        if (code === NOT_INSTALLED) return end('Sticky Shoes is not on your watch, so water stays on the phone.');
         if (waiting.length) return next(); // it spoke first
         return later(hello, OPENING);
       }
-      if (what === 'hello') {
+      if (what === 'look' || what === 'hello') {
         if (waiting.length) return next();
         if (code !== RECEIVED) return later(hello, OPENING);
         return later(() => end('The water app on your watch is an old version. Install the new one.'), PATIENCE);
@@ -112,7 +136,7 @@ export function talk({ ping, tell, save, today, done }: Needs) {
           const e = drinks
             .slice(part * PER_MESSAGE, (part + 1) * PER_MESSAGE)
             .map(({ id, ml, time }) => [id, ml, Math.floor(time / 1000)]);
-          waiting.push({ name: 'today', text: JSON.stringify({ t: 'today', d: day, g: goal, s: bottle, p: part, n: parts, e }) });
+          waiting.push({ name: 'today', text: JSON.stringify({ t: 'today', d: day, g: goal, s: bottle, p: part, n: parts, e, ...(opened && part === parts - 1 && { c: 1 }) }) });
         }
       }
       if (!sending) next();

@@ -64,6 +64,8 @@ export type Settings = {
   bottle: number;
   profile: Profile;
   target: Target;
+  /** The order of the cards on Today and History, and of the activities. Not there: the normal one. */
+  order?: { today?: string[]; history?: string[]; kinds?: string[] };
 };
 type With<T> = T & { id: string };
 
@@ -144,13 +146,21 @@ function save(kind: Kind, id: string, value: object | null) {
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const stamp = () => ({ day: dayId(new Date()), time: Date.now() });
 
-export const addWater = (ml: number) => save('water', newId(), { ...stamp(), ml });
+let poured = () => {};
+/** Called after every drink logged or taken back in the app itself */
+export const onWater = (tell: () => void) => void (poured = tell);
+
+export function addWater(ml: number) {
+  save('water', newId(), { ...stamp(), ml });
+  poured();
+}
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = (name: string, calories: number, old?: With<Food>) =>
   save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name, calories });
 export function remove(kind: 'water' | 'food' | 'activity', id: string) {
   if (kind === 'activity') dropHere('route', id);
   save(kind, id, null);
+  if (kind === 'water') poured();
 }
 export const routeOf = (id: string): RoutePoint[] => JSON.parse(readOne('route', id) ?? '[]');
 
