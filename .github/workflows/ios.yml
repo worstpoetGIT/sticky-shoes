@@ -1,0 +1,94 @@
+# Builds the watch edition for iPhone, UNSIGNED, and puts it on the Releases page.
+# No certificates or Apple ID are used here: sign the IPA yourself.
+name: iPhone app (unsigned)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: ios
+
+jobs:
+  build:
+    # macos-26: Liquid Glass needs the iOS 26 SDK
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Show tools
+        run: xcodebuild -version && rustc --version && pod --version
+
+      - name: Build the Rust core
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          scripts/build-core-ios.sh
+
+      - name: Install packages
+        working-directory: app
+        run: npm ci
+
+      - name: Generate the Xcode project
+        working-directory: app
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install pods
+        working-directory: app/ios
+        run: pod install
+
+      - name: Build
+        working-directory: app/ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace StickyShoes.xcworkspace \
+            -scheme StickyShoes \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: .*StickyCore|\*\* BUILD|^ld:" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" "$RUNNER_TEMP/build.log"
+
+      - name: Package
+        run: |
+          APP=app/ios/build/Build/Products/Release-iphoneos/StickyShoes.app
+          test -s "$APP/main.jsbundle"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry StickyShoes-unsigned.ipa Payload
+          ls -lh StickyShoes-unsigned.ipa
+          shasum -a 256 StickyShoes-unsigned.ipa
+
+      - name: Keep the log of a failed build
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(node -p "require('./app/app.json').expo.version")"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" StickyShoes-unsigned.ipa --clobber
+          else
+            gh release create "$TAG" StickyShoes-unsigned.ipa --target "$GITHUB_SHA" --prerelease \
+              --title "Sticky Shoes $TAG (test)" \
+              --notes "Unsigned IPA of the watch edition, to test pairing, syncing and ring goals. Sign it yourself before installing."
+          fi

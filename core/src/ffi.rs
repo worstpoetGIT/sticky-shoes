@@ -1,0 +1,188 @@
+//! The door between the app and the core: one C function, JSON in, JSON out.
+//!
+//! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "device_id", ...}`.
+//! Bytes travel as base64, which is also what the Bluetooth library speaks.
+
+use std::ffi::{CStr, CString, c_char};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Mutex, PoisonError};
+
+use base64::{Engine, prelude::BASE64_STANDARD as BASE64};
+use serde_json::{Value, json};
+
+use crate::goals::Goal;
+use crate::health::Sample;
+use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
+
+static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+
+/// # Safety
+/// `request` must be a valid C string. Give the result back to `sticky_free`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sticky_call(request: *const c_char) -> *mut c_char {
+    let answer = if request.is_null() {
+        error("no request")
+    } else {
+        let request = unsafe { CStr::from_ptr(request) }.to_bytes();
+        catch_unwind(AssertUnwindSafe(|| call(request))).unwrap_or_else(|_| error("the core crashed"))
+    };
+    // serde_json escapes NUL, so this cannot fail
+    CString::new(answer.to_string()).unwrap_or_default().into_raw()
+}
+
+/// # Safety
+/// `text` must come from `sticky_call`, and be given back only once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sticky_free(text: *mut c_char) {
+    if !text.is_null() {
+        drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+fn error(what: &str) -> Value {
+    json!({ "error": what })
+}
+
+fn call(request: &[u8]) -> Value {
+    let Ok(request) = serde_json::from_slice::<Value>(request) else { return error("not JSON") };
+    let number = |name: &str| request[name].as_u64();
+    let mut slot = SESSION.lock().unwrap_or_else(PoisonError::into_inner);
+
+    let action = request["do"].as_str().unwrap_or_default();
+    if action == "device_id" {
+        return new_device_id().map_or_else(|| error("no random numbers"), |id| json!({ "id": id }));
+    }
+    if action == "start" {
+        let Some(config) = config(&request) else { return error("incomplete start request") };
+        let (session, out) = Session::start(config);
+        *slot = Some(session);
+        return output(out);
+    }
+    let Some(session) = slot.as_mut() else { return error("not started") };
+    match action {
+        "receive" => match request["bytes"].as_str().and_then(|text| BASE64.decode(text).ok()) {
+            Some(bytes) => output(session.receive(&bytes)),
+            None => error("no bytes"),
+        },
+        "timeout" => output(session.timed_out()),
+        "sync" => match (number("from"), number("to")) {
+            (Some(from), Some(to)) => output(session.sync(from as u32, to as u32)),
+            _ => error("no times"),
+        },
+        "goals" => {
+            let wanted = |goal: Goal| Some((goal, u32::try_from(request["goals"][goal.name()].as_u64()?).ok()?));
+            let goals: Vec<_> = Goal::ALL.into_iter().filter_map(wanted).collect();
+            number("now").map_or_else(|| error("no time"), |now| output(session.send_goals(&goals, now)))
+        }
+        _ => error("unknown request"),
+    }
+}
+
+fn config(request: &Value) -> Option<Config> {
+    let text = |name: &str| request[name].as_str().map(str::to_string);
+    let saved_key = match text("key") {
+        Some(key) => Some(BASE64.decode(key).ok()?),
+        None => None,
+    };
+    Some(Config {
+        device_id: text("device_id")?,
+        account_id: text("account_id")?,
+        watch_name: text("watch_name")?,
+        saved_key,
+        now: request["now"].as_u64()?,
+        utc_offset: i32::try_from(request["utc_offset"].as_i64()?).ok()?,
+        max_write: usize::try_from(request["max_write"].as_u64()?).ok()?,
+    })
+}
+
+fn output(out: Output) -> Value {
+    json!({
+        "frames": out.frames.iter().map(|frame| BASE64.encode(frame)).collect::<Vec<_>>(),
+        "events": out.events.iter().map(event).collect::<Vec<_>>(),
+        "timeout": out.timeout,
+    })
+}
+
+fn event(event: &Event) -> Value {
+    match event {
+        Event::ConfirmOnWatch => json!({ "is": "confirm" }),
+        Event::SaveKey(key) => json!({ "is": "key", "key": BASE64.encode(key) }),
+        Event::Ready => json!({ "is": "ready" }),
+        Event::Totals { totals, raw } => json!({
+            "is": "totals", "steps": totals.steps, "calories": totals.calories, "distance": totals.distance,
+            "raw": hex(raw),
+        }),
+        Event::Samples(samples) => json!({ "is": "samples", "samples": samples.iter().map(sample).collect::<Vec<_>>() }),
+        Event::SyncDone => json!({ "is": "synced" }),
+        Event::Rings { supported, capabilities } => {
+            json!({ "is": "rings", "supported": supported, "capabilities": hex(capabilities) })
+        }
+        Event::GoalAnswered { goal, code } => json!({ "is": "goal_answer", "goal": goal.name(), "code": code }),
+        Event::GoalsDone => json!({ "is": "goals_done" }),
+        Event::WatchGoal { goal, value } => json!({ "is": "watch_goal", "goal": goal.name(), "value": value }),
+        Event::Other { service, command, body } => {
+            json!({ "is": "other", "service": service, "command": command, "body": hex(body) })
+        }
+        Event::Failed(failure) => json!({ "is": "failed", "why": explain(failure) }),
+    }
+}
+
+fn sample(sample: &Sample) -> Value {
+    json!({
+        "time": sample.time, "steps": sample.steps, "calories": sample.calories, "distance": sample.distance,
+        "heart": sample.heart_rate, "spo2": sample.spo2, "resting": sample.resting_heart_rate,
+    })
+}
+
+fn explain(failure: &Failure) -> String {
+    match failure {
+        Failure::Frame => "The watch sent something unreadable.".into(),
+        Failure::Crypto => "Encryption failed.".into(),
+        Failure::Rejected(what, code) => format!("The watch refused: {what} (code {code})."),
+        Failure::NoAnswer(what) => format!("The watch did not answer: {what}."),
+        Failure::UnsupportedPairing => "The watch asked for a kind of pairing this app does not know.".into(),
+        Failure::PairingReplaced => "The watch has forgotten this pairing. Forget it here too, then pair again.".into(),
+        Failure::WrongKey => "The saved pairing does not match the watch. Forget it, then pair again.".into(),
+        Failure::Unexpected(what) => format!("Unexpected answer during pairing: {what}."),
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02X}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ask(request: Value) -> Value {
+        let request = CString::new(request.to_string()).unwrap();
+        unsafe {
+            let answer = sticky_call(request.as_ptr());
+            let value = serde_json::from_slice(CStr::from_ptr(answer).to_bytes()).unwrap();
+            sticky_free(answer);
+            value
+        }
+    }
+
+    // One test, because the session is shared
+    #[test]
+    fn speaks_json() {
+        *SESSION.lock().unwrap() = None;
+        assert_eq!(ask(json!({ "do": "timeout" })), json!({ "error": "not started" }));
+        assert_eq!(ask(json!({ "do": "start" })), json!({ "error": "incomplete start request" }));
+        let id = ask(json!({ "do": "device_id" }))["id"].clone();
+        assert_eq!(id.as_str().unwrap().len(), 32);
+
+        let started = ask(json!({
+            "do": "start", "device_id": id, "account_id": "", "watch_name": "Fit 4",
+            "now": 1_798_000_000u64, "utc_offset": -3600, "max_write": 244,
+        }));
+        assert_eq!(started["timeout"], 10);
+        let frame = BASE64.decode(started["frames"][0].as_str().unwrap()).unwrap();
+        assert_eq!((frame[0], &frame[4..6]), (0x5A, &[1, 1][..]));
+
+        let failed = ask(json!({ "do": "timeout" }));
+        assert_eq!(failed["events"][0]["why"], "The watch did not answer: link parameters.");
+    }
+}

@@ -27,6 +27,7 @@ struct Watch {
     operation: u64,
     session_key: Option<Vec<u8>>,
     asked: Vec<(u8, u8)>,
+    goals: Vec<(Goal, u64)>,
 }
 
 impl Watch {
@@ -72,6 +73,7 @@ impl Watch {
             (1, 0x37) => {
                 let mut bits = vec![0; 22];
                 bits[109 / 8] |= 1 << (109 % 8);
+                bits[154 / 8] |= 1 << (154 % 8);
                 Tlv::new().with(0x01, bits)
             }
             (7, 0x03) => {
@@ -83,6 +85,10 @@ impl Watch {
                 let entry = Tlv::new().with(0x05, [1]).with(0x06, [0x02, 0x00, 0x50]).serialize();
                 let container = Tlv::new().with(0x03, 6000u32.to_be_bytes()).with(0x84, entry);
                 Tlv::new().with(0x81, container.serialize())
+            }
+            (0x37, 0x01) => {
+                self.goals.extend(goals::read(request));
+                ok.with(0x01, *b"in.huawei.motion").with(0x02, *b"hw.sport.config")
             }
             _ => ok,
         }
@@ -155,7 +161,8 @@ fn pairs_for_the_first_time_then_syncs() {
     let mut watch = Watch::default();
     let (mut session, out) = Session::start(config(None));
     let events = run(&mut session, &mut watch, out);
-    assert_eq!(events, [Event::ConfirmOnWatch, Event::SaveKey(PERMANENT.to_vec()), Event::Ready]);
+    assert_eq!(events[..2], [Event::ConfirmOnWatch, Event::SaveKey(PERMANENT.to_vec())]);
+    assert!(matches!(events[2..], [Event::Rings { supported: true, .. }, Event::Ready]));
 
     let out = session.sync(6000, 9000);
     let events = run(&mut session, &mut watch, out);
@@ -171,7 +178,7 @@ fn pairs_for_the_first_time_then_syncs() {
 fn a_saved_key_skips_the_pin_and_runs_the_whole_setup() {
     let mut watch = Watch::default();
     let (mut session, out) = Session::start(config(Some(PERMANENT.to_vec())));
-    assert_eq!(run(&mut session, &mut watch, out), [Event::Ready]);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::Ready));
     assert!(!watch.asked.contains(&(1, 0x2C)));
     for setup in [(1, 0x05), (1, 0x03), (1, 0x37), (0x1A, 0x05), (1, 0x30), (1, 0x3E)] {
         assert!(watch.asked.contains(&setup), "{setup:?} missing");
@@ -190,4 +197,40 @@ fn silence_is_a_failure() {
     let (mut session, _) = Session::start(config(None));
     assert_eq!(session.timed_out().events, [Event::Failed(Failure::NoAnswer("link parameters"))]);
     assert_eq!(session.timed_out(), Output::default());
+}
+
+fn connected() -> (Session, Watch) {
+    let mut watch = Watch::default();
+    let (mut session, out) = Session::start(config(Some(PERMANENT.to_vec())));
+    run(&mut session, &mut watch, out);
+    (session, watch)
+}
+
+#[test]
+fn goals_reach_the_watch_and_a_zero_does_not() {
+    let (mut session, mut watch) = connected();
+    let out = session.send_goals(&[(Goal::Move, 600), (Goal::Steps, 0), (Goal::Exercise, 45)], 1_798_000_060);
+    let events = run(&mut session, &mut watch, out);
+    let answered = |goal| Event::GoalAnswered { goal, code: Some(SUCCESS) };
+    assert_eq!(events, [answered(Goal::Move), answered(Goal::Exercise), Event::GoalsDone]);
+    assert_eq!(watch.goals, [(Goal::Move, 600), (Goal::Exercise, 45)]);
+}
+
+#[test]
+fn a_watch_silent_about_a_goal_can_still_sync() {
+    let (mut session, mut watch) = connected();
+    session.send_goals(&[(Goal::Move, 600)], 1_798_000_060);
+    let events = session.timed_out().events;
+    assert_eq!(events, [Event::GoalAnswered { goal: Goal::Move, code: None }, Event::GoalsDone]);
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn a_goal_changed_on_the_watch_is_reported() {
+    let (mut session, watch) = connected();
+    let message = goals::request(Goal::Move, 610, 1);
+    let body = link::seal(&message, watch.session_key.as_ref().unwrap(), &Watch::link()).unwrap();
+    let packet = Packet { service: 0x37, command: 0x01, body: body.serialize() };
+    assert_eq!(session.receive(&packet.serialize()).events, [Event::WatchGoal { goal: Goal::Move, value: 610 }]);
 }

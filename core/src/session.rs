@@ -3,7 +3,10 @@
 //! No Bluetooth and no timers in here. The app writes the returned frames to the watch, passes every
 //! notification to [`Session::receive`], and calls [`Session::timed_out`] if nothing arrives in time.
 
+use std::collections::VecDeque;
+
 use crate::crypto;
+use crate::goals::{self, Goal};
 use crate::health::{self, Sample, Totals};
 use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_from_pin};
 use crate::link::{self, Link, SUCCESS};
@@ -76,6 +79,15 @@ pub enum Event {
     Totals { totals: Totals, raw: Vec<u8> },
     Samples(Vec<Sample>),
     SyncDone,
+    /// Whether the watch has the three rings, and its capability bits for the log
+    Rings { supported: bool, capabilities: Vec<u8> },
+    /// The watch's answer to a goal: `None` when it stayed silent
+    GoalAnswered { goal: Goal, code: Option<u64> },
+    GoalsDone,
+    /// A goal the watch reported, for example after a change on the watch
+    WatchGoal { goal: Goal, value: u64 },
+    /// Anything else the watch said, decrypted, for the log
+    Other { service: u8, command: u8, body: Vec<u8> },
     Failed(Failure),
 }
 
@@ -95,6 +107,7 @@ struct Support {
     expand: bool,
     setup_status: bool,
     different_account: bool,
+    rings: bool,
 }
 
 enum Stage {
@@ -112,6 +125,7 @@ enum Stage {
     Totals { from: u32, to: u32 },
     Count,
     Samples { index: u64, count: u64, found: Vec<Sample> },
+    Goal { sent: Goal, rest: VecDeque<(Goal, u32)> },
     Dead,
 }
 
@@ -156,6 +170,19 @@ impl Session {
         out
     }
 
+    /// Set goals on the watch, one after the other. Only once `Ready`; values the watch must not get are skipped.
+    pub fn send_goals(&mut self, wanted: &[(Goal, u32)], now: u64) -> Output {
+        let mut out = Output::default();
+        if matches!(self.stage, Stage::Ready) {
+            self.config.now = now; // the watch may compare it with its own last change
+            let rest = wanted.iter().copied().filter(|(goal, value)| goal.accepts(*value)).collect();
+            if let Err(failure) = self.next_goal(&mut out, rest) {
+                self.fail(&mut out, failure);
+            }
+        }
+        out
+    }
+
     pub fn receive(&mut self, bytes: &[u8]) -> Output {
         let mut out = Output::default();
         for result in self.reassembler.feed(bytes) {
@@ -172,6 +199,15 @@ impl Session {
 
     pub fn timed_out(&mut self) -> Output {
         let mut out = Output::default();
+        // A silent goal is worth knowing about, but no reason to end the connection
+        if let Stage::Goal { sent, rest } = &mut self.stage {
+            let (goal, rest) = (*sent, std::mem::take(rest));
+            out.events.push(Event::GoalAnswered { goal, code: None });
+            if let Err(failure) = self.next_goal(&mut out, rest) {
+                self.fail(&mut out, failure);
+            }
+            return out;
+        }
         let result = match self.stage {
             Stage::Ready | Stage::Dead => Ok(()),
             // Some watches apply the setup status without ever answering
@@ -207,6 +243,7 @@ impl Session {
             Stage::SetupStatus => "setup status",
             Stage::Totals { .. } => "today's totals",
             Stage::Count | Stage::Samples { .. } => "health records",
+            Stage::Goal { .. } => "goal",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
@@ -226,6 +263,7 @@ impl Session {
             Stage::Totals { .. } => (health::SERVICE, health::TOTALS),
             Stage::Count => (health::SERVICE, health::SAMPLE_COUNT),
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
+            Stage::Goal { .. } => (goals::SERVICE, goals::CONFIG),
             Stage::Ready | Stage::Dead => return None,
         })
     }
@@ -234,17 +272,37 @@ impl Session {
         let asked = self.expected() == Some((packet.service, packet.command));
         let phone_info = (packet.service, packet.command) == (link::SERVICE, PHONE_INFO);
         if !asked && !phone_info {
-            return Ok(()); // the watch talks about many things we do not need
+            self.overheard(packet, out);
+            return Ok(());
         }
-        let mut body = Tlv::parse(&packet.body).map_err(|_| Failure::Frame)?;
-        if let (Some(key), Some(link)) = (&self.session_key, &self.link) {
-            body = link::open(body, key, link).map_err(|_| Failure::Crypto)?;
+        let body = self.open(packet)?;
+        if phone_info {
+            return self.answer_phone_info(&body, out);
         }
-        if asked {
-            self.advance(body, out)
-        } else {
-            self.answer_phone_info(&body, out)
+        if matches!(self.stage, Stage::Goal { .. }) && !goals::is_about_goals(&body) {
+            self.overheard(packet, out); // another part of the watch using the same command
+            return Ok(());
         }
+        self.advance(body, out)
+    }
+
+    fn open(&self, packet: &Packet) -> Result<Tlv, Failure> {
+        let body = Tlv::parse(&packet.body).map_err(|_| Failure::Frame)?;
+        match (&self.session_key, &self.link) {
+            (Some(key), Some(link)) => link::open(body, key, link).map_err(|_| Failure::Crypto),
+            _ => Ok(body),
+        }
+    }
+
+    /// The watch talks about many things nobody asked for. None of it may end the connection.
+    fn overheard(&self, packet: &Packet, out: &mut Output) {
+        let Ok(body) = self.open(packet) else { return };
+        let goals = if packet.service == goals::SERVICE { goals::read(&body) } else { Vec::new() };
+        if goals.is_empty() {
+            let (service, command) = (packet.service, packet.command);
+            out.events.push(Event::Other { service, command, body: body.serialize() });
+        }
+        out.events.extend(goals.into_iter().map(|(goal, value)| Event::WatchGoal { goal, value }));
     }
 
     fn advance(&mut self, reply: Tlv, out: &mut Output) -> Result<(), Failure> {
@@ -252,7 +310,7 @@ impl Session {
         let stage = std::mem::replace(&mut self.stage, Stage::Dead);
         // HiChain reads its own error codes; the negotiation reply uses 0x7F for the pairing type
         if let Some(code) = code
-            && !matches!(stage, Stage::Chain(..) | Stage::Negotiate)
+            && !matches!(stage, Stage::Chain(..) | Stage::Negotiate | Stage::Goal { .. })
         {
             self.stage = stage;
             return Err(Failure::Rejected(self.waiting_for(), code));
@@ -319,6 +377,8 @@ impl Session {
                 let has = |bit: usize| bits.get(bit / 8).is_some_and(|byte| byte & (1 << (bit % 8)) != 0);
                 self.support.setup_status = has(109);
                 self.support.different_account = has(0xAC);
+                self.support.rings = has(154) || has(156);
+                out.events.push(Event::Rings { supported: self.support.rings, capabilities: bits.to_vec() });
                 self.send_account(out)
             }
             Stage::Account => self.send_agreements(out),
@@ -338,8 +398,26 @@ impl Session {
                 found.extend(health::samples(&reply));
                 self.next_samples(out, index + 1, count, found)
             }
+            Stage::Goal { sent, rest } => {
+                let code = reply.int(0x7F).or(Some(SUCCESS));
+                out.events.push(Event::GoalAnswered { goal: sent, code });
+                out.events.extend(goals::read(&reply).into_iter().map(|(goal, value)| Event::WatchGoal { goal, value }));
+                self.next_goal(out, rest)
+            }
             Stage::Ready | Stage::Dead => Ok(()),
         }
+    }
+
+    fn next_goal(&mut self, out: &mut Output, mut rest: VecDeque<(Goal, u32)>) -> Result<(), Failure> {
+        let Some((goal, value)) = rest.pop_front() else {
+            self.stage = Stage::Ready;
+            out.timeout = None;
+            out.events.push(Event::GoalsDone);
+            return Ok(());
+        };
+        self.stage = Stage::Goal { sent: goal, rest };
+        let request = goals::request(goal, value, self.config.now as u32);
+        self.send(out, goals::SERVICE, goals::CONFIG, request, 5)
     }
 
     fn chain(&mut self, out: &mut Output, operation: Operation, key: &[u8]) -> Result<(), Failure> {
