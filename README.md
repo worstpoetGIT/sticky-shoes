@@ -33,4 +33,7 @@ ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). Ri
 Gadgetbridge directly.
 Unofficial: not affiliated with or endorsed by Huawei.
 
+The app icon (`app/assets/icon.png`) was drawn by [worstpoetGIT](https://github.com/worstpoetGIT). All rights reserved:
+it is not covered by the AGPL licence of the code.
+
 The project is built with AI assistance.
