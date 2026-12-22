@@ -17,7 +17,7 @@ export type Plan = {
   same_way_back: boolean;
 };
 
-/** Seven letters and numbers, such as A96 X6Y7 */
+/** Seven letters and numbers, such as D02 X285 */
 export const isEircode = (typed: string) => /^\s*[ac-fhknprtv-y]\d[\dw]\s*[\dac-fhknprtv-y]{4}\s*$/i.test(typed);
 
 export async function search(typed: string, near?: Place): Promise<Place[]> {

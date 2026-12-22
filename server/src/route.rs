@@ -251,7 +251,7 @@ mod tests {
     #[ignore]
     async fn real_routes() {
         for (name, from, to, kind) in [
-            ("Killiney Hill", [53.2946, -6.1347], [53.2656, -6.1120], Kind::Foot),
+            ("Killiney Hill", [53.2780, -6.1050], [53.2656, -6.1120], Kind::Foot),
             ("Spinc", [53.0113, -6.3240], [53.0017, -6.3584], Kind::Hike),
             ("Bray to Greystones by bike", [53.2043, -6.1006], [53.1440, -6.0610], Kind::Bike),
         ] {
