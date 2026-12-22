@@ -1,7 +1,7 @@
 //! The door between the app and the core: one C function, JSON in, JSON out.
 //!
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "workouts" |
-//! "ping_app" | "tell_app" | "device_id", ...}`, and `trip_...` for a session that the phone records.
+//! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -11,6 +11,7 @@ use std::sync::{Mutex, PoisonError};
 use base64::{Engine, prelude::BASE64_STANDARD as BASE64};
 use serde_json::{Value, json};
 
+use crate::apps::Package;
 use crate::goals::Goal;
 use crate::health::Sample;
 use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
@@ -94,6 +95,10 @@ fn call(request: &[u8]) -> Value {
     if action == "device_id" {
         return new_device_id().map_or_else(|| error("no random numbers"), |id| json!({ "id": id }));
     }
+    let package = || Package::read(BASE64.decode(request["file"].as_str()?).ok()?);
+    if action == "package" {
+        return package().map_or_else(|| error("not a watch app"), |app| json!({ "package": app.name, "version": app.version }));
+    }
     if action == "start" {
         let Some(config) = config(&request) else { return error("incomplete start request") };
         let (session, out) = Session::start(config);
@@ -125,6 +130,12 @@ fn call(request: &[u8]) -> Value {
         "tell_app" => match request["message"].as_str() {
             Some(message) => output(session.tell_app(message)),
             None => error("no message"),
+        },
+        "apps" => output(session.apps()),
+        "install" => package().map_or_else(|| error("not a watch app"), |app| output(session.install(app))),
+        "remove_app" => match request["package"].as_str() {
+            Some(package) => output(session.remove_app(package)),
+            None => error("no package"),
         },
         "goals" => {
             let wanted = |goal: Goal| Some((goal, u32::try_from(request["goals"][goal.name()].as_u64()?).ok()?));
@@ -184,6 +195,13 @@ fn event(event: &Event) -> Value {
         Event::AppAnswered(code) => json!({ "is": "app_answer", "code": code }),
         Event::Battery(level) => json!({ "is": "battery", "level": level }),
         Event::AppSaid(text) => json!({ "is": "app_said", "text": text }),
+        Event::AppProgress { sending, percent } => json!({ "is": "app_progress", "sending": sending, "percent": percent }),
+        Event::Apps(apps) => json!({
+            "is": "apps",
+            "apps": apps.iter()
+                .map(|app| json!({ "package": app.package, "name": app.name, "version": app.version })).collect::<Vec<_>>(),
+        }),
+        Event::AppsDone { problem } => json!({ "is": "apps_done", "problem": problem }),
         Event::Other { service, command, body } => {
             json!({ "is": "other", "service": service, "command": command, "body": hex(body) })
         }

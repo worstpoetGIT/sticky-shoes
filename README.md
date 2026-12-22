@@ -45,7 +45,8 @@ The way you took stays on your phone. Your start and destination go to the serve
 
 AGPL-3.0. The Huawei watch protocol in `core` is a Rust port of code from
 [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios), which is itself
-ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). Ring goals,
+ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). That includes
+installing apps on the watch. Ring goals,
 sleep and workouts are ported from Gadgetbridge directly.
 Unofficial: not affiliated with or endorsed by Huawei.
 

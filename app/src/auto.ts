@@ -7,7 +7,7 @@ import { log } from './log';
 import { onDrink } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';
-import { release, syncQuietly } from './watch';
+import { isErrand, release, syncQuietly } from './watch';
 
 /** iOS stops a closed app after about 30 seconds. Let go of the watch properly before that. */
 const LONGEST = 25_000;
@@ -38,7 +38,7 @@ function auto(why: string) {
 async function everything(why: string) {
   log(`Syncing by itself: ${why}`);
   reload(); // the day may have changed
-  const enough = setTimeout(() => !open() && release(), LONGEST);
+  const enough = setTimeout(() => !open() && !isErrand() && release(), LONGEST);
   try {
     if (!(await syncQuietly()) && open()) {
       await new Promise((done) => setTimeout(done, RETRY));

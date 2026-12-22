@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, lastDays } from './calc';
-import { core, type CoreEvent, type GoalName, type Output, type Sample } from './core';
+import { core, keepScreenOn, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
@@ -22,6 +22,8 @@ type WatchState = {
   syncedAt: Date | null;
   /** Why the water on the watch and here may differ, or empty */
   water: string;
+  /** Apps on the watch as last seen, and how listing, installing or removing one ended. While `going`, see `message` above. */
+  apps: { list: WatchApp[] | null; going: boolean; message: string; failed: boolean };
 };
 
 let state: WatchState = {
@@ -30,6 +32,7 @@ let state: WatchState = {
   battery: noted('battery') ? Number(noted('battery')) : null,
   syncedAt: noted('synced_at') ? new Date(Number(noted('synced_at'))) : null,
   water: '',
+  apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<WatchState>) => {
@@ -81,23 +84,49 @@ export async function syncQuietly() {
 
 let quiet = false;
 
-/** Connects, sends changed goals, reads what is new, and lets go of the watch again. */
+type Errand = {
+  request: { do: 'apps' } | { do: 'install'; file: string } | { do: 'remove_app'; package: string };
+  start: string;
+  done: string;
+};
+/** Something to do with the apps on the watch, instead of syncing */
+let errand: Errand | null = null;
+export const isErrand = () => errand !== null;
 
+function go(next: Errand) {
+  if (state.phase !== 'off') return;
+  errand = next;
+  set({ apps: { ...state.apps, going: true, message: '', failed: false } });
+  void keepScreenOn(true).catch(() => {});
+  void connectAndSync(false);
+}
+export const listApps = () => go({ request: { do: 'apps' }, start: 'Looking which apps are on your watch…', done: '' });
+export const installApp = (file: string, name: string) =>
+  go({ request: { do: 'install', file }, start: `Getting ready to send ${name}…`, done: `${name} is on your watch.` });
+export const removeApp = (app: WatchApp) =>
+  go({ request: { do: 'remove_app', package: app.package }, start: `Removing ${app.name || app.package}…`, done: `${app.name || app.package} is gone from your watch.` });
+
+/** The end of an errand, good or bad */
+function errandOver(message: string, failed: boolean) {
+  if (!errand) return;
+  errand = null;
+  set({ apps: { ...state.apps, going: false, message, failed } });
+  void keepScreenOn(false).catch(() => {});
+}
+
+/** Connects, sends changed goals, reads what is new, and lets go of the watch again. */
 export const syncWatch = () => connectAndSync(false);
 
 async function connectAndSync(byItself: boolean) {
   if (state.phase !== 'off') return;
   quiet = byItself;
-  const account = await accountId();
-  if (!isAccountId(account)) {
-    set({ message: 'Add your Huawei account ID in Settings first.' });
-    feel.failed();
-    return;
-  }
   const mine = ++attempt;
   const current = () => mine === attempt;
   set({ phase: 'connecting', message: 'Looking for the watch…' });
   try {
+    const account = await accountId();
+    if (!current()) return;
+    if (!isAccountId(account)) return stop('Add your Huawei account ID in Settings first.', true);
     await bluetoothOn();
     const connected = (await lastWatch()) ?? (await searchAndConnect(current));
     if (!connected) return;
@@ -236,12 +265,22 @@ function sendGoalsThenRead() {
 }
 let asked: Partial<Record<GoalName, number>> = {};
 
+let told = -1;
+function tellProgress(sending: boolean, percent: number) {
+  const message = sending ? `Sending, ${percent}%` : `The watch is installing it, ${percent}%`;
+  set({ message });
+  const step = Math.floor(percent / 10) + (sending ? 0 : 100);
+  if (step !== told) log(message);
+  told = step;
+}
+
 /** Let go of the watch, so that Huawei Health can have it back. */
 export const release = () => stop('Not connected', false);
 
 function stop(message: string, failed: boolean) {
   attempt++;
-  clearTimeout(timer);
+  settled();
+  errandOver(message, failed);
   talking?.stop();
   talking = null;
   pieces = [];
@@ -323,15 +362,25 @@ async function findWatch(current: () => boolean): Promise<Device> {
 
 const is = (item: Characteristic, short: string) => item.uuid.toUpperCase().includes(short);
 
+/** Raised with every wait, so that one that was not begun yet can be called off */
+let waiting = 0;
+
 /** Give the core something, then do what it says. */
 function run(step: () => Output) {
   try {
     const out = step();
     if (out.timeout !== null) {
       clearTimeout(timer);
-      timer = setTimeout(() => run(() => core({ do: 'timeout' })), out.timeout * 1000);
-    }
-    out.frames.forEach(write);
+      const turn = ++waiting;
+      const { timeout } = out;
+      const wait = () => {
+        if (turn === waiting) timer = setTimeout(() => run(() => core({ do: 'timeout' })), timeout * 1000);
+      };
+      out.frames.forEach(write);
+      // A piece of an app may take long to send: the watch can only answer after that
+      if (errand) void writes.then(wait);
+      else wait();
+    } else out.frames.forEach(write);
     for (const event of out.events) {
       handle(event);
       if (event.is === 'failed') return;
@@ -343,7 +392,8 @@ function run(step: () => Output) {
 
 function write(frame: string) {
   const bytes = Uint8Array.from(atob(frame), (letter) => letter.charCodeAt(0));
-  log(`→ ${bytes.length} bytes${bytes[3] === 0 ? `, ${hex(bytes[4])}/${hex(bytes[5])}` : ', part'}`);
+  // Not the thousands of parts of an app: they would push everything else out of the log
+  if (!errand || bytes[3] === 0) log(`→ ${bytes.length} bytes${bytes[3] === 0 ? `, ${hex(bytes[4])}/${hex(bytes[5])}` : ', part'}`);
   const mine = attempt;
   for (let at = 0; at < bytes.length; at += writeLimit) {
     const part = btoa(String.fromCharCode(...bytes.subarray(at, at + writeLimit)));
@@ -370,6 +420,12 @@ const hex = (byte: number) => byte.toString(16).padStart(2, '0').toUpperCase();
 
 const UNITS: Record<GoalName, string> = { steps: 'steps', move: 'kcal', exercise: 'min', stand: 'h' };
 
+/** The answer is there: no need to wait for it any more */
+function settled() {
+  waiting++;
+  clearTimeout(timer);
+}
+
 function handle(event: CoreEvent) {
   switch (event.is) {
     case 'confirm':
@@ -382,8 +438,13 @@ function handle(event: CoreEvent) {
     case 'rings':
       return log(`Ring goals ${event.supported ? 'supported' : 'NOT supported'}, capabilities ${event.capabilities}`);
     case 'ready':
-      clearTimeout(timer);
+      settled();
       log('✓ Ready');
+      if (errand) {
+        const { request, start } = errand;
+        set({ phase: 'busy', message: start });
+        return run(() => core(request));
+      }
       plan();
       return sendGoalsThenRead();
     case 'totals':
@@ -404,7 +465,7 @@ function handle(event: CoreEvent) {
       return;
     }
     case 'synced':
-      clearTimeout(timer);
+      settled();
       log(`✓ Read ${pieces[0]?.day}`);
       pieces.shift();
       return readNext();
@@ -416,14 +477,14 @@ function handle(event: CoreEvent) {
           : `${event.code === 100_000 ? '✓' : '✗'} ${event.goal}: the watch answered ${event.code}`,
       );
     case 'goals_done':
-      clearTimeout(timer);
+      settled();
       return readNext();
     case 'watch_goal':
       // The app decides: when it wants something else, it says so at the next sync
       note('sent_goals', JSON.stringify({ ...sentGoals(), [event.goal]: event.value }));
       return log(`⌚ Goal on the watch: ${event.goal} ${event.value} ${UNITS[event.goal]}`);
     case 'nights':
-      clearTimeout(timer);
+      settled();
       log(`✓ Sleep: ${event.nights.length} night(s)`);
       for (const { start, end, score, stages } of event.nights)
         log(`  ${new Date(start * 1000).toLocaleString('en-GB')} to ${new Date(end * 1000).toLocaleTimeString('en-GB')}, score ${score}, ${stages.length} stages`);
@@ -437,17 +498,17 @@ function handle(event: CoreEvent) {
       return saveWorkout(event.workout);
     }
     case 'workouts_done':
-      clearTimeout(timer);
+      settled();
       log('✓ Workouts read');
       completeSessions();
       note('workouts_read', String(seconds()));
       return bringWaterTogether();
     case 'skipped':
-      clearTimeout(timer);
+      settled();
       log(`✗ No ${event.what}: ${event.why}`);
       return event.what === 'sleep' ? readWorkouts() : bringWaterTogether();
     case 'app_answer':
-      clearTimeout(timer);
+      settled();
       log(`⌚ Water app answered ${event.code}`);
       return talking?.answered(event.code);
     case 'app_said':
@@ -456,6 +517,21 @@ function handle(event: CoreEvent) {
       if (talking) talking.heard(event.text);
       else saveDrinks(readDrinks(event.text)?.e ?? []);
       return;
+    case 'app_progress':
+      return tellProgress(event.sending, event.percent);
+    case 'apps':
+      log(`⌚ Apps: ${event.apps.map((app) => `${app.name} ${app.version} (${app.package})`).join(', ') || 'none'}`);
+      note('watch_apps', JSON.stringify(event.apps));
+      return set({ apps: { ...state.apps, list: event.apps } });
+    case 'apps_done': {
+      const done = errand?.done ?? '';
+      stop(event.problem ?? done, event.problem !== null);
+      if (event.problem === null) {
+        set({ message: 'Not connected' });
+        feel.done();
+      }
+      return;
+    }
     case 'battery':
       log(`⌚ Battery ${event.level}%`);
       return setBattery(event.level);

@@ -84,6 +84,7 @@ export function Settings({ open }: { open: Open }) {
       <Card>
         <Row title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Row title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
+        <Row title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
         <Row title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
       </Card>
       <Section>APP</Section>

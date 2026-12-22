@@ -1,5 +1,6 @@
 import ActivityKit
 import ExpoModulesCore
+import UIKit
 import WidgetKit
 
 public class StickyCoreModule: Module {
@@ -30,6 +31,7 @@ public class StickyCoreModule: Module {
 
     AsyncFunction("stayAwake") { Alarm.shared.stayAwake() }.runOnQueue(.main)
     AsyncFunction("maySleep") { Alarm.shared.maySleep() }.runOnQueue(.main)
+    AsyncFunction("keepScreenOn") { (on: Bool) in UIApplication.shared.isIdleTimerDisabled = on }.runOnQueue(.main)
     AsyncFunction("wakeIn") { (watch: String, seconds: Double) in
       Alarm.shared.set(watch: watch, seconds: seconds)
     }.runOnQueue(.main)

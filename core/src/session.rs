@@ -5,6 +5,8 @@
 
 use std::collections::VecDeque;
 
+use self::apps::Reason;
+use crate::apps::{Install, Installed};
 use crate::crypto;
 use crate::files::{self, File};
 use crate::goals::{self, Goal};
@@ -103,6 +105,12 @@ pub enum Event {
     /// 207 received, `None` for silence
     AppAnswered(Option<u64>),
     AppSaid(String),
+    /// How far an app is on its way to the watch, or its installer with it
+    AppProgress { sending: bool, percent: u64 },
+    /// The apps on the watch
+    Apps(Vec<Installed>),
+    /// Listing, installing or removing has ended, well when there is no problem
+    AppsDone { problem: Option<String> },
     /// In percent
     Battery(u64),
     /// Anything else the watch said, decrypted, for the log
@@ -166,6 +174,9 @@ enum Stage {
     Workout { entry: Entry, rest: VecDeque<Entry> },
     Beats { index: u16, all: Box<Gathering> },
     App { sequence: u16 },
+    Apps(Reason),
+    Install(Box<Install>),
+    Remove(String),
     Dead,
 }
 
@@ -297,6 +308,7 @@ impl Session {
                 self.settle(&mut out, Event::AppAnswered(None));
                 Ok(())
             }
+            Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
             Stage::Beats { .. } => self.after_beats(&mut out),
             Stage::FileOpen { .. }
             | Stage::FileInfo { .. }
@@ -367,6 +379,7 @@ impl Session {
             Stage::FileOpen { .. } | Stage::FileInfo { .. } | Stage::FileBlock { .. } => "sleep",
             Stage::WorkoutList | Stage::Workout { .. } | Stage::Beats { .. } => "workouts",
             Stage::App { .. } => "watch app",
+            Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
@@ -393,8 +406,8 @@ impl Session {
             Stage::WorkoutList => (workouts::SERVICE, workouts::LIST),
             Stage::Workout { .. } => (workouts::SERVICE, workouts::TOTALS),
             Stage::Beats { .. } => (workouts::SERVICE, workouts::RECORDS),
-            // Messages of apps are sorted out before anyone asks what is expected
-            Stage::App { .. } | Stage::Ready | Stage::Dead => return None,
+            // What is about apps is sorted out before anyone asks what is expected
+            Stage::App { .. } | Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) | Stage::Ready | Stage::Dead => return None,
         })
     }
 
@@ -403,6 +416,9 @@ impl Session {
             (water_app::SERVICE, water_app::MESSAGE) => return self.app_message(packet, out),
             (files::SERVICE, files::BLOCK) => return self.file_piece(packet, out),
             _ => {}
+        }
+        if self.is_about_apps(packet) {
+            return self.apps_message(packet, out);
         }
         let asked = self.expected() == Some((packet.service, packet.command));
         let phone_info = (packet.service, packet.command) == (link::SERVICE, PHONE_INFO);
@@ -709,7 +725,13 @@ impl Session {
                 all.beats.extend(workouts::beats(&reply));
                 self.next_beats(out, index + 1, *all)
             }
-            Stage::FileBlock { .. } | Stage::App { .. } | Stage::Ready | Stage::Dead => Ok(()),
+            Stage::FileBlock { .. }
+            | Stage::App { .. }
+            | Stage::Apps(_)
+            | Stage::Install(_)
+            | Stage::Remove(_)
+            | Stage::Ready
+            | Stage::Dead => Ok(()),
         }
     }
 
@@ -815,6 +837,10 @@ impl Session {
         Ok(())
     }
 
+    fn slice_size(&self) -> usize {
+        self.link.map_or(0xF4, |link| link.slice_size as usize).min(self.config.max_write)
+    }
+
     /// Encrypts once a session key exists. Pairing messages are never encrypted. They and messages
     /// to our watch app are long, so those are sliced.
     fn send(&mut self, out: &mut Output, service: u8, command: u8, body: Tlv, seconds: u64) -> Result<(), Failure> {
@@ -825,8 +851,7 @@ impl Session {
         };
         let packet = Packet { service, command, body: body.serialize() };
         if pairing || service == water_app::SERVICE {
-            let slice = self.link.map_or(0xF4, |link| link.slice_size as usize).min(self.config.max_write);
-            out.frames.extend(packet.serialize_sliced(slice));
+            out.frames.extend(packet.serialize_sliced(self.slice_size()));
         } else {
             out.frames.push(packet.serialize());
         }
@@ -890,6 +915,8 @@ pub fn new_device_id() -> Option<String> {
     let bytes = crypto::random::<16>().ok()?;
     Some(bytes.iter().map(|byte| format!("{byte:02X}")).collect())
 }
+
+mod apps;
 
 #[cfg(test)]
 mod tests;

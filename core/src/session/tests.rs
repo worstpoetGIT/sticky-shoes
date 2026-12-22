@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::apps::Package;
 use crate::workouts::Heart;
 
 const DEVICE: &str = "0123456789ABCDEF0123456789ABCDEF";
@@ -20,6 +21,15 @@ fn unhex(value: &Value) -> Vec<u8> {
     (0..text.len()).step_by(2).map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap()).collect()
 }
 
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Installer {
+    #[default]
+    Works,
+    Refuses(u8),
+    Full,
+    Silent,
+}
+
 #[derive(Default)]
 struct Watch {
     reassembler: Reassembler,
@@ -34,6 +44,11 @@ struct Watch {
     plain: bool,
     /// The file that was opened last
     file: Vec<u8>,
+    /// What came in of an uploaded app
+    upload: Vec<u8>,
+    upload_size: usize,
+    installer: Installer,
+    apps: Vec<(String, String)>,
 }
 
 impl Watch {
@@ -50,6 +65,9 @@ impl Watch {
 
     fn reply_to(&mut self, packet: &Packet) -> Vec<u8> {
         self.asked.push((packet.service, packet.command));
+        if matches!(packet.service, 0x28 | 0x2A) {
+            return self.apps(packet);
+        }
         let mut request = Tlv::parse(&packet.body).unwrap();
         let encrypted = request.value(0x7E).is_some();
         if let Some(key) = &self.session_key
@@ -70,6 +88,70 @@ impl Watch {
             _ => answer,
         };
         Packet { service: packet.service, command: packet.command, body: answer.serialize() }.serialize()
+    }
+
+    fn say(&self, service: u8, command: u8, body: Tlv) -> Vec<u8> {
+        let body = link::seal(&body, self.session_key.as_ref().unwrap(), &Self::link()).unwrap();
+        Packet { service, command, body: body.serialize() }.serialize()
+    }
+
+    fn apps(&mut self, packet: &Packet) -> Vec<u8> {
+        let key = self.session_key.as_ref().unwrap();
+        let body = Tlv::parse(&packet.body).ok().filter(|body| body.value(0x7E).is_some());
+        let plain = body.map_or(packet.body.clone(), |body| link::open_bytes(&body, key, &Self::link()).unwrap().unwrap());
+        let ok = Tlv::new().with(0x7F, 100_000u32.to_be_bytes());
+        let ask = |at: usize| Tlv::new().with(0x01, [4]).with(0x02, (at as u32).to_be_bytes()).with(0x03, 1000u32.to_be_bytes());
+        if (packet.service, packet.command) == (0x28, 0x06) {
+            assert_eq!(packet.body[0] == 0x7C, !self.plain);
+            assert_eq!((plain[0], &plain[2..6]), (4, &(self.upload.len() as u32).to_be_bytes()[..]));
+            self.upload.extend_from_slice(&plain[6..]);
+            let whole = self.upload.len() == self.upload_size;
+            return match self.upload.len() % 1000 {
+                _ if whole => self.say(0x28, 0x07, Tlv::new().with(0x01, [4]).with(0x02, [1])),
+                0 => self.say(0x28, 0x05, ask(self.upload.len())),
+                _ => Vec::new(),
+            };
+        }
+        let request = Tlv::parse(&plain).unwrap();
+        let status = |watch: &Watch, status: u8| {
+            watch.say(0x2A, 0x02, Tlv::new().with(0x01, [status]).with(0x02, *b"com.stickyshoes.water"))
+        };
+        match (packet.service, packet.command) {
+            (0x28, 0x02) if self.installer == Installer::Full => {
+                self.say(0x28, 0x02, Tlv::new().with(0x7F, 140_009u32.to_be_bytes()))
+            }
+            (0x28, 0x02) => {
+                assert_eq!(request.value(0x01), Some(&b"com.stickyshoes.water_INSTALL"[..]));
+                self.upload_size = request.int(0x02).unwrap() as usize;
+                [self.say(0x28, 0x02, ok), self.say(0x28, 0x03, Tlv::new().with(0x01, [4]))].concat()
+            }
+            (0x28, 0x03) => {
+                let terms = Tlv::new().with(0x01, [4]).with(0x05, [0x01, 0x2C]).with(0x09, [self.plain.into()]);
+                self.say(0x28, 0x04, terms)
+            }
+            (0x28, 0x04) => self.say(0x28, 0x05, ask(0)),
+            (0x28, 0x07) => match self.installer {
+                Installer::Works => {
+                    self.apps.push(("com.stickyshoes.water".into(), "0.1.10".into()));
+                    [status(self, 101), status(self, 10), status(self, 50), status(self, 102)].concat()
+                }
+                Installer::Refuses(at) => [status(self, 101), status(self, at), status(self, 103)].concat(),
+                _ => Vec::new(),
+            },
+            (0x2A, 0x03) => {
+                let list = self.apps.iter().fold(Tlv::new(), |list, (package, version)| {
+                    let app = Tlv::new().with(0x03, package.as_bytes()).with(0x04, version.as_bytes()).with(0x06, *b"Water");
+                    list.with(0x82, app.serialize())
+                });
+                self.say(0x2A, 0x03, Tlv::new().with(0x81, list.serialize()))
+            }
+            (0x2A, 0x01) => {
+                let package = request.value(0x02).unwrap().to_vec();
+                self.apps.retain(|app| app.0.as_bytes() != package);
+                [self.say(0x2A, 0x01, ok), status(self, 104), status(self, 105)].concat()
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// A block of the sleep file in pieces of 50 bytes
@@ -407,4 +489,69 @@ fn talks_with_the_watch_app() {
     let out = session.receive(&Packet { service: 0x34, command: 1, body: body.serialize() }.serialize());
     assert_eq!((out.events, out.timeout, out.frames.len()), (vec![Event::AppSaid("{}".into())], None, 1));
     session.timed_out();
+}
+
+fn water() -> Package {
+    Package::read(crate::apps::tests::package()).unwrap()
+}
+
+fn on_the_watch() -> Event {
+    let (package, name, version) = ("com.stickyshoes.water".into(), "Water".into(), "0.1.10".into());
+    Event::Apps(vec![Installed { package, name, version }])
+}
+
+#[test]
+fn installs_an_app_and_removes_it() {
+    for plain in [false, true] {
+        let (mut session, mut watch) = connected();
+        watch.plain = plain;
+        let out = session.install(water());
+        let events = run(&mut session, &mut watch, out);
+        assert_eq!(watch.upload, water().data);
+        assert!(events.contains(&Event::AppProgress { sending: true, percent: 100 }));
+        assert!(events.contains(&Event::AppProgress { sending: false, percent: 50 }));
+        assert_eq!(events[events.len() - 2..], [on_the_watch(), Event::AppsDone { problem: None }]);
+
+        let out = session.remove_app("com.stickyshoes.water");
+        assert_eq!(run(&mut session, &mut watch, out), [Event::Apps(Vec::new()), Event::AppsDone { problem: None }]);
+        let out = session.sync(6000, 9000);
+        assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+    }
+}
+
+#[test]
+fn says_why_an_app_was_not_installed() {
+    for (installer, says) in [
+        (Installer::Refuses(10), "signed for this watch"),
+        (Installer::Refuses(50), "already on the watch"),
+        (Installer::Full, "no space"),
+    ] {
+        let (mut session, mut watch) = connected();
+        watch.installer = installer;
+        let out = session.install(water());
+        let events = run(&mut session, &mut watch, out);
+        let Some(Event::AppsDone { problem: Some(problem) }) = events.last() else { panic!("{events:?}") };
+        assert!(problem.contains(says), "{problem}");
+    }
+}
+
+#[test]
+fn a_watch_silent_about_an_app_is_asked_for_its_list() {
+    for there in [true, false] {
+        let (mut session, mut watch) = connected();
+        watch.installer = Installer::Silent;
+        let out = session.install(water());
+        run(&mut session, &mut watch, out);
+        if there {
+            watch.apps.push(("com.stickyshoes.water".into(), "0.1.10".into()));
+        }
+        let out = session.timed_out();
+        let events = run(&mut session, &mut watch, out);
+        let Some(Event::AppsDone { problem }) = events.last() else { panic!("{events:?}") };
+        assert_eq!(problem.is_none(), there);
+    }
+    // Silent about the list as well
+    let (mut session, _) = connected();
+    session.apps();
+    assert!(matches!(session.timed_out().events[..], [Event::AppsDone { problem: Some(_) }]));
 }

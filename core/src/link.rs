@@ -95,13 +95,13 @@ pub fn decrypt_pin(reply: &Tlv, link: &Link) -> Result<Vec<u8>, CryptoError> {
 
 /// `7C=1, 7D=iv, 7E=ciphertext`
 pub fn seal(body: &Tlv, key: &[u8], link: &Link) -> Result<Tlv, CryptoError> {
+    seal_bytes(&body.serialize(), key, link)
+}
+
+pub fn seal_bytes(plain: &[u8], key: &[u8], link: &Link) -> Result<Tlv, CryptoError> {
     let iv = crypto::random::<16>()?;
-    let plain = body.serialize();
-    let sealed = if link.uses_gcm() {
-        crypto::gcm_seal(key, &iv, &plain, &[])?
-    } else {
-        crypto::cbc_encrypt(key, &iv, &plain)?
-    };
+    let sealed =
+        if link.uses_gcm() { crypto::gcm_seal(key, &iv, plain, &[])? } else { crypto::cbc_encrypt(key, &iv, plain)? };
     Ok(Tlv::new().with(0x7C, [0x01]).with(0x7D, iv).with(0x7E, sealed))
 }
 

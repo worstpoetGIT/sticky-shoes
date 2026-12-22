@@ -19,6 +19,10 @@ export type CoreEvent =
   | { is: 'skipped'; what: string; why: string }
   | { is: 'app_answer'; code: number | null }
   | { is: 'app_said'; text: string }
+  /** On its way to the watch, then being installed by it. In percent. */
+  | { is: 'app_progress'; sending: boolean; percent: number }
+  | { is: 'apps'; apps: WatchApp[] }
+  | { is: 'apps_done'; problem: string | null }
   | { is: 'other'; service: number; command: number; body: string }
   | { is: 'failed'; why: string };
 
@@ -57,6 +61,8 @@ export type WatchWorkout = {
   route_missing: boolean;
 };
 
+export type WatchApp = { package: string; name: string; version: string };
+
 export type Output = { frames: string[]; events: CoreEvent[]; timeout: number | null };
 
 type Request =
@@ -75,7 +81,10 @@ type Request =
   | { do: 'sync' | 'sleep'; from: number; to: number }
   /** `known`: when the workouts began that need not be read again */
   | { do: 'workouts'; from: number; to: number; known: number[] }
-  | { do: 'ping_app' }
+  | { do: 'ping_app' | 'apps' }
+  /** `file` is a signed .bin in base64 */
+  | { do: 'install'; file: string }
+  | { do: 'remove_app'; package: string }
   | { do: 'tell_app'; message: string }
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };
 
@@ -106,6 +115,7 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
+  keepScreenOn(on: boolean): Promise<void>;
   wakeIn(watch: string, seconds: number): Promise<void>;
   cancelWake(): Promise<void>;
   liveStart(name: string, symbol: string, card: Card): Promise<void>;
@@ -123,6 +133,8 @@ const native = requireNativeModule<StickyCore>('StickyCore');
 export const stayAwake = () => native.stayAwake();
 export const maySleep = () => native.maySleep();
 
+export const keepScreenOn = (on: boolean) => native.keepScreenOn(on);
+
 /** iOS wakes the app when it reaches the watch, but not before this many seconds. See Alarm.swift. */
 export const wakeIn = (watch: string, seconds: number) => native.wakeIn(watch, seconds);
 export const cancelWake = () => native.cancelWake();
@@ -135,6 +147,8 @@ function ask<T>(request: object): T {
 }
 
 export const core = (request: Request) => ask<Output>(request);
+/** Throws when the file is not a signed watch app */
+export const readPackage = (file: string) => ask<{ package: string; version: string }>({ do: 'package', file });
 export const newDeviceId = () => ask<{ id: string }>({ do: 'device_id' }).id;
 
 export const trip = (request: TripRequest) => ask<TripStatus>(request);
