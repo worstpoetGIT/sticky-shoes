@@ -29,6 +29,13 @@ export function sum(values: (number | null | undefined)[]): number | null {
   return known.length ? known.reduce((total, value) => total + value, 0) : null;
 }
 
+/** For every hour: 1 with at least one minute of steps, 0 without, null when nothing was recorded */
+export const hoursStood = (minutes: Minute[]): (number | null)[] =>
+  Array.from({ length: 24 }, (_, hour) => {
+    const own = minutes.filter((minute) => Math.floor(minute[0] / 60) === hour && (minute[1] !== null || minute[4] !== null));
+    return own.length ? Number(own.some((minute) => minute[1])) : null;
+  });
+
 const BRISK = 100; // steps a minute
 const MODERATE = 0.64; // of the highest heart rate, 220 minus age
 
@@ -56,7 +63,7 @@ export function summary(minutes: Minute[], age: number | null) {
     calories: sum(minutes.map((minute) => minute[2])),
     distance: sum(minutes.map((minute) => minute[3])),
     exercise: measured ? minutes.filter((minute) => (minute[1] ?? 0) >= BRISK || (minute[4] ?? 0) >= raised).length : null,
-    stand: measured ? new Set(minutes.filter((minute) => minute[1]).map((minute) => Math.floor(minute[0] / 60))).size : null,
+    stand: measured ? sum(hoursStood(minutes)) : null,
   };
 }
 

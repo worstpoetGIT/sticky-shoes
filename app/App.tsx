@@ -11,13 +11,14 @@ import { Food } from './src/pages/Food';
 import { History } from './src/pages/History';
 import { Settings } from './src/pages/Settings';
 import { SignIn } from './src/pages/SignIn';
+import { Stats, type Shown } from './src/pages/Stats';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'watch';
-export type Open = (page: Page, detail?: string) => void;
+type Page = 'food' | 'activity' | 'watch' | 'stats';
+export type Open = (page: Page | 'settings', detail?: string) => void;
 
 const TABS = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
@@ -37,14 +38,20 @@ function Pages() {
   useEffect(() => void start(), []);
   useEffect(() => (signedIn ? syncByItself() : undefined), [signedIn]);
 
-  const open: Open = (next, detail) => setPage({ name: next, detail });
   const close = () => setPage(undefined);
+  const open: Open = (next, detail) => {
+    if (next !== 'settings') return setPage({ name: next, detail });
+    close();
+    setSelected(TABS.findIndex((tab) => tab.name === 'Settings'));
+  };
   const content = !signedIn ? (
     <SignIn />
   ) : page?.name === 'food' ? (
     <Food close={close} />
   ) : page?.name === 'activity' ? (
     <Activity type={page.detail} close={close} />
+  ) : page?.name === 'stats' ? (
+    <Stats metric={page.detail as Shown} open={open} close={close} />
   ) : page?.name === 'watch' ? (
     <Watch close={close} />
   ) : (

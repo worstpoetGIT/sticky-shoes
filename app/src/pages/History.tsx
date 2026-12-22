@@ -1,103 +1,19 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { ACTIVITIES, FIRST_EIGHT, span } from '../activities';
-import { average, dayStart, lastDays, moveDay, sum } from '../calc';
-import { minutesOf, sleepOf, useData, type Data } from '../data';
+import { average, dayStart, lastDays, moveDay } from '../calc';
+import { Bars } from '../Bars';
+import { sleepOf, useData } from '../data';
+import { PERIODS, barsOf, show, valueOf, type Metric } from '../metrics';
 import { Night } from '../Night';
 import { Rings } from '../Rings';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, Grid, Head, Label, Section, Touch } from '../ui';
 import type { Open } from '../../App';
-import { fraction, longDate, number } from './Today';
+import { fraction, longDate } from './Today';
 
-const PERIODS = ['Day', 'Week', 'Month', 'Year'] as const;
-const METRICS = {
-  Steps: { unit: '', goal: 'steps', tint: color.green, dim: '#1c6b40' },
-  Calories: { unit: ' kcal', goal: 'move', tint: color.red, dim: '#7a1c1c' },
-  Distance: { unit: ' m', goal: null, tint: color.orange, dim: color.orange },
-  Water: { unit: ' ml', goal: 'water', tint: color.blue, dim: '#124a86' },
-  Sleep: { unit: '', goal: 'sleep', tint: color.purple, dim: '#3b3480' },
-  Heart: { unit: ' bpm', goal: null, tint: color.red, dim: color.red },
-} as const;
-type Metric = keyof typeof METRICS;
 const FIRST_ROW = ['Steps', 'Calories', 'Distance'] as const;
 const SECOND_ROW = ['Water', 'Sleep', 'Heart'] as const;
-const show = (value: number, metric: Metric) => (metric === 'Sleep' ? span(value) : `${number(value)}${METRICS[metric].unit}`);
-type Bar = { label: string; value: number | null; goal: number };
-
-function valueOf(data: Data, day: string, metric: Metric): number | null {
-  if (metric === 'Water') return sum(data.water.filter((glass) => glass.day === day).map((glass) => glass.ml));
-  if (metric === 'Sleep') return sum(sleepOf(data, day).map((night) => night.asleep));
-  return data.days[day]?.[({ Steps: 'steps', Calories: 'calories', Distance: 'distance', Heart: 'heart' } as const)[metric]] ?? null;
-}
-function goalOf(data: Data, day: string, metric: Metric) {
-  const { goal } = METRICS[metric];
-  if (goal === 'sleep') return data.settings.sleep * 60;
-  return !goal ? 0 : goal === 'water' ? data.settings.water : (data.days[day]?.goals[goal] ?? 0);
-}
-
-function barsOf(data: Data, period: (typeof PERIODS)[number], day: string, metric: Metric): Bar[] {
-  if (period === 'Day') {
-    const column = { Steps: 1, Calories: 2, Distance: 3, Water: 0, Sleep: 0, Heart: 4 }[metric];
-    const add = metric === 'Heart' ? average : sum;
-    const minutes = column ? minutesOf(day) : [];
-    return Array.from({ length: 24 }, (_, hour) => ({
-      label: hour % 6 === 0 ? String(hour) : '',
-      goal: 0,
-      value: column
-        ? add(minutes.filter((minute) => Math.floor(minute[0] / 60) === hour).map((minute) => minute[column]))
-        : sum(data.water.filter((glass) => glass.day === day && new Date(glass.time).getHours() === hour).map((glass) => glass.ml)),
-    }));
-  }
-  if (period === 'Year') {
-    const [year, month] = data.today.split('-').map(Number);
-    return Array.from({ length: 12 }, (_, index) => {
-      const first = new Date(year, month - 12 + index, 1);
-      const start = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}`;
-      const days = Array.from({ length: 31 }, (_, date) => `${start}-${String(date + 1).padStart(2, '0')}`);
-      return { label: first.toLocaleDateString('en', { month: 'narrow' }), goal: 0, value: average(days.map((id) => valueOf(data, id, metric))) };
-    });
-  }
-  return lastDays(data.today, period === 'Week' ? 7 : 30).map((id, index) => ({
-    label: period === 'Week' ? dayStart(id).toLocaleDateString('en', { weekday: 'narrow' }) : index % 7 === 1 ? String(dayStart(id).getDate()) : '',
-    goal: goalOf(data, id, metric),
-    value: valueOf(data, id, metric),
-  }));
-}
-
-const HEIGHT = 150;
-function Bars({ bars, metric, marks }: { bars: Bar[]; metric: Metric; marks: boolean }) {
-  const [width, setWidth] = useState(0);
-  const { tint, dim } = METRICS[metric];
-  const goal = bars.at(-1)?.goal ?? 0;
-  const top = Math.max(1, goal, ...bars.map((bar) => bar.value ?? 0)) * 1.1;
-  const cell = width / bars.length;
-  const wide = Math.min(26, cell * 0.62);
-  const line = HEIGHT - (HEIGHT * goal) / top;
-  const text = { fill: color.dim, fontSize: 11, fontWeight: '600' } as const;
-  return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: HEIGHT + 22 }}>
-      {width > 0 && (
-        <Svg width={width} height={HEIGHT + 22}>
-          {bars.map(({ value, goal: own, label }, index) => {
-            const x = index * cell + (cell - wide) / 2;
-            const height = ((value ?? 0) / top) * HEIGHT;
-            return [
-              value === null
-                ? marks && <Rect key="none" x={x + 1} y={HEIGHT - 40} width={wide - 2} height={39} rx={7} stroke="#555" strokeDasharray="4 4" fill="none" />
-                : <Rect key="bar" x={x} y={HEIGHT - height} width={wide} height={height} rx={Math.min(7, wide / 2, height / 2)} fill={own && value < own ? dim : tint} />,
-              value === null && marks && <SvgText key="mark" {...text} x={x + wide / 2} y={HEIGHT - 16} textAnchor="middle">?</SvgText>,
-              <SvgText key="label" {...text} x={x + wide / 2} y={HEIGHT + 16} textAnchor="middle">{label}</SvgText>,
-            ];
-          })}
-          {goal > 0 && <Line x1={0} x2={width} y1={line} y2={line} stroke="#fff" strokeOpacity={0.45} strokeDasharray="3 4" />}
-          {goal > 0 && <SvgText {...text} x={width} y={line - 5} textAnchor="end">{`goal ${show(goal, metric)}`}</SvgText>}
-        </Svg>
-      )}
-    </View>
-  );
-}
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -110,7 +26,7 @@ export function History({ open }: { open: Open }) {
   const week = lastDays(data.today, 7);
   const first = { Day: day, Week: week[0], Month: moveDay(data.today, -29), Year: moveDay(data.today, -364) }[period];
   const last = period === 'Day' ? day : data.today;
-  const bars = barsOf(data, period, day, metric);
+  const bars = barsOf(data, period, period === 'Day' ? day : data.today, metric);
   const shown = period === 'Day' ? valueOf(data, day, metric) : average(bars.map((bar) => bar.value));
 
   const done = data.activity.filter((item) => item.day >= first && item.day <= last);

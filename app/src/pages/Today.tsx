@@ -112,13 +112,13 @@ export function Today({ open }: { open: Open }) {
         <Equation />
       </Card>
       <Grid>
-        <Card style={styles.tile}>
+        <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>
           <CardTitle shape="steps" tint={color.green}>Steps</CardTitle>
           <View>
             <Text style={styles.big}>{number(day?.steps)}</Text>
             <Text style={styles.small}>{goals.steps ? `of ${number(goals.steps)}` : day ? 'today' : 'no data yet'}</Text>
           </View>
-        </Card>
+        </Touch>
         <Card style={styles.tile}>
           <CardTitle shape="distance" tint={color.orange}>Distance</CardTitle>
           <View>
@@ -139,7 +139,7 @@ export function Today({ open }: { open: Open }) {
             <Button strong small title={`+ ${bottle}`} onPress={() => addWater(bottle)} style={styles.plus} />
           </View>
         </Card>
-        <Card style={styles.tile}>
+        <Touch radius={22} onPress={() => open('stats', 'Sleep')} style={styles.opens}>
           <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
           <View>
             <Text style={styles.big}>{longest ? span(asleep) : '–'}</Text>
@@ -154,7 +154,14 @@ export function Today({ open }: { open: Open }) {
               <Text style={styles.small}>no night from the watch yet</Text>
             )}
           </View>
-        </Card>
+        </Touch>
+        <Touch radius={22} onPress={() => open('stats', 'Stand')} style={styles.opens}>
+          <CardTitle shape="stand" tint={color.blue}>Stand</CardTitle>
+          <View>
+            <Text style={styles.big}>{day?.stand == null ? '–' : `${day.stand} h`}</Text>
+            <Text style={styles.small}>{goals.stand ? `of ${goals.stand} h` : day ? 'today' : 'no data yet'}</Text>
+          </View>
+        </Touch>
         <Card style={styles.tile}>
           <CardTitle shape="heart" tint={color.red}>Heart rate</CardTitle>
           <View>
@@ -194,6 +201,7 @@ const styles = StyleSheet.create({
   small: { color: color.dim, fontSize: 13, fontWeight: '400' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tile: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between' },
+  opens: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
   minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },
