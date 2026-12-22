@@ -10,6 +10,7 @@ import { useSession } from '../session';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
+import { planOf } from '../weight';
 import type { Open } from '../../App';
 import { useClock } from './Running';
 import { StreakCard } from './Streaks';
@@ -41,7 +42,10 @@ function SyncChip({ open }: { open: Open }) {
 
 /** What you burned, and the balance once there is food to weigh against it. A tap shows how it is worked out. */
 export function Burned() {
-  const { eaten, burned, resting, moving, aDay } = balance(useData());
+  const data = useData();
+  const { eaten, burned, resting, moving, aDay } = balance(data);
+  const found = planOf(data);
+  const plan = typeof found === 'string' ? null : found;
   const [explained, setExplained] = useState(false);
   const left = burned === null ? null : eaten - burned;
   const part = (name: string, value: string, tint: string = color.text) => (
@@ -59,6 +63,12 @@ export function Burned() {
         </View>
         {resting !== null && part('Body at rest, estimate', `≈${number(resting)}`, color.dim)}
       </View>
+      {plan && (
+        <View style={styles.pair}>
+          {part('To burn today, in all', number(plan.burn), color.red)}
+          {moving < plan.move ? part('Still to burn by moving', number(plan.move - moving)) : part('Burned enough by moving', '✓', color.green)}
+        </View>
+      )}
       {eaten > 0 && (
         <View style={styles.pair}>
           {part('Eaten', number(eaten), color.orange)}
@@ -72,6 +82,11 @@ export function Burned() {
           {resting !== null && (
             <Text style={styles.small}>
               At rest: a body with your age, height and weight burns about {number(aDay)} kcal in 24 hours. It is {clock(new Date())} now, so about {number(resting)} so far.
+            </Text>
+          )}
+          {plan && (
+            <Text style={styles.small}>
+              For your target weight: burn {number(plan.burn)} kcal in the whole day, {number(plan.move)} of it by moving, and eat about {number(plan.eat)}.
             </Text>
           )}
           {eaten > 0 && left !== null && <Text style={styles.small}>{number(eaten)} eaten − {number(burned)} burned = {number(left).replace('-', '−')}.</Text>}

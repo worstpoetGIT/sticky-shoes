@@ -8,6 +8,7 @@ import type { Sample, WatchNight, WatchWorkout } from './core';
 import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
 import { log } from './log';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
+import type { Target } from './weight';
 import type { Drink } from './wrist';
 
 export type Day = {
@@ -57,6 +58,7 @@ export type Settings = {
   food: number;
   bottle: number;
   profile: Profile;
+  target: Target;
 };
 type With<T> = T & { id: string };
 
@@ -69,6 +71,7 @@ const START: Settings = {
   food: 0,
   bottle: 750,
   profile: { born: 0, height: 0, weight: 0, sex: '' },
+  target: { weight: 0, pace: 0.5 },
 };
 
 export type Data = {
@@ -79,14 +82,19 @@ export type Data = {
   food: With<Food>[];
   activity: With<Activity>[];
   settings: Settings;
+  /** Someone new has none yet. Unknown until the server has sent everything. */
+  setUp: 'yes' | 'no' | 'unknown';
 };
 
 function load(): Data {
-  const all: Data = { today: dayId(new Date()), days: {}, sleep: [], water: [], food: [], activity: [], settings: START };
+  const all: Data = { today: dayId(new Date()), days: {}, sleep: [], water: [], food: [], activity: [], settings: START, setUp: noted('all_here') ? 'no' : 'unknown' };
   for (const { kind, id, data } of readAll()) {
     const value = JSON.parse(data!);
     if (kind === 'day') all.days[id] = value;
-    else if (kind === 'settings') all.settings = { ...START, ...value };
+    else if (kind === 'settings') {
+      all.settings = { ...START, ...value };
+      all.setUp = 'yes';
+    }
     else if (kind === 'sleep' || kind === 'water' || kind === 'food' || kind === 'activity') all[kind].push({ ...value, id });
   }
   for (const list of [all.water, all.food, all.activity]) list.sort((a, b) => a.time - b.time);

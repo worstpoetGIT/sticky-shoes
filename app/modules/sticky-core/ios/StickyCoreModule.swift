@@ -1,3 +1,4 @@
+import ActivityKit
 import ExpoModulesCore
 import WidgetKit
 
@@ -39,6 +40,7 @@ public class StickyCoreModule: Module {
     }
     AsyncFunction("liveUpdate") { (state: LiveState) in await Live.update(state) }
     AsyncFunction("liveEnd") { await Live.end(nil) }
+    Function("liveAllowed") { () -> Bool in ActivityAuthorizationInfo().areActivitiesEnabled }
     Function("liveCommands") { () -> [[String: Any]] in LiveCommand.take() }
     /// False without an App Group: the widgets stay empty then
     Function("widgetShow") { (text: String?, took: [String]) -> Bool in

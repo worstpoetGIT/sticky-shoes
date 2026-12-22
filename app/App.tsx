@@ -18,11 +18,13 @@ import { Plan } from './src/pages/Plan';
 import { Running } from './src/pages/Running';
 import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
+import { SetUp } from './src/pages/SetUp';
 import { SignIn } from './src/pages/SignIn';
 import { Stats, type Shown } from './src/pages/Stats';
 import { Streaks } from './src/pages/Streaks';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
+import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
@@ -78,6 +80,7 @@ function Pages() {
   const scroller = useAnimatedRef<Animated.ScrollView>();
   const under = Math.max(bottom, 16);
   const signedIn = email !== null;
+  const { setUp } = useData();
 
   useEffect(() => void start(), []);
   useEffect(() => (signedIn ? syncByItself() : setPages([])), [signedIn]);
@@ -124,6 +127,7 @@ function Pages() {
 
   if (!ready) return <View style={styles.page} />;
   if (!signedIn) return <View style={styles.page}><Scroll><SignIn /></Scroll></View>;
+  if (setUp !== 'yes') return <View style={styles.page}><SetUp waiting={setUp === 'unknown'} frame={Scroll} /></View>;
   return (
     <View style={styles.page}>
       <Pager at={at} dragged={dragged} scroller={scroller}>

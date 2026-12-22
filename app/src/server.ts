@@ -146,6 +146,7 @@ async function exchange() {
       if (answer.records.length > sent.length) reload();
       if (!answer.more && !unsent(1).length) break;
     }
+    note('all_here', '1');
     reload();
   } catch (error) {
     log(`✗ Server: ${error instanceof Error ? error.message : error}`);

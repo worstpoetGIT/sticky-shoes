@@ -111,6 +111,7 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   liveStart(name: string, symbol: string, card: Card): Promise<void>;
   liveUpdate(card: Card): Promise<void>;
   liveEnd(): Promise<void>;
+  liveAllowed(): boolean;
   liveCommands(): Tap[];
   widgetShow(shown: string | null, took: string[]): boolean;
   widgetDrinks(): { id: string; ml: number; time: number }[];
@@ -145,6 +146,7 @@ export const live = {
   update: (card: Card) => native.liveUpdate(card),
   end: () => native.liveEnd(),
   commands: () => native.liveCommands(),
+  allowed: () => native.liveAllowed(),
 };
 export const onLiveTap = (tell: () => void) => native.addListener('live', tell);
 /** See WidgetStore.swift */

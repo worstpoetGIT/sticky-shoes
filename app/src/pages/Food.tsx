@@ -4,6 +4,7 @@ import { balance, remove, saveFood, useData } from '../data';
 import { Swipe } from '../Swipe';
 import { color } from '../theme';
 import { Button, Card, Field, Head, Label, Note, Section } from '../ui';
+import { planOf } from '../weight';
 import { Burned, clock, longDate, number } from './Today';
 
 export function Food({ close }: { close: () => void }) {
@@ -13,7 +14,8 @@ export function Food({ close }: { close: () => void }) {
   const [editing, setEditing] = useState<(typeof data.food)[number]>();
   const [slid, setSlid] = useState<string>();
   const { eaten } = balance(data);
-  const goal = data.settings.food;
+  const plan = planOf(data);
+  const goal = data.settings.food || (plan && typeof plan !== 'string' ? plan.eat : 0);
   const today = data.food.filter((item) => item.day === data.today);
 
   const clear = () => {

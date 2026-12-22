@@ -42,7 +42,9 @@ const subscribe = (tell: () => void) => {
 };
 export const useWatch = () => useSyncExternalStore(subscribe, () => state);
 
-const manager = new BleManager();
+let made: BleManager | undefined;
+/** Not before it is needed: this asks for Bluetooth, and not everybody has a watch */
+const manager = () => (made ??= new BleManager());
 // Raised on every connect and release, so that late callbacks of an old connection are ignored
 let attempt = 0;
 let device: Device | null = null;
@@ -244,7 +246,7 @@ function stop(message: string, failed: boolean) {
   talking = null;
   pieces = [];
   totals = null;
-  manager.stopDeviceScan().catch(() => {});
+  made?.stopDeviceScan().catch(() => {});
   subscriptions.forEach((subscription) => subscription.remove());
   subscriptions = [];
   device?.cancelConnection().catch(() => {});
@@ -256,11 +258,11 @@ function stop(message: string, failed: boolean) {
 }
 
 async function bluetoothOn() {
-  const now = await manager.state();
+  const now = await manager().state();
   if (now === State.PoweredOn) return;
   await new Promise<void>((done, fail) => {
     const give = setTimeout(() => finish(new Error('Bluetooth is off or not allowed for this app.')), 5000);
-    const watching = manager.onStateChange((next) => next === State.PoweredOn && finish(), true);
+    const watching = manager().onStateChange((next) => next === State.PoweredOn && finish(), true);
     function finish(error?: Error) {
       clearTimeout(give);
       watching.remove();
@@ -273,7 +275,7 @@ async function bluetoothOn() {
 /** The watch of the last time, without searching: faster, and iOS does not let a closed app search */
 async function lastWatch() {
   const id = noted('watch');
-  const [known] = id ? await manager.devices([id]) : [];
+  const [known] = id ? await manager().devices([id]) : [];
   if (!known) return null;
   log(`Connecting to ${known.name}, known from before`);
   return known.connect({ timeout: 8000 }).catch((error) => {
@@ -295,7 +297,7 @@ const isHuawei = (item: Device) => /huawei/i.test(item.name ?? item.localName ??
 
 async function findWatch(current: () => boolean): Promise<Device> {
   // A paired watch may already be connected to the iPhone, and then it does not show up in a scan
-  const connected = await manager.connectedDevices([SERVICE]);
+  const connected = await manager().connectedDevices([SERVICE]);
   log(`${connected.length} Huawei device(s) already connected to the iPhone`);
   if (connected[0]) return connected[0];
   return new Promise((done, fail) => {
@@ -303,7 +305,7 @@ async function findWatch(current: () => boolean): Promise<Device> {
       () => finish(undefined, new Error('No watch found. Is Huawei Health still holding it? Turn off its Bluetooth access, then try again.')),
       SEARCH_SECONDS * 1000,
     );
-    manager
+    manager()
       .startDeviceScan(null, null, (error, item) => {
         if (!current()) return clearTimeout(give);
         if (error) finish(undefined, error);
@@ -312,7 +314,7 @@ async function findWatch(current: () => boolean): Promise<Device> {
       .catch((error) => finish(undefined, error));
     function finish(found?: Device, error?: Error) {
       clearTimeout(give);
-      manager.stopDeviceScan().catch(() => {});
+      manager().stopDeviceScan().catch(() => {});
       if (found) done(found);
       else fail(error);
     }

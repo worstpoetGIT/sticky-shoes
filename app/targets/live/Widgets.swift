@@ -173,14 +173,14 @@ private enum Grotesk: String, CaseIterable {
   }
 }
 
-/// Drawn in the coordinates of bottle.svg, 210 by 398
+/// Drawn in the coordinates of bottle.svg, 256 by 420
 private struct Bottle: View {
   let part: Double
   let width: Double
 
   var body: some View {
-    let height = width * 398 / 210
-    let level = (381 - 289 * min(max(part, 0), 1)) / 398 * height
+    let height = width * 420 / 256
+    let level = (409 - 329 * min(max(part, 0), 1)) / 420 * height
     ZStack(alignment: .topLeading) {
       ZStack(alignment: .topLeading) {
         LinearGradient(colors: [Color(hex: 0x4d9bff), Color(hex: 0x1f5bff)], startPoint: .top, endPoint: .bottom)
@@ -188,9 +188,9 @@ private struct Bottle: View {
           .frame(width: width, height: max(0, height - level))
           .offset(y: level)
         if part > 0 && part < 1 {
-          Ellipse().fill(Color(hex: 0xa9d0ff).opacity(0.8))
-            .frame(width: 0.57 * width, height: 0.028 * height)
-            .offset(x: 0.095 * width, y: level - 0.014 * height)
+          Capsule().fill(Color(hex: 0xa9d0ff).opacity(0.8))
+            .frame(width: 0.92 * width, height: 0.01 * height)
+            .offset(x: 0.04 * width, y: level - 0.005 * height)
         }
       }
       .frame(width: width, height: height, alignment: .topLeading)
@@ -251,7 +251,7 @@ private struct WaterView: View {
         let w = space.size.width
         let part = shown.goal > 0 ? Double(shown.drunk) / Double(shown.goal) : 0
         ZStack {
-          Bottle(part: part, width: 0.203 * w).position(x: 0.5345 * w, y: space.size.height / 2 + 0.01 * w)
+          Bottle(part: part, width: 0.247 * w).position(x: 0.4685 * w, y: space.size.height / 2)
 
           VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
