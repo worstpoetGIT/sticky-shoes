@@ -11,8 +11,8 @@ const SERVER = 'https://stickyshoes.fridayai.win/watch/v1';
 const TOKEN = 'server_token';
 const BATCH = 100;
 
-type Account = { email: string | null; status: 'saved' | 'saving' | 'waiting'; ready: boolean };
-let state: Account = { email: null, status: 'waiting', ready: false };
+type Account = { email: string | null; ready: boolean };
+let state: Account = { email: null, ready: false };
 const listeners = new Set<() => void>();
 const set = (change: Partial<Account>) => {
   state = { ...state, ...change };
@@ -101,7 +101,7 @@ async function leave() {
   await SecureStore.deleteItemAsync(TOKEN);
   token = null;
   forgetEverything();
-  set({ email: null, status: 'waiting' });
+  set({ email: null });
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -125,7 +125,6 @@ type Record = Omit<Stored, 'data'> & { data: unknown };
 async function exchange() {
   if (!token) return;
   const mine = token;
-  set({ status: 'saving' });
   try {
     for (;;) {
       const sent = unsent(BATCH);
@@ -143,15 +142,13 @@ async function exchange() {
       if (!answer.more && !unsent(1).length) break;
     }
     reload();
-    set({ status: 'saved' });
   } catch (error) {
     log(`✗ Server: ${error instanceof Error ? error.message : error}`);
-    set({ status: 'waiting' });
     if (error instanceof Refused && error.status === 401) {
       // The copy on the phone stays, for when the same person signs in again
       await SecureStore.deleteItemAsync(TOKEN).catch(() => {});
       token = null;
       set({ email: null });
-    }
+    } else soon(60_000);
   }
 }

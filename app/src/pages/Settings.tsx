@@ -4,7 +4,7 @@ import { File, Paths } from 'expo-file-system';
 import { exportText, saveSettings, useData } from '../data';
 import type { Profile, RingGoals } from '../calc';
 import { feel } from '../haptics';
-import { deleteAccount, signOut, sync, useAccount } from '../server';
+import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
 import { Card, Choice, Grid, Head, Label, Note, NumberField, Row, Section, Touch } from '../ui';
@@ -62,7 +62,7 @@ const fail = (error: unknown) => {
 
 export function Settings({ open }: { open: Open }) {
   const { settings } = useData();
-  const { email, status } = useAccount();
+  const { email } = useAccount();
   const watch = useWatch();
   const [set, setSet] = useState<(typeof SETS)[number]>('Normal days');
   const [added, setAdded] = useState(false);
@@ -168,7 +168,6 @@ export function Settings({ open }: { open: Open }) {
       <Section>ACCOUNT</Section>
       <Card>
         <Row title="Signed in" value={email ?? ''} />
-        <Row title="Server" value={{ saved: 'Everything saved', saving: 'Saving…', waiting: 'Waiting for internet' }[status]} onPress={() => void sync()} />
         <Row title="Sign out" onPress={leave} />
         <Row title="Delete my account" tint={color.red} onPress={destroy} />
       </Card>

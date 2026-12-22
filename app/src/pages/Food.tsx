@@ -10,7 +10,7 @@ export function Food({ close }: { close: () => void }) {
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [editing, setEditing] = useState<(typeof data.food)[number]>();
-  const { eaten, resting, moving } = balance(data);
+  const { eaten } = balance(data);
   const goal = data.settings.food;
   const today = data.food.filter((item) => item.day === data.today);
 
@@ -51,11 +51,6 @@ export function Food({ close }: { close: () => void }) {
       </Head>
       <Card>
         <Equation />
-        <Text style={styles.dim}>
-          {resting === null
-            ? 'Fill in About you in Settings to see what you burn.'
-            : `Burned = ${number(resting)} resting (estimate) + ${number(moving)} moving`}
-        </Text>
       </Card>
       {goal > 0 && (
         <Card>
