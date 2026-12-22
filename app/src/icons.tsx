@@ -1,4 +1,4 @@
-import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { color } from './theme';
 
 const point = (radius: number, degrees: number) => {
@@ -66,6 +66,15 @@ const shapes = {
   skate: <Path d="M7 3v9l9 2c2 .5 2 3 2 3H5V3M4 21h15" />,
 };
 export type Shape = keyof typeof shapes;
+
+/** Filled as far as the battery is */
+export const Battery = ({ level, tint }: { level: number; tint: string }) => (
+  <Svg width={24} height={12} viewBox="0 0 24 12">
+    <Rect x={0.75} y={0.75} width={19.5} height={10.5} rx={3} stroke={tint} strokeOpacity={0.6} strokeWidth={1.5} fill="none" />
+    <Rect x={2.5} y={2.5} width={(16 * level) / 100} height={7} rx={1.5} fill={tint} />
+    <Rect x={21.5} y={4} width={2} height={4} rx={1} fill={tint} fillOpacity={0.6} />
+  </Svg>
+);
 
 export const Icon = ({ shape, tint, size = 22 }: { shape: Shape; tint: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={tint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">

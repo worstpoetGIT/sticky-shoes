@@ -19,6 +19,9 @@ use crate::workouts::{self, Workout};
 
 const SET_TIME: u8 = 0x05;
 const SUPPORTED_COMMANDS: u8 = 0x03;
+const BATTERY: u8 = 0x08;
+/// The watch says this by itself when the level changes
+const BATTERY_CHANGED: u8 = 0x27;
 const PHONE_INFO: u8 = 0x10;
 const ACCEPT_AGREEMENT: u8 = 0x30;
 const EXPAND_CAPABILITY: u8 = 0x37;
@@ -98,6 +101,8 @@ pub enum Event {
     /// 207 received, `None` for silence
     AppAnswered(Option<u64>),
     AppSaid(String),
+    /// In percent
+    Battery(u64),
     /// Anything else the watch said, decrypted, for the log
     Other { service: u8, command: u8, body: Vec<u8> },
     Failed(Failure),
@@ -466,6 +471,13 @@ impl Session {
     /// The watch talks about many things nobody asked for. None of it may end the connection.
     fn overheard(&self, packet: &Packet, out: &mut Output) {
         let Ok(body) = self.open(packet) else { return };
+        if packet.service == link::SERVICE
+            && matches!(packet.command, BATTERY | BATTERY_CHANGED)
+            && let Some(level) = body.int(0x01).filter(|level| (1..=100).contains(level))
+        {
+            out.events.push(Event::Battery(level));
+            return;
+        }
         let goals = if packet.service == goals::SERVICE { goals::read(&body) } else { Vec::new() };
         if goals.is_empty() {
             let (service, command) = (packet.service, packet.command);
@@ -672,6 +684,8 @@ impl Session {
         self.stage = Stage::Ready;
         out.timeout = None;
         out.events.push(Event::Ready);
+        // Nice to know, so nobody waits for the answer or minds when there is none
+        let _ = self.send_aside(out, link::SERVICE, BATTERY, Tlv::new().with(0x01, []));
     }
 
     fn next_samples(&mut self, out: &mut Output, index: u64, count: u64, found: Vec<Sample>) -> Result<(), Failure> {

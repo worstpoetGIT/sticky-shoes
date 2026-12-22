@@ -156,7 +156,8 @@ export function Settings({ open }: { open: Open }) {
       <Note>Used to estimate what you burn at rest and your exercise minutes.</Note>
       <Section>WATCH</Section>
       <Card>
-        <Row title="Sync now" value={watch.phase === 'off' ? (watch.battery === null ? '' : `${watch.battery}% battery`) : watch.message} onPress={syncWatch} />
+        <Row title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
+        <Row title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
         <Row title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
       </Card>
       <Section>APP</Section>

@@ -27,7 +27,7 @@ type WatchState = {
 let state: WatchState = {
   phase: 'off',
   message: 'Not connected',
-  battery: null,
+  battery: noted('battery') ? Number(noted('battery')) : null,
   syncedAt: noted('synced_at') ? new Date(Number(noted('synced_at'))) : null,
   water: '',
 };
@@ -358,6 +358,12 @@ function write(frame: string) {
   }
 }
 
+/** Kept, so that it is still there when the app opens again */
+function setBattery(battery: number) {
+  note('battery', String(battery));
+  set({ battery });
+}
+
 const hex = (byte: number) => byte.toString(16).padStart(2, '0').toUpperCase();
 
 const UNITS: Record<GoalName, string> = { steps: 'steps', move: 'kcal', exercise: 'min', stand: 'h' };
@@ -442,9 +448,12 @@ function handle(event: CoreEvent) {
       if (talking) talking.heard(event.text);
       else saveDrinks(readDrinks(event.text)?.e ?? []);
       return;
+    case 'battery':
+      log(`⌚ Battery ${event.level}%`);
+      return setBattery(event.level);
     case 'other': {
       const battery = /22706F77657256616C7565223A((?:3\d)+)/.exec(event.body); // "powerValue":87
-      if (battery) set({ battery: Number(battery[1].replace(/3(\d)/g, '$1')) });
+      if (battery) setBattery(Number(battery[1].replace(/3(\d)/g, '$1')));
       return log(`⌚ ${hex(event.service)}/${hex(event.command)} ${event.body}`);
     }
     case 'failed':

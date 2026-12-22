@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { span } from '../activities';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
+import { Battery } from '../icons';
 import { Rings } from '../Rings';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
@@ -14,7 +15,7 @@ export const clock = (time: number | Date) => new Date(time).toTimeString().slic
 export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
 function SyncChip({ open }: { open: Open }) {
-  const { phase, message, syncedAt } = useWatch();
+  const { phase, message, syncedAt, battery } = useWatch();
   const busy = phase !== 'off';
   const failed = !busy && !['Synced', 'Not connected'].includes(message);
   const synced = syncedAt && syncedAt.toDateString() === new Date().toDateString() ? `Synced ${clock(syncedAt)}` : 'Sync watch';
@@ -22,6 +23,12 @@ function SyncChip({ open }: { open: Open }) {
     <Touch name="Sync the watch" onPress={() => (busy ? open('watch') : syncWatch())} radius={16} style={styles.chip}>
       <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.yellow : syncedAt ? color.green : color.off }]} />
       <Text numberOfLines={1} style={styles.chipText}>{busy ? message : failed ? 'Not synced' : synced}</Text>
+      {battery !== null && (
+        <View style={styles.battery} accessible accessibilityLabel={`Watch battery ${battery}%`}>
+          <Battery level={battery} tint={battery <= 20 ? color.red : color.green} />
+          <Text style={styles.chipText}>{battery}%</Text>
+        </View>
+      )}
     </Touch>
   );
 }
@@ -186,7 +193,8 @@ export function Today({ open }: { open: Open }) {
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingHorizontal: 10, maxWidth: 210 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingLeft: 10, flexShrink: 1, marginLeft: 8 },
+  battery: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 3 },
   chipText: { color: color.text, fontSize: 13, fontWeight: '600', flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   problem: { padding: 6 },

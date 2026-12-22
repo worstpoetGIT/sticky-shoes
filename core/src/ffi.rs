@@ -139,6 +139,7 @@ fn event(event: &Event) -> Value {
         Event::Workouts(all) => json!({ "is": "workouts", "workouts": all.iter().map(workout).collect::<Vec<_>>() }),
         Event::Skipped { what, why } => json!({ "is": "skipped", "what": what, "why": why }),
         Event::AppAnswered(code) => json!({ "is": "app_answer", "code": code }),
+        Event::Battery(level) => json!({ "is": "battery", "level": level }),
         Event::AppSaid(text) => json!({ "is": "app_said", "text": text }),
         Event::Other { service, command, body } => {
             json!({ "is": "other", "service": service, "command": command, "body": hex(body) })

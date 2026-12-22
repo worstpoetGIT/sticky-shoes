@@ -108,6 +108,7 @@ impl Watch {
                 bits[154 / 8] |= 1 << (154 % 8);
                 Tlv::new().with(0x01, bits)
             }
+            (1, 0x08) => Tlv::new().with(0x01, [85]),
             (7, 0x03) => {
                 let part = Tlv::new().with(0x05, 4661u16.to_be_bytes()).with(0x06, [115]).serialize();
                 Tlv::new().with(0x81, Tlv::new().with(0x83, part).serialize())
@@ -223,7 +224,7 @@ fn pairs_for_the_first_time_then_syncs() {
     let (mut session, out) = Session::start(config(None));
     let events = run(&mut session, &mut watch, out);
     assert_eq!(events[..2], [Event::ConfirmOnWatch, Event::SaveKey(PERMANENT.to_vec())]);
-    assert!(matches!(events[2..], [Event::Rings { supported: true, .. }, Event::Ready]));
+    assert!(matches!(events[2..], [Event::Rings { supported: true, .. }, Event::Ready, Event::Battery(85)]));
 
     let out = session.sync(6000, 9000);
     let events = run(&mut session, &mut watch, out);
@@ -239,7 +240,7 @@ fn pairs_for_the_first_time_then_syncs() {
 fn a_saved_key_skips_the_pin_and_runs_the_whole_setup() {
     let mut watch = Watch::default();
     let (mut session, out) = Session::start(config(Some(PERMANENT.to_vec())));
-    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::Ready));
+    assert!(run(&mut session, &mut watch, out).contains(&Event::Ready));
     assert!(!watch.asked.contains(&(1, 0x2C)));
     for setup in [(1, 0x05), (1, 0x03), (1, 0x37), (0x1A, 0x05), (1, 0x30), (1, 0x3E)] {
         assert!(watch.asked.contains(&setup), "{setup:?} missing");
@@ -284,6 +285,16 @@ fn a_watch_silent_about_a_goal_can_still_sync() {
     let events = session.timed_out().events;
     assert_eq!(events, [Event::GoalAnswered { goal: Goal::Move, code: None }, Event::GoalsDone]);
     let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn a_battery_level_that_comes_late_disturbs_nothing() {
+    let (mut session, mut watch) = connected();
+    let out = session.sync(6000, 9000);
+    let body = link::seal(&Tlv::new().with(0x01, [42]), watch.session_key.as_ref().unwrap(), &Watch::link()).unwrap();
+    let packet = Packet { service: 1, command: 0x27, body: body.serialize() };
+    assert_eq!(session.receive(&packet.serialize()).events, [Event::Battery(42)]);
     assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
 }
 

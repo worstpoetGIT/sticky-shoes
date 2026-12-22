@@ -12,6 +12,7 @@ export type CoreEvent =
   | { is: 'goal_answer'; goal: GoalName; code: number | null }
   | { is: 'watch_goal'; goal: GoalName; value: number }
   | { is: 'nights'; nights: WatchNight[] }
+  | { is: 'battery'; level: number }
   | { is: 'workouts'; workouts: WatchWorkout[] }
   | { is: 'skipped'; what: string; why: string }
   | { is: 'app_answer'; code: number | null }
