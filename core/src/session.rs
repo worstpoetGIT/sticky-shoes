@@ -682,7 +682,13 @@ impl Session {
             }
             Stage::Count => self.next_samples(out, 0, health::count(&reply), Vec::new()),
             Stage::Samples { index, count, mut found } => {
-                found.extend(health::samples(&reply));
+                let samples = health::samples(&reply);
+                // The watch counted a record here. Shown as it came, so that a format not known yet can be studied.
+                if samples.is_empty() && found.is_empty() {
+                    let body = reply.serialize();
+                    out.events.push(Event::Other { service: health::SERVICE, command: health::SAMPLES, body });
+                }
+                found.extend(samples);
                 self.next_samples(out, index + 1, count, found)
             }
             Stage::Goal { sent, rest } => {

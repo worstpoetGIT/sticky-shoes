@@ -332,6 +332,16 @@ fn pairs_for_the_first_time_then_syncs() {
 }
 
 #[test]
+fn an_unknown_kind_of_record_is_shown() {
+    let (mut session, watch) = connected();
+    session.stage = Stage::Samples { index: 0, count: 1, found: Vec::new() };
+    let unknown = Tlv::new().with(0x81, Tlv::new().with(0x02, [0, 0]).with(0x85, [1, 2, 3]).serialize());
+    let events = session.receive(&watch.say(7, 0x0B, unknown.clone())).events;
+    let shown = Event::Other { service: 7, command: 0x0B, body: unknown.serialize() };
+    assert_eq!(events, [shown, Event::Samples(Vec::new()), Event::SyncDone]);
+}
+
+#[test]
 fn a_saved_key_skips_the_pin_and_runs_the_whole_setup() {
     let mut watch = Watch::default();
     let (mut session, out) = Session::start(config(Some(PERMANENT.to_vec())));
