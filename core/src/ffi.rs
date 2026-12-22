@@ -73,7 +73,10 @@ fn call(request: &[u8]) -> Value {
                 let (from, to) = (from as u32, to as u32);
                 output(match action {
                     "sleep" => session.sleep(from, to),
-                    "workouts" => session.workouts(from, to),
+                    "workouts" => {
+                        let known = request["known"].as_array().into_iter().flatten().filter_map(Value::as_u64);
+                        session.workouts(from, to, known.collect())
+                    }
                     _ => session.sync(from, to),
                 })
             }
@@ -136,7 +139,8 @@ fn event(event: &Event) -> Value {
         Event::GoalsDone => json!({ "is": "goals_done" }),
         Event::WatchGoal { goal, value } => json!({ "is": "watch_goal", "goal": goal.name(), "value": value }),
         Event::Nights(nights) => json!({ "is": "nights", "nights": nights.iter().map(night).collect::<Vec<_>>() }),
-        Event::Workouts(all) => json!({ "is": "workouts", "workouts": all.iter().map(workout).collect::<Vec<_>>() }),
+        Event::Workout(one) => json!({ "is": "workout", "workout": workout(one) }),
+        Event::WorkoutsDone => json!({ "is": "workouts_done" }),
         Event::Skipped { what, why } => json!({ "is": "skipped", "what": what, "why": why }),
         Event::AppAnswered(code) => json!({ "is": "app_answer", "code": code }),
         Event::Battery(level) => json!({ "is": "battery", "level": level }),
@@ -166,6 +170,10 @@ fn workout(workout: &Workout) -> Value {
     json!({
         "start": workout.start, "end": workout.end, "kind": workout.kind, "seconds": workout.seconds,
         "calories": workout.calories, "distance": workout.distance,
+        "heart": workout.heart.map(|heart| json!({ "low": heart.low, "high": heart.high, "average": heart.average })),
+        "route": workout.route.iter()
+            .map(|point| json!([point.latitude, point.longitude, point.altitude, point.time])).collect::<Vec<_>>(),
+        "route_missing": workout.route_missing,
     })
 }
 

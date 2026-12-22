@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, lastDays } from './calc';
 import { core, type CoreEvent, type GoalName, type Output, type Sample } from './core';
-import { getData, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkouts, todaysGoals } from './data';
+import { getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -187,7 +187,7 @@ function readSleep() {
 
 function readWorkouts() {
   set({ message: 'Reading your workouts…' });
-  run(() => core({ do: 'workouts', from: since('workouts_read'), to: seconds() }));
+  run(() => core({ do: 'workouts', from: since('workouts_read'), to: seconds(), known: knownWorkouts() }));
 }
 
 let talking: ReturnType<typeof talk> | null = null;
@@ -428,10 +428,15 @@ function handle(event: CoreEvent) {
       saveNights(event.nights);
       if (event.nights.length) note('sleep_read', String(seconds()));
       return readWorkouts();
-    case 'workouts':
+    case 'workout': {
+      const { route, ...rest } = event.workout;
+      // Not the places themselves: the log may be sent to someone
+      log(`✓ Workout: ${JSON.stringify(rest)}, ${route.length} points, heights ${route.slice(0, 200).filter((_, at) => at % 40 === 0).map((point) => point[2])}`);
+      return saveWorkout(event.workout);
+    }
+    case 'workouts_done':
       clearTimeout(timer);
-      log(`✓ Workouts: ${JSON.stringify(event.workouts)}`);
-      saveWorkouts(event.workouts);
+      log('✓ Workouts read');
       note('workouts_read', String(seconds()));
       return bringWaterTogether();
     case 'skipped':

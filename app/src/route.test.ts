@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { duration, heights, look, shapeOf, tempo, tidy, together, type RoutePoint } from './route.ts';
+
+/** A square of 1 km, a point every 10 m */
+const square: RoutePoint[] = Array.from({ length: 401 }, (_, index) => {
+  const [side, along] = [Math.floor(index / 100) % 4, (index % 100) / 100];
+  const [x, y] = index === 400 ? [0, 0] : [[along, 0], [1, along], [1 - along, 1], [0, 1 - along]][side];
+  return [53.35 + (y * 1000) / 111_320, -6.25 + (x * 1000) / 111_320 / Math.cos((53.35 * Math.PI) / 180), 20 + y * 30, index * 5];
+});
+
+test('a square stays a square', () => {
+  const shape = shapeOf(square, 401);
+  const wide = Math.max(...shape.map(({ x }) => x)) - Math.min(...shape.map(({ x }) => x));
+  const tall = Math.max(...shape.map(({ y }) => y)) - Math.min(...shape.map(({ y }) => y));
+  assert.ok(Math.abs(wide / tall - 1) < 0.01);
+  assert.deepEqual([Math.min(...shape.map(({ z }) => z)), Math.max(...shape.map(({ z }) => z))], [0, 1]);
+});
+
+test('however it is turned, it stays in the picture', () => {
+  for (const upright of [true, false])
+    for (let turn = 0; turn < 7; turn += 0.5)
+      for (const { x, top, foot } of look(shapeOf(square, 90), 300, turn, upright))
+        assert.ok(x >= 0 && x <= 300 && top >= 0 && foot <= 300 && top <= foot, `${turn} ${x} ${top} ${foot}`);
+});
+
+test('waiting does not draw a scribble', () => {
+  const waiting: RoutePoint[] = Array.from({ length: 200 }, (_, index) => [53.35 + (index % 2) * 0.00001, -6.25, null, index]);
+  assert.equal(tidy(waiting).length, 1);
+  assert.deepEqual(shapeOf(tidy(waiting), 90), []);
+  assert.equal(tidy(square).length, 401);
+});
+
+test('heights that cannot be true are not shown', () => {
+  assert.equal(heights(square.map(([a, b, , d]) => [a, b, null, d])), null);
+  assert.equal(heights(square.map(([a, b, , d]) => [a, b, 0, d])), null);
+  assert.equal(heights(square.map(([a, b, , d]) => [a, b, -32768, d])), null);
+  assert.ok(heights(square));
+});
+
+test('time, pace and heart rate', () => {
+  assert.deepEqual([duration(3979), duration(1486), duration(59.6)], ['1:06:19', '24:46', '1:00']);
+  assert.deepEqual(tempo('pace', 5.2, 1794), { name: 'Pace', value: '5:45', unit: '/km' });
+  assert.equal(tempo('speed', 20, 3600)?.value, '20.0');
+  assert.equal(tempo('swim', 1, 1200)?.value, '2:00');
+  assert.equal(tempo('pace', 0, 600), null);
+  assert.deepEqual(together([{ low: 90, high: 150, average: 120 }, null, { low: 80, high: 140, average: null }]), { low: 80, high: 150 });
+  assert.equal(together([undefined]), null);
+});

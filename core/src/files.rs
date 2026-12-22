@@ -1,4 +1,4 @@
-//! Files the watch keeps, read block by block (service 0x2C). Sleep comes this way.
+//! Files the watch keeps, read block by block (service 0x2C). Sleep and routes come this way.
 
 use crate::tlv::Tlv;
 
@@ -10,7 +10,8 @@ pub const BLOCK: u8 = 0x05;
 pub const DONE: u8 = 0x06;
 
 const SEQUENCE_DATA: u8 = 0x16;
-/// Far more than a month of sleep
+const ROUTE: u8 = 0x11;
+/// Far more than a month of sleep or a day of walking
 const LARGEST: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +34,14 @@ pub fn open_request(kind: u32, from: u32, to: u32) -> Tlv {
         .with(0x0C, kind.to_be_bytes())
 }
 
+pub fn open_route_request(workout: u16) -> Tlv {
+    Tlv::new()
+        .with(0x01, format!("{workout}_gps.bin"))
+        .with(0x02, [ROUTE])
+        .with(0x05, [0; 4])
+        .with(0x06, [0; 4])
+}
+
 /// The file's number and size. A size of 0xFFFFFFFF is how the watch says it has nothing.
 pub fn opened(reply: &Tlv) -> Option<(u8, usize)> {
     let size = reply.int(0x04).filter(|&size| size <= LARGEST)?;
@@ -53,13 +62,17 @@ pub fn info(id: u8, size: usize, reply: &Tlv) -> Option<File> {
     })
 }
 
-pub fn block_request(file: &File, kind: u32, at: usize) -> Tlv {
+/// Only sequence data has a kind
+pub fn block_request(file: &File, kind: Option<u32>, at: usize) -> Tlv {
     let size = file.block.min(file.size - at);
-    Tlv::new()
+    let request = Tlv::new()
         .with(0x01, [file.id])
         .with(0x02, (at as u32).to_be_bytes())
-        .with(0x03, (size as u32).to_be_bytes())
-        .with(0x04, kind.to_be_bytes())
+        .with(0x03, (size as u32).to_be_bytes());
+    match kind {
+        Some(kind) => request.with(0x04, kind.to_be_bytes()),
+        None => request,
+    }
 }
 
 /// `file number, offset (4 bytes), unknown, data`: not a tag list, unlike everything else

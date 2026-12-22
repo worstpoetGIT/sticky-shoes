@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import {
-  calorieScale, dayId, goalsFor, mergeMinutes, restingCalories, summary, vitals,
+  average, calorieScale, dayId, dayStart, goalsFor, mergeMinutes, restingCalories, summary, vitals,
   type Minute, type Profile, type RingGoals,
 } from './calc';
 import { activityFromWatch } from './activities';
 import type { Sample, WatchNight, WatchWorkout } from './core';
-import { has, note, noted, readAll, readOne, wipe, write, type Kind } from './db';
+import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
 import { log } from './log';
+import { tidy, type Heart, type RoutePoint } from './route';
 import type { Drink } from './wrist';
 
 export type Day = {
@@ -27,7 +28,20 @@ export type Day = {
 export type Night = WatchNight & { day: string; asleep: number };
 export type Water = { day: string; time: number; ml: number };
 export type Food = { day: string; time: number; name: string; calories: number };
-export type Activity = { day: string; time: number; type: string; minutes: number; km: number; calories: number };
+export type Activity = {
+  day: string;
+  time: number;
+  type: string;
+  minutes: number;
+  km: number;
+  calories: number;
+  /** The rest only comes with a workout from the watch */
+  seconds?: number;
+  end?: number;
+  heart?: Heart | null;
+  /** The watch has a route that is not here yet */
+  partial?: true;
+};
 export type Settings = {
   goals: { normal: RingGoals; gym: RingGoals };
   gymDays: number[];
@@ -112,7 +126,11 @@ export const addWater = (ml: number) => save('water', newId(), { ...stamp(), ml 
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = (name: string, calories: number, old?: With<Food>) =>
   save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name, calories });
-export const remove = (kind: 'water' | 'food' | 'activity', id: string) => save(kind, id, null);
+export function remove(kind: 'water' | 'food' | 'activity', id: string) {
+  if (kind === 'activity') dropHere('route', id);
+  save(kind, id, null);
+}
+export const routeOf = (id: string): RoutePoint[] => JSON.parse(readOne('route', id) ?? '[]');
 
 export function saveSettings(change: Partial<Settings>) {
   const settings = { ...data.settings, ...change };
@@ -180,21 +198,39 @@ export function saveNights(nights: WatchNight[]) {
   changed();
 }
 
-export function saveWorkouts(workouts: WatchWorkout[]) {
-  for (const { start, end, kind, seconds, calories, distance } of workouts) {
-    const id = `watch-${start}`;
-    if (has('activity', id)) continue;
-    write('activity', id, JSON.stringify({
-      day: dayId(new Date(start * 1000)),
-      time: start * 1000,
-      type: activityFromWatch(kind),
-      minutes: Math.max(1, Math.round((seconds ?? end - start) / 60)),
-      km: Math.round((distance ?? 0) / 10) / 100,
-      calories: calories ?? 0,
-    } satisfies Activity));
-  }
+/** When the workouts began that are here in full */
+export function knownWorkouts() {
+  const partial = new Set(data.activity.filter((item) => item.partial).map((item) => item.id));
+  return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
+}
+
+export function saveWorkout(workout: WatchWorkout) {
+  const { start, end, kind, seconds, calories, distance, heart, route, route_missing } = workout;
+  const id = `watch-${start}`;
+  const day = dayId(new Date(start * 1000));
+  const path = tidy(route);
+  if (path.length > 1) writeHere('route', id, JSON.stringify(path));
+  write('activity', id, JSON.stringify({
+    day,
+    time: start * 1000,
+    end: end * 1000,
+    type: activityFromWatch(kind),
+    minutes: Math.max(1, Math.round((seconds ?? end - start) / 60)),
+    seconds: seconds ?? end - start,
+    km: Math.round((distance ?? 0) / 10) / 100,
+    calories: calories ?? 0,
+    heart: heart ?? heartBetween(day, start, end),
+    ...(route_missing && { partial: true }),
+  } satisfies Activity));
   reload();
   changed();
+}
+
+/** From the readings of every minute, for when the workout itself has none */
+function heartBetween(day: string, start: number, end: number): Heart | null {
+  const from = dayStart(day).getTime() / 1000;
+  const beats = minutesOf(day).filter(([minute]) => from + minute * 60 >= start && from + minute * 60 <= end).flatMap((minute) => minute[4] || []);
+  return beats.length ? { low: Math.min(...beats), high: Math.max(...beats), average: average(beats) } : null;
 }
 
 /** Drinks logged on the watch, or taken back there */

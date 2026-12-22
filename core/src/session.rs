@@ -15,7 +15,7 @@ use crate::packet::{Packet, Reassembler};
 use crate::sleep::{self, Night};
 use crate::tlv::Tlv;
 use crate::water_app;
-use crate::workouts::{self, Workout};
+use crate::workouts::{self, Entry, Workout};
 
 const SET_TIME: u8 = 0x05;
 const SUPPORTED_COMMANDS: u8 = 0x03;
@@ -75,7 +75,7 @@ impl From<HiChainError> for Failure {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The watch may now be showing a confirmation to accept
     ConfirmOnWatch,
@@ -94,7 +94,9 @@ pub enum Event {
     /// A goal the watch reported, for example after a change on the watch
     WatchGoal { goal: Goal, value: u64 },
     Nights(Vec<Night>),
-    Workouts(Vec<Workout>),
+    /// One at a time, so that a connection that breaks off loses only the rest
+    Workout(Box<Workout>),
+    WorkoutsDone,
     /// Something the watch would not give. The connection goes on without it.
     Skipped { what: &'static str, why: String },
     /// The answer to a ping or message for our watch app: 200 not installed, 201 closed, 202 open,
@@ -108,7 +110,7 @@ pub enum Event {
     Failed(Failure),
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Output {
     /// Write these to the watch, in order
     pub frames: Vec<Vec<u8>>,
@@ -127,6 +129,20 @@ struct Support {
     rings: bool,
 }
 
+/// A workout of which the details are being read
+struct Gathering {
+    entry: Entry,
+    workout: Workout,
+    beats: Vec<u8>,
+    rest: VecDeque<Entry>,
+}
+
+/// What a file is read for
+enum Reading {
+    Sleep,
+    Route(Box<Gathering>),
+}
+
 enum Stage {
     Link,
     Negotiate,
@@ -143,11 +159,12 @@ enum Stage {
     Count,
     Samples { index: u64, count: u64, found: Vec<Sample> },
     Goal { sent: Goal, rest: VecDeque<(Goal, u32)> },
-    FileOpen,
-    FileInfo { id: u8, size: usize },
-    FileBlock { file: File, asked: usize, found: Vec<u8> },
+    FileOpen { why: Reading },
+    FileInfo { why: Reading, id: u8, size: usize },
+    FileBlock { why: Reading, file: File, asked: usize, found: Vec<u8> },
     WorkoutList,
-    Workout { rest: VecDeque<u16>, found: Vec<Workout> },
+    Workout { entry: Entry, rest: VecDeque<Entry> },
+    Beats { index: u16, all: Box<Gathering> },
     App { sequence: u16 },
     Dead,
 }
@@ -163,6 +180,8 @@ pub struct Session {
     reassembler: Reassembler,
     /// Number of the last message to our watch app
     messages: u16,
+    /// Start times of workouts the app already has
+    known: Vec<u64>,
 }
 
 impl Session {
@@ -176,6 +195,7 @@ impl Session {
             stage: Stage::Link,
             reassembler: Reassembler::default(),
             messages: 0,
+            known: Vec::new(),
         };
         let mut out = Output::default();
         if let Err(failure) = session.send(&mut out, link::SERVICE, link::LINK_PARAMS, link::link_request(), 10) {
@@ -211,10 +231,12 @@ impl Session {
 
     /// Ask for the nights between two Unix times. Only once `Ready`, like the ones below.
     pub fn sleep(&mut self, from: u32, to: u32) -> Output {
-        self.begin(Stage::FileOpen, files::SERVICE, files::OPEN, files::open_request(sleep::DETAILS, from, to))
+        self.begin(Stage::FileOpen { why: Reading::Sleep }, files::SERVICE, files::OPEN, files::open_request(sleep::DETAILS, from, to))
     }
 
-    pub fn workouts(&mut self, from: u32, to: u32) -> Output {
+    /// Of the workouts that began at the `known` times, nothing more is read
+    pub fn workouts(&mut self, from: u32, to: u32, known: Vec<u64>) -> Output {
+        self.known = known;
         self.begin(Stage::WorkoutList, workouts::SERVICE, workouts::LIST, workouts::list_request(from, to))
     }
 
@@ -275,7 +297,12 @@ impl Session {
                 self.settle(&mut out, Event::AppAnswered(None));
                 Ok(())
             }
-            Stage::FileOpen | Stage::FileInfo { .. } | Stage::FileBlock { .. } | Stage::WorkoutList | Stage::Workout { .. } => {
+            Stage::Beats { .. } => self.after_beats(&mut out),
+            Stage::FileOpen { .. }
+            | Stage::FileInfo { .. }
+            | Stage::FileBlock { .. }
+            | Stage::WorkoutList
+            | Stage::Workout { .. } => {
                 self.skip(&mut out, "no answer");
                 Ok(())
             }
@@ -307,6 +334,18 @@ impl Session {
 
     fn skip(&mut self, out: &mut Output, why: impl Into<String>) {
         let what = self.waiting_for();
+        let stage = std::mem::replace(&mut self.stage, Stage::Ready);
+        // Without its route a workout is still worth having
+        if let Stage::FileOpen { why: Reading::Route(mut all) }
+        | Stage::FileInfo { why: Reading::Route(mut all), .. }
+        | Stage::FileBlock { why: Reading::Route(mut all), .. } = stage
+        {
+            all.workout.route_missing = true;
+            if let Err(failure) = self.workout_done(out, *all) {
+                self.fail(out, failure);
+            }
+            return;
+        }
         self.settle(out, Event::Skipped { what, why: why.into() });
     }
 
@@ -325,8 +364,8 @@ impl Session {
             Stage::Totals { .. } => "today's totals",
             Stage::Count | Stage::Samples { .. } => "health records",
             Stage::Goal { .. } => "goal",
-            Stage::FileOpen | Stage::FileInfo { .. } | Stage::FileBlock { .. } => "sleep",
-            Stage::WorkoutList | Stage::Workout { .. } => "workouts",
+            Stage::FileOpen { .. } | Stage::FileInfo { .. } | Stage::FileBlock { .. } => "sleep",
+            Stage::WorkoutList | Stage::Workout { .. } | Stage::Beats { .. } => "workouts",
             Stage::App { .. } => "watch app",
             Stage::Ready | Stage::Dead => "nothing",
         }
@@ -348,11 +387,12 @@ impl Session {
             Stage::Count => (health::SERVICE, health::SAMPLE_COUNT),
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
             Stage::Goal { .. } => (goals::SERVICE, goals::CONFIG),
-            Stage::FileOpen => (files::SERVICE, files::OPEN),
+            Stage::FileOpen { .. } => (files::SERVICE, files::OPEN),
             Stage::FileInfo { .. } => (files::SERVICE, files::INFO),
             Stage::FileBlock { .. } => (files::SERVICE, files::BLOCK),
             Stage::WorkoutList => (workouts::SERVICE, workouts::LIST),
             Stage::Workout { .. } => (workouts::SERVICE, workouts::TOTALS),
+            Stage::Beats { .. } => (workouts::SERVICE, workouts::RECORDS),
             // Messages of apps are sorted out before anyone asks what is expected
             Stage::App { .. } | Stage::Ready | Stage::Dead => return None,
         })
@@ -415,7 +455,7 @@ impl Session {
 
     fn file_piece(&mut self, packet: &Packet, out: &mut Output) -> Result<(), Failure> {
         let stage = std::mem::replace(&mut self.stage, Stage::Ready);
-        let Stage::FileBlock { file, asked, mut found } = stage else {
+        let Stage::FileBlock { why, file, asked, mut found } = stage else {
             self.stage = stage;
             return Ok(()); // late, after we gave up on it
         };
@@ -427,26 +467,26 @@ impl Session {
         };
         let part = opened.as_deref().and_then(files::piece).filter(|(id, _)| *id == file.id);
         let Some((_, data)) = part else {
-            self.stage = Stage::FileBlock { file, asked, found };
+            self.stage = Stage::FileBlock { why, file, asked, found };
             self.skip(out, "an unreadable piece");
             return Ok(());
         };
         found.extend_from_slice(data);
         if found.len() < asked {
             out.timeout = Some(file.patience);
-            self.stage = Stage::FileBlock { file, asked, found };
+            self.stage = Stage::FileBlock { why, file, asked, found };
             return Ok(());
         }
-        self.next_block(out, file, found)
+        self.next_block(out, why, file, found)
     }
 
-    fn next_block(&mut self, out: &mut Output, file: File, found: Vec<u8>) -> Result<(), Failure> {
+    fn next_block(&mut self, out: &mut Output, why: Reading, file: File, found: Vec<u8>) -> Result<(), Failure> {
         if found.len() >= file.size {
             self.send(out, files::SERVICE, files::DONE, files::done_request(file.id), 5)?;
-            self.settle(out, Event::Nights(sleep::nights(&found)));
-            return Ok(());
+            return self.file_done(out, why, &found);
         }
-        let request = files::block_request(&file, sleep::DETAILS, found.len());
+        let kind = matches!(why, Reading::Sleep).then_some(sleep::DETAILS);
+        let request = files::block_request(&file, kind, found.len());
         if file.plain {
             let packet = Packet { service: files::SERVICE, command: files::ASK_BLOCK, body: request.serialize() };
             out.frames.push(packet.serialize());
@@ -455,17 +495,57 @@ impl Session {
             self.send(out, files::SERVICE, files::ASK_BLOCK, request, file.patience)?;
         }
         let asked = file.size.min(found.len() + file.block);
-        self.stage = Stage::FileBlock { file, asked, found };
+        self.stage = Stage::FileBlock { why, file, asked, found };
         Ok(())
     }
 
-    fn next_workout(&mut self, out: &mut Output, mut rest: VecDeque<u16>, found: Vec<Workout>) -> Result<(), Failure> {
-        let Some(number) = rest.pop_front() else {
-            self.settle(out, Event::Workouts(found));
+    fn file_done(&mut self, out: &mut Output, why: Reading, file: &[u8]) -> Result<(), Failure> {
+        match why {
+            Reading::Sleep => {
+                self.settle(out, Event::Nights(sleep::nights(file)));
+                Ok(())
+            }
+            Reading::Route(mut all) => {
+                all.workout.route = workouts::route(file);
+                self.workout_done(out, *all)
+            }
+        }
+    }
+
+    fn next_workout(&mut self, out: &mut Output, mut rest: VecDeque<Entry>) -> Result<(), Failure> {
+        let Some(entry) = rest.pop_front() else {
+            self.settle(out, Event::WorkoutsDone);
             return Ok(());
         };
-        self.stage = Stage::Workout { rest, found };
-        self.send(out, workouts::SERVICE, workouts::TOTALS, workouts::totals_request(number), 6)
+        self.stage = Stage::Workout { entry, rest };
+        self.send(out, workouts::SERVICE, workouts::TOTALS, workouts::totals_request(entry.number), 6)
+    }
+
+    fn next_beats(&mut self, out: &mut Output, index: u16, all: Gathering) -> Result<(), Failure> {
+        let entry = all.entry;
+        self.stage = Stage::Beats { index, all: Box::new(all) };
+        if index >= entry.records {
+            return self.after_beats(out);
+        }
+        self.send(out, workouts::SERVICE, workouts::RECORDS, workouts::records_request(entry.number, index), 6)
+    }
+
+    /// All heart rates are in, or the watch stopped giving them: the route is next
+    fn after_beats(&mut self, out: &mut Output) -> Result<(), Failure> {
+        let stage = std::mem::replace(&mut self.stage, Stage::Ready);
+        let Stage::Beats { mut all, .. } = stage else { return Ok(()) };
+        all.workout.heart = workouts::heart(&all.beats).or(all.workout.heart);
+        if !all.entry.route {
+            return self.workout_done(out, *all);
+        }
+        let request = files::open_route_request(all.entry.number);
+        self.stage = Stage::FileOpen { why: Reading::Route(all) };
+        self.send(out, files::SERVICE, files::OPEN, request, 6)
+    }
+
+    fn workout_done(&mut self, out: &mut Output, all: Gathering) -> Result<(), Failure> {
+        out.events.push(Event::Workout(Box::new(all.workout)));
+        self.next_workout(out, all.rest)
     }
 
     /// The watch talks about many things nobody asked for. None of it may end the connection.
@@ -491,14 +571,17 @@ impl Session {
         let stage = std::mem::replace(&mut self.stage, Stage::Dead);
         // HiChain reads its own error codes; the negotiation reply uses 0x7F for the pairing type
         if let Some(code) = code
-            && matches!(stage, Stage::FileOpen | Stage::FileInfo { .. } | Stage::WorkoutList)
+            && matches!(stage, Stage::FileOpen { .. } | Stage::FileInfo { .. } | Stage::WorkoutList)
         {
             self.stage = stage;
             self.skip(out, format!("code {code}"));
             return Ok(());
         }
         if let Some(code) = code
-            && !matches!(stage, Stage::Chain(..) | Stage::Negotiate | Stage::Goal { .. } | Stage::Workout { .. })
+            && !matches!(
+                stage,
+                Stage::Chain(..) | Stage::Negotiate | Stage::Goal { .. } | Stage::Workout { .. } | Stage::Beats { .. }
+            )
         {
             self.stage = stage;
             return Err(Failure::Rejected(self.waiting_for(), code));
@@ -592,34 +675,39 @@ impl Session {
                 out.events.extend(goals::read(&reply).into_iter().map(|(goal, value)| Event::WatchGoal { goal, value }));
                 self.next_goal(out, rest)
             }
-            Stage::FileOpen => match files::opened(&reply) {
+            Stage::FileOpen { why } => match files::opened(&reply) {
                 Some((id, size)) if size > 0 => {
-                    self.stage = Stage::FileInfo { id, size };
+                    self.stage = Stage::FileInfo { why, id, size };
                     self.send(out, files::SERVICE, files::INFO, files::info_request(id), 8)
                 }
                 Some((id, _)) => {
                     self.send(out, files::SERVICE, files::DONE, files::done_request(id), 5)?;
-                    self.settle(out, Event::Nights(Vec::new()));
-                    Ok(())
+                    self.file_done(out, why, &[])
                 }
                 None => {
-                    self.stage = Stage::FileOpen;
+                    self.stage = Stage::FileOpen { why };
                     self.skip(out, "nothing stored");
                     Ok(())
                 }
             },
-            Stage::FileInfo { id, size } => match files::info(id, size, &reply) {
-                Some(file) => self.next_block(out, file, Vec::new()),
+            Stage::FileInfo { why, id, size } => match files::info(id, size, &reply) {
+                Some(file) => self.next_block(out, why, file, Vec::new()),
                 None => {
-                    self.stage = Stage::FileOpen;
+                    self.stage = Stage::FileOpen { why };
                     self.skip(out, "no block size");
                     Ok(())
                 }
             },
-            Stage::WorkoutList => self.next_workout(out, workouts::list(&reply).into(), Vec::new()),
-            Stage::Workout { rest, mut found } => {
-                found.extend(workouts::totals(&reply));
-                self.next_workout(out, rest, found)
+            Stage::WorkoutList => self.next_workout(out, workouts::list(&reply).into()),
+            Stage::Workout { entry, rest } => match workouts::totals(&reply) {
+                Some(workout) if !self.known.contains(&workout.start) => {
+                    self.next_beats(out, 0, Gathering { entry, workout, beats: Vec::new(), rest })
+                }
+                _ => self.next_workout(out, rest),
+            },
+            Stage::Beats { index, mut all } => {
+                all.beats.extend(workouts::beats(&reply));
+                self.next_beats(out, index + 1, *all)
             }
             Stage::FileBlock { .. } | Stage::App { .. } | Stage::Ready | Stage::Dead => Ok(()),
         }

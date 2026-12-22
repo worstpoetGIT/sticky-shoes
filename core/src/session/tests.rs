@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::workouts::Heart;
 
 const DEVICE: &str = "0123456789ABCDEF0123456789ABCDEF";
 const PIN: &[u8] = b"654321";
@@ -31,6 +32,8 @@ struct Watch {
     told: Vec<Tlv>,
     /// Sends file blocks without encryption, as some watches do
     plain: bool,
+    /// The file that was opened last
+    file: Vec<u8>,
 }
 
 impl Watch {
@@ -72,7 +75,7 @@ impl Watch {
     /// A block of the sleep file in pieces of 50 bytes
     fn block(&self, request: &Tlv) -> Vec<u8> {
         let (at, size) = (request.int(0x02).unwrap() as usize, request.int(0x03).unwrap() as usize);
-        sleep::tests::file()[at..at + size]
+        self.file[at..at + size]
             .chunks(50)
             .flat_map(|chunk| {
                 let raw = [&[9, 0, 0, 0, 0, 0][..], chunk].concat();
@@ -120,7 +123,11 @@ impl Watch {
                 Tlv::new().with(0x81, container.serialize())
             }
             (0x2C, 0x01) => {
-                let size = sleep::tests::file().len() as u32;
+                self.file = match request.value(0x01) {
+                    Some(b"2_gps.bin") => workouts::tests::file(),
+                    _ => sleep::tests::file(),
+                };
+                let size = self.file.len() as u32;
                 Tlv::new().with(0x02, [0x16]).with(0x03, [9]).with(0x04, size.to_be_bytes())
             }
             (0x2C, 0x03) => {
@@ -128,7 +135,9 @@ impl Watch {
                 info.with(0x05, [self.plain.into()])
             }
             (0x17, 0x07) => {
-                let entry = |number: u8| Tlv::new().with(0x06, [0, number]).with(0x07, [0, number]).serialize();
+                let entry = |number: u8| {
+                    Tlv::new().with(0x06, [0, number]).with(0x07, [0, number]).with(0x0E, [number / 2]).serialize()
+                };
                 let list = Tlv::new().with(0x02, [0, 2]).with(0x85, entry(1)).with(0x85, entry(2)).with(0x85, entry(0));
                 Tlv::new().with(0x81, list.serialize())
             }
@@ -142,6 +151,10 @@ impl Watch {
                     .with(0x12, 1750u32.to_be_bytes())
                     .with(0x14, [140]);
                 Tlv::new().with(0x81, totals.serialize())
+            }
+            (0x17, 0x0A) => {
+                let index = request.nested(0x81).unwrap().int(0x03).unwrap();
+                workouts::tests::record(if index == 0 { &[0, 88, 120] } else { &[164, 140] })
             }
             (0x34, 0x01) => {
                 self.told.push(request.clone());
@@ -328,17 +341,47 @@ fn a_watch_without_sleep_goes_on() {
     session.sleep(1, 2);
     let skipped = Event::Skipped { what: "sleep", why: "no answer".into() };
     assert_eq!(session.timed_out().events, [skipped]);
-    let out = session.workouts(1, 2);
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn a_workout_comes_with_its_heart_rate_and_route() {
+    let (mut session, mut watch) = connected();
+    let out = session.workouts(1, 2, vec![1]);
     let events = run(&mut session, &mut watch, out);
+    let [Event::Workout(workout), Event::WorkoutsDone] = events.as_slice() else { panic!("{events:?}") };
     let expected = Workout {
         start: 6000,
         end: 7800,
         kind: Some(140),
         seconds: Some(1750),
         calories: Some(210),
-        distance: None,
+        heart: Some(Heart { low: 88, high: 164, average: Some(128) }),
+        route: workouts::route(&workouts::tests::file()),
+        ..Workout::default()
     };
-    assert_eq!(events, [Event::Workouts(vec![expected])]);
+    assert_eq!((**workout).clone(), expected);
+    assert_eq!(workout.route.len(), 2);
+
+    // The next time only the list and the totals are read
+    watch.asked.clear();
+    let out = session.workouts(1, 2, vec![6000]);
+    assert_eq!(run(&mut session, &mut watch, out), [Event::WorkoutsDone]);
+    assert!(!watch.asked.contains(&(0x2C, 0x01)));
+}
+
+#[test]
+fn a_workout_without_its_route_is_kept() {
+    let (mut session, mut watch) = connected();
+    let mut out = session.workouts(1, 2, Vec::new());
+    // Up to the question for the route, which stays unanswered
+    while !matches!(session.stage, Stage::FileOpen { .. }) {
+        out = session.receive(&watch.reply(&out.frames));
+    }
+    let events = session.timed_out().events;
+    let [Event::Workout(workout), Event::WorkoutsDone] = events.as_slice() else { panic!("{events:?}") };
+    assert!(workout.route_missing && workout.heart.is_some());
 }
 
 #[test]

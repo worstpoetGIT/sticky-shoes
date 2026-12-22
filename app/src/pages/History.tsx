@@ -7,10 +7,11 @@ import { sleepOf, useData } from '../data';
 import { PERIODS, barsOf, show, valueOf, type Metric } from '../metrics';
 import { Night } from '../Night';
 import { Rings } from '../Rings';
+import { together } from '../route';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, Grid, Head, Label, Section, Touch } from '../ui';
 import type { Open } from '../../App';
-import { fraction, longDate } from './Today';
+import { bpm, fraction, longDate } from './Today';
 
 const FIRST_ROW = ['Steps', 'Calories', 'Distance'] as const;
 const SECOND_ROW = ['Water', 'Sleep', 'Heart'] as const;
@@ -89,6 +90,8 @@ export function History({ open }: { open: Open }) {
           const minutes = own.reduce((total, item) => total + item.minutes, 0);
           const far = own.reduce((total, item) => total + item.km, 0);
           const times = `${own.length} ${own.length === 1 ? 'time' : 'times'}`;
+          const calories = own.reduce((total, item) => total + item.calories, 0);
+          const heart = together(own.map((item) => item.heart));
           return (
             <Touch key={type} radius={22} onPress={() => open('activity', type)} style={styles.activity}>
               <CardTitle shape={shape} tint={tint}>{name}</CardTitle>
@@ -98,6 +101,7 @@ export function History({ open }: { open: Open }) {
               <Text style={styles.dim}>
                 {!own.length ? period === 'Day' ? 'on this day' : `this ${period.toLowerCase()}` : km && far ? `${times} · ${span(minutes)}` : times}
               </Text>
+              {own.length > 0 && <Text style={styles.dim}>{[calories && `${calories.toLocaleString('en')} kcal`, heart && bpm(heart)].filter(Boolean).join(' · ')}</Text>}
             </Touch>
           );
         })}

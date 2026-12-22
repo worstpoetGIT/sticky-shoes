@@ -1,5 +1,6 @@
 // The Rust core, see core/src/ffi.rs
 import { NativeModule, requireNativeModule } from 'expo';
+import type { Heart, RoutePoint } from './route';
 
 export type GoalName = 'steps' | 'move' | 'exercise' | 'stand';
 
@@ -13,7 +14,8 @@ export type CoreEvent =
   | { is: 'watch_goal'; goal: GoalName; value: number }
   | { is: 'nights'; nights: WatchNight[] }
   | { is: 'battery'; level: number }
-  | { is: 'workouts'; workouts: WatchWorkout[] }
+  | { is: 'workout'; workout: WatchWorkout }
+  | { is: 'workouts_done' }
   | { is: 'skipped'; what: string; why: string }
   | { is: 'app_answer'; code: number | null }
   | { is: 'app_said'; text: string }
@@ -49,6 +51,10 @@ export type WatchWorkout = {
   seconds: number | null;
   calories: number | null;
   distance: number | null;
+  heart: Heart | null;
+  route: RoutePoint[];
+  /** The watch has a route, but it could not be read this time */
+  route_missing: boolean;
 };
 
 export type Output = { frames: string[]; events: CoreEvent[]; timeout: number | null };
@@ -66,7 +72,9 @@ type Request =
     }
   | { do: 'receive'; bytes: string }
   | { do: 'timeout' }
-  | { do: 'sync' | 'sleep' | 'workouts'; from: number; to: number }
+  | { do: 'sync' | 'sleep'; from: number; to: number }
+  /** `known`: when the workouts began that need not be read again */
+  | { do: 'workouts'; from: number; to: number; known: number[] }
   | { do: 'ping_app' }
   | { do: 'tell_app'; message: string }
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };

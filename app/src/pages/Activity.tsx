@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { ACTIVITIES, span } from '../activities';
+import { StyleSheet, Text, View } from 'react-native';
+import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
-import { addActivity, remove, useData } from '../data';
+import { addActivity, routeOf, useData } from '../data';
 import { Icon } from '../icons';
+import { RouteSmall } from '../Route';
+import { duration } from '../route';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
+import type { Open } from '../../App';
+import { bpm } from './Today';
 
 /** Add an activity by hand, or look at the ones of one type */
-export function Activity({ type, close }: { type?: string; close: () => void }) {
+export function Activity({ type, open, close }: { type?: string; open: Open; close: () => void }) {
   const { activity } = useData();
   const [chosen, setChosen] = useState(type);
   const [typed, setTyped] = useState({ minutes: '', km: '', calories: '' });
@@ -27,7 +31,7 @@ export function Activity({ type, close }: { type?: string; close: () => void }) 
       </>
     );
 
-  const { name, km } = ACTIVITIES[chosen];
+  const { name, km, shape, tint } = ACTIVITIES[chosen];
   const past = activity.filter((item) => item.type === chosen).reverse();
   const field = (key: keyof typeof typed, label: string, decimal = false) => (
     <Card style={styles.field}>
@@ -49,38 +53,28 @@ export function Activity({ type, close }: { type?: string; close: () => void }) 
   return (
     <>
       <Head over="Activity" title={name}><Button small title="Done" onPress={close} /></Head>
+      {past.slice(0, 50).map((item) => {
+        const path = routeOf(item.id);
+        return (
+          <Touch key={item.id} radius={22} style={styles.entry} onPress={() => open('session', item.id)}>
+            <View style={styles.square}>{path.length > 1 ? <RouteSmall points={path} size={74} tint={tint} /> : <Icon shape={shape} tint={tint} size={34} />}</View>
+            <View style={styles.wide}>
+              <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+              <Text style={styles.main}>{item.km ? `${item.km.toFixed(2)} km` : duration(item.seconds ?? item.minutes * 60)}</Text>
+              <Text style={styles.dim}>
+                {[item.km && duration(item.seconds ?? item.minutes * 60), item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+          </Touch>
+        );
+      })}
+      <Section>ADD ONE BY HAND</Section>
       <View style={styles.fields}>
         {field('minutes', 'Minutes')}
         {km && field('km', 'Kilometres', true)}
         {field('calories', 'Calories')}
       </View>
       <Button strong title="Save for today" onPress={save} disabled={!Number(typed.minutes)} />
-      {past.length > 0 && (
-        <>
-          <Section>EARLIER</Section>
-          <Grid>
-            {past.slice(0, 50).map((item) => (
-              <Touch
-                key={item.id}
-                radius={22}
-                style={styles.entry}
-                onPress={() =>
-                  Alert.alert('Delete this activity?', undefined, [
-                    { text: 'Delete', style: 'destructive', onPress: () => remove('activity', item.id) },
-                    { text: 'Cancel', style: 'cancel' },
-                  ])
-                }
-              >
-                <Text style={styles.name}>{item.km ? `${item.km} km · ` : ''}{span(item.minutes)}</Text>
-                <Text style={styles.dim}>
-                  {dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-                  {item.calories ? ` · ${item.calories} kcal` : ''}
-                </Text>
-              </Touch>
-            ))}
-          </Grid>
-        </>
-      )}
       <Note>Workouts you start on the watch come in by themselves at the next sync.</Note>
     </>
   );
@@ -92,6 +86,9 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row', gap: 10 },
   field: { flex: 1 },
   big: { fontSize: 25, fontWeight: '700', paddingVertical: 2 },
-  entry: { flexGrow: 1, flexBasis: '45%', backgroundColor: color.card, borderRadius: 22, padding: 14 },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.card, borderRadius: 22, padding: 12 },
+  square: { width: 78, height: 78, borderRadius: 16, backgroundColor: '#151517', alignItems: 'center', justifyContent: 'center' },
+  wide: { flex: 1, gap: 2 },
+  main: { color: color.text, fontSize: 21, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
 });

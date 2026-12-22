@@ -12,6 +12,7 @@ import type { Open } from '../../App';
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 export const clock = (time: number | Date) => new Date(time).toTimeString().slice(0, 5);
+export const bpm = ({ low, high }: { low: number; high: number }) => (low === high ? `${low} bpm` : `${low}–${high} bpm`);
 export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
 function SyncChip({ open }: { open: Open }) {

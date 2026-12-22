@@ -4,11 +4,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { syncByItself } from './src/auto';
+import { getData } from './src/data';
 import { Footer } from './src/Footer';
 import { ChartIcon, GearIcon, RingsIcon } from './src/icons';
 import { Activity } from './src/pages/Activity';
 import { Food } from './src/pages/Food';
 import { History } from './src/pages/History';
+import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
 import { SignIn } from './src/pages/SignIn';
 import { Stats, type Shown } from './src/pages/Stats';
@@ -17,7 +19,7 @@ import { Watch } from './src/pages/Watch';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'watch' | 'stats';
+type Page = 'food' | 'activity' | 'session' | 'watch' | 'stats';
 export type Open = (page: Page | 'settings', detail?: string) => void;
 
 const TABS = [
@@ -49,7 +51,9 @@ function Pages() {
   ) : page?.name === 'food' ? (
     <Food close={close} />
   ) : page?.name === 'activity' ? (
-    <Activity type={page.detail} close={close} />
+    <Activity type={page.detail} open={open} close={close} />
+  ) : page?.name === 'session' ? (
+    <Session id={page.detail!} close={() => open('activity', getData().activity.find((item) => item.id === page.detail)?.type)} />
   ) : page?.name === 'stats' ? (
     <Stats metric={page.detail as Shown} open={open} close={close} />
   ) : page?.name === 'watch' ? (

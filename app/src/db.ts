@@ -1,7 +1,8 @@
 // The copy on the phone. The server has the main one; `dirty` marks what it has not got yet.
 import { openDatabaseSync } from 'expo-sqlite';
 
-export type Kind = 'day' | 'minutes' | 'sleep' | 'water' | 'food' | 'activity' | 'settings';
+/** A route shows where someone lives, so it stays on this phone and never goes to the server */
+export type Kind = 'route' | 'day' | 'minutes' | 'sleep' | 'water' | 'food' | 'activity' | 'settings';
 export type Stored = { kind: Kind; id: string; data: string | null; updated: number };
 
 const db = openDatabaseSync('stickyshoes.db');
@@ -16,7 +17,7 @@ db.execSync(`
 `);
 
 export const readAll = () =>
-  db.getAllSync<Stored>("SELECT kind, id, data, updated FROM records WHERE kind != 'minutes' AND data IS NOT NULL");
+  db.getAllSync<Stored>("SELECT kind, id, data, updated FROM records WHERE kind NOT IN ('minutes', 'route') AND data IS NOT NULL");
 
 export const readOne = (kind: Kind, id: string) =>
   db.getFirstSync<{ data: string | null }>('SELECT data FROM records WHERE kind = ? AND id = ?', [kind, id])?.data ?? null;
@@ -32,6 +33,15 @@ export const write = (kind: Kind, id: string, data: string | null) =>
      DO UPDATE SET data = excluded.data, updated = max(excluded.updated, records.updated + 1), dirty = 1`,
     [kind, id, data, Date.now()],
   );
+
+/** Only for this phone */
+export const writeHere = (kind: 'route', id: string, data: string) =>
+  db.runSync('INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, 0)', [kind, id, data, Date.now()]);
+export const dropHere = (kind: 'route', id: string) => db.runSync('DELETE FROM records WHERE kind = ? AND id = ?', [kind, id]);
+
+/** Workouts of the watch, deleted ones too: those must not come back */
+export const watchActivities = () =>
+  db.getAllSync<{ id: string }>("SELECT id FROM records WHERE kind = 'activity' AND id LIKE 'watch-%'").map(({ id }) => id);
 
 export const unsent = (limit: number) =>
   db.getAllSync<Stored>('SELECT kind, id, data, updated FROM records WHERE dirty = 1 LIMIT ?', [limit]);
