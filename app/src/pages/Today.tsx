@@ -27,7 +27,7 @@ function SyncChip({ open }: { open: Open }) {
 }
 
 export function Equation() {
-  const { eaten, burned } = balance(useData());
+  const { eaten, burned, resting, moving } = balance(useData());
   const left = burned === null ? null : eaten - burned;
   const part = (name: string, value: string, tint: string = color.text) => (
     <View>
@@ -36,6 +36,7 @@ export function Equation() {
     </View>
   );
   return (
+    <>
     <View style={styles.equation}>
       {part('Eaten', number(eaten))}
       <Text style={styles.sign}>−</Text>
@@ -43,6 +44,12 @@ export function Equation() {
       <Text style={styles.sign}>=</Text>
       {part('Balance', number(left).replace('-', '−'), left !== null && left <= 0 ? color.green : color.text)}
     </View>
+    <Text style={styles.small}>
+      {resting === null
+        ? 'Fill in About you in Settings to see what you burn.'
+        : `Burned so far today: ${number(resting)} at rest + ${number(moving)} moving`}
+    </Text>
+    </>
   );
 }
 
