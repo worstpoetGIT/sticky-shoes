@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { cardsOf, LISTS, type CardOf, type List } from '../cards';
+import { cardsOf, LISTS, removedOf, type CardOf, type List } from '../cards';
 import { saveSettings, useData } from '../data';
 import { Glass } from '../Glass';
 import { feel } from '../haptics';
@@ -15,10 +15,30 @@ import { Button, CardTitle, Head, Note, Section } from '../ui';
 const TALL = 52;
 const GAP = 8;
 
-function Tile({ card, box, held, onHold, onDrag, onDrop, onStep }: {
+/** A minus or a plus in front of a card */
+function Sign({ name, plus, onPress }: { name: string; plus?: true; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      hitSlop={8}
+      onPress={() => {
+        feel.press();
+        onPress();
+      }}
+      style={[styles.sign, { backgroundColor: plus ? color.green : color.red }]}
+    >
+      <View style={styles.across} />
+      {plus && <View style={[styles.across, styles.down]} />}
+    </Pressable>
+  );
+}
+
+function Tile({ card, box, held, onRemove, onHold, onDrag, onDrop, onStep }: {
   card: CardOf;
   box: Box;
   held: boolean;
+  onRemove: () => void;
   onHold: () => void;
   /** With the middle of the tile */
   onDrag: (x: number, y: number) => void;
@@ -65,12 +85,13 @@ function Tile({ card, box, held, onHold, onDrag, onDrop, onStep }: {
       <Animated.View
         accessible
         accessibilityLabel={card.name}
-        accessibilityActions={[{ name: 'up', label: 'Move up' }, { name: 'down', label: 'Move down' }]}
-        onAccessibilityAction={({ nativeEvent }) => onStep(nativeEvent.actionName === 'up' ? -1 : 1)}
+        accessibilityActions={[{ name: 'up', label: 'Move up' }, { name: 'down', label: 'Move down' }, { name: 'remove', label: 'Remove' }]}
+        onAccessibilityAction={({ nativeEvent }) => (nativeEvent.actionName === 'remove' ? onRemove() : onStep(nativeEvent.actionName === 'up' ? -1 : 1))}
         style={[styles.tile, place]}
       >
         <Glass on={held} radius={16} />
-        <CardTitle shape={card.shape} tint={card.tint}>{card.name}</CardTitle>
+        <Sign name={`Remove ${card.name}`} onPress={onRemove} />
+        <View style={styles.title}><CardTitle shape={card.shape} tint={card.tint}>{card.name}</CardTitle></View>
         <View style={styles.grip}>
           {[0, 1, 2].map((line) => <View key={line} style={styles.line} />)}
         </View>
@@ -109,7 +130,12 @@ function Tiles({ list }: { list: List }) {
   const keep = () =>
     saveSettings({ order: { ...data.settings.order, [list]: arranged(now.current, arranged(data.settings.order?.[list], Object.keys(cards))) } });
 
+  const removed = removedOf(data, list);
+  const hide = (hidden: string[]) => saveSettings({ hidden: { ...data.settings.hidden, [list]: hidden } });
+  const before = data.settings.hidden?.[list] ?? [];
+
   return (
+    <>
     <View onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={{ height }}>
       {width > 0 && [...order].sort().map((id) => (
         <Tile
@@ -117,6 +143,7 @@ function Tiles({ list }: { list: List }) {
           card={cards[id]}
           box={boxes[id]}
           held={held === id}
+          onRemove={() => hide([...before, id])}
           onHold={() => {
             feel.press();
             setHeld(id);
@@ -135,25 +162,34 @@ function Tiles({ list }: { list: List }) {
         />
       ))}
     </View>
+    {removed.length > 0 && <Section>REMOVED</Section>}
+    {removed.map((id) => (
+      <View key={id} style={[styles.tile, styles.removed]}>
+        <Sign plus name={`Add ${cards[id].name}`} onPress={() => hide(before.filter((other) => other !== id))} />
+        <View style={styles.title}><CardTitle shape={cards[id].shape} tint={cards[id].tint}>{cards[id].name}</CardTitle></View>
+      </View>
+    ))}
+    </>
   );
 }
 
 /** Where the cards of Today or History go */
 export function Arrange({ page, close }: { page: 'today' | 'history'; close: () => void }) {
-  const { settings: { order } } = useData();
+  const { settings: { order, hidden } } = useData();
   const lists: List[] = page === 'today' ? ['today'] : ['history', 'kinds'];
-  const changed = lists.some((list) => order?.[list]);
+  const changed = lists.some((list) => order?.[list] || hidden?.[list]?.length);
+  const without = Object.fromEntries(lists.map((list) => [list, undefined]));
   return (
     <>
       <Head over={page} title="Edit cards"><Button small title="Done" onPress={close} /></Head>
-      <Note>Hold a card, then drag it to its new place.</Note>
+      <Note>Hold a card, then drag it to its new place. The minus takes it off the page; its data is kept, and you can add it again below.</Note>
       <Tiles list={lists[0]} />
       {page === 'history' && <Section>ACTIVITIES</Section>}
       {page === 'history' && <Tiles list="kinds" />}
       {changed && (
         <Button
-          title="Back to the normal order"
-          onPress={() => saveSettings({ order: { ...order, ...Object.fromEntries(lists.map((list) => [list, undefined])) } })}
+          title="Back to normal"
+          onPress={() => saveSettings({ order: { ...order, ...without }, hidden: { ...hidden, ...without } })}
         />
       )}
     </>
@@ -161,7 +197,12 @@ export function Arrange({ page, close }: { page: 'today' | 'history'; close: () 
 }
 
 const styles = StyleSheet.create({
-  tile: { position: 'absolute', left: 0, top: 0, height: TALL, borderRadius: 16, backgroundColor: color.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  grip: { gap: 3, marginLeft: 8 },
-  line: { width: 16, height: 2, borderRadius: 1, backgroundColor: color.off },
+  tile: { position: 'absolute', left: 0, top: 0, height: TALL, borderRadius: 16, backgroundColor: color.card, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { flex: 1 },
+  removed: { position: 'relative', opacity: 0.75 },
+  sign: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 7 },
+  across: { position: 'absolute', width: 10, height: 2, borderRadius: 1, backgroundColor: '#fff' },
+  down: { transform: [{ rotate: '90deg' }] },
+  grip: { gap: 3, marginLeft: 4 },
+  line: { width: 14, height: 2, borderRadius: 1, backgroundColor: color.off },
 });

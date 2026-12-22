@@ -38,8 +38,8 @@ export const KINDS: Record<string, CardOf> = Object.fromEntries(
 export type List = 'today' | 'history' | 'kinds';
 export const LISTS: Record<List, Record<string, CardOf>> = { today: TODAY, history: HISTORY, kinds: KINDS };
 
-/** The cards of a list that there are now, in their order. `used`: activities to show next to the first eight. */
-export function cardsOf(data: Data, list: List, used?: string[]): string[] {
+/** The cards of a list that there could be now, also those taken off, in their order. `used`: activities to show next to the first eight. */
+function possible(data: Data, list: List, used?: string[]): string[] {
   const { settings, activity } = data;
   const all = arranged(settings.order?.[list], Object.keys(LISTS[list]));
   if (list === 'today') {
@@ -50,6 +50,12 @@ export function cardsOf(data: Data, list: List, used?: string[]): string[] {
   const types = new Set([...FIRST_EIGHT, ...(used ?? activity.map((item) => item.type))]);
   return all.filter((id) => types.has(id));
 }
+
+/** The ones on the page */
+export const cardsOf = (data: Data, list: List, used?: string[]) =>
+  possible(data, list, used).filter((id) => !data.settings.hidden?.[list]?.includes(id));
+/** The ones that were taken off it */
+export const removedOf = (data: Data, list: List) => possible(data, list).filter((id) => data.settings.hidden?.[list]?.includes(id));
 
 /** Cards under each other, small ones two in a row */
 export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (

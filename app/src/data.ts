@@ -66,6 +66,8 @@ export type Settings = {
   target: Target;
   /** The order of the cards on Today and History, and of the activities. Not there: the normal one. */
   order?: { today?: string[]; history?: string[]; kinds?: string[] };
+  /** Cards taken off a page. What they show is still kept, and they can be put back. */
+  hidden?: { today?: string[]; history?: string[]; kinds?: string[] };
 };
 type With<T> = T & { id: string };
 
