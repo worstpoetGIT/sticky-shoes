@@ -3,6 +3,7 @@
 mod auth;
 mod db;
 mod mail;
+mod route;
 mod sync;
 #[cfg(test)]
 mod tests;
@@ -68,6 +69,8 @@ fn routes(app: App) -> Router {
         .route("/v1/logout", post(auth::logout))
         .route("/v1/account", delete(auth::delete_account))
         .route("/v1/sync", post(sync::sync))
+        .route("/v1/route", post(route::route))
+        .route("/v1/places", get(route::places))
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
         .with_state(app)
 }
