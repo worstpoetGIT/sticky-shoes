@@ -207,6 +207,7 @@ impl Watch {
             (0x2C, 0x01) => {
                 self.file = match request.value(0x01) {
                     Some(b"2_gps.bin") => workouts::tests::file(),
+                    Some(b"rrisqi_data.bin") => stress::tests::file(),
                     _ => sleep::tests::file(),
                 };
                 let size = self.file.len() as u32;
@@ -230,6 +231,8 @@ impl Watch {
                     .with(0x05, 7800u32.to_be_bytes())
                     .with(0x06, 210u32.to_be_bytes())
                     .with(0x07, [0xFF; 4])
+                    .with(0x0D, 118u32.to_be_bytes())
+                    .with(0x11, 960u16.to_be_bytes())
                     .with(0x12, 1750u32.to_be_bytes())
                     .with(0x14, [140]);
                 Tlv::new().with(0x81, totals.serialize())
@@ -438,6 +441,19 @@ fn a_watch_without_sleep_goes_on() {
 }
 
 #[test]
+fn stress_is_read_and_a_watch_without_it_goes_on() {
+    let (mut session, mut watch) = connected();
+    let out = session.stress(6000, 9500);
+    let events = run(&mut session, &mut watch, out);
+    assert_eq!(events, [Event::Stress(vec![Stress { time: 7200, score: 27 }, Stress { time: 9000, score: 64 }])]);
+
+    session.stress(1, 2);
+    assert_eq!(session.timed_out().events, [Event::Skipped { what: "stress", why: "no answer".into() }]);
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
 fn a_workout_comes_with_its_heart_rate_and_route() {
     let (mut session, mut watch) = connected();
     let out = session.workouts(1, 2, vec![1]);
@@ -450,6 +466,8 @@ fn a_workout_comes_with_its_heart_rate_and_route() {
         seconds: Some(1750),
         calories: Some(210),
         heart: Some(Heart { low: 88, high: 164, average: Some(128) }),
+        load: Some(118),
+        recovery: Some(960),
         route: workouts::route(&workouts::tests::file()),
         ..Workout::default()
     };

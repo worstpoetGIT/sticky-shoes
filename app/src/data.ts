@@ -20,6 +20,8 @@ export type Day = {
   heart?: number | null;
   resting?: number | null;
   oxygen?: number | null;
+  /** Minute of the day and score, 1 to 99, as the watch measured it */
+  stress?: [number, number][];
   /** The goals of that day, so that later changes do not rewrite the past */
   goals: RingGoals;
   /** Read after the day had ended, so there is nothing more to get */
@@ -40,6 +42,9 @@ export type Activity = {
   seconds?: number;
   end?: number;
   heart?: Heart | null;
+  /** How hard it was for the body, and the minutes to recover from it, both by the watch. Null: it gave none. */
+  load?: number | null;
+  recovery?: number | null;
   /** The watch has a route that is not here yet */
   partial?: true;
   /** The rest only comes with a session that this phone recorded */
@@ -192,8 +197,9 @@ export function saveDay(
   const calories = scale && counted.calories !== null ? Math.round(counted.calories * scale) : null;
   const own = data.days[day]?.goals;
   const goals = own && hasGoals(own) ? own : goalsFor(day, settings.goals, settings.gymDays);
+  const stress = data.days[day]?.stress;
   write('minutes', day, JSON.stringify(minutes));
-  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...totals, goals, full } satisfies Day));
+  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...totals, goals, full, ...(stress && { stress }) } satisfies Day));
   reload();
   changed();
 }
@@ -216,9 +222,29 @@ export function saveNights(nights: WatchNight[]) {
   changed();
 }
 
-/** When the workouts began that are here in full */
+/** Kept with the day it was measured on */
+export function saveStress(scores: [number, number][]) {
+  const found: Record<string, [number, number][]> = {};
+  for (const [seconds, score] of scores) {
+    const time = new Date(seconds * 1000);
+    (found[dayId(time)] ??= []).push([time.getHours() * 60 + time.getMinutes(), score]);
+  }
+  const { settings } = data;
+  for (const [day, fresh] of Object.entries(found)) {
+    const old: Day = data.days[day] ?? {
+      steps: null, calories: null, distance: null, exercise: null, stand: null,
+      goals: goalsFor(day, settings.goals, settings.gymDays), full: false,
+    };
+    const stress = [...new Map([...(old.stress ?? []), ...fresh])].sort((a, b) => a[0] - b[0]);
+    if (JSON.stringify(stress) !== JSON.stringify(old.stress)) write('day', day, JSON.stringify({ ...old, stress } satisfies Day));
+  }
+  reload();
+  changed();
+}
+
+/** When the workouts began that are here in full. Those from before version 0.3.1 lack the training load. */
 export function knownWorkouts() {
-  const partial = new Set(data.activity.filter((item) => item.partial).map((item) => item.id));
+  const partial = new Set(data.activity.filter((item) => item.partial || (item.load === undefined && !item.spans)).map((item) => item.id));
   return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
 }
 
@@ -297,10 +323,16 @@ export function completeSessions() {
 }
 
 export function saveWorkout(workout: WatchWorkout) {
-  const { start, end, kind, seconds, calories, distance, heart, route, route_missing } = workout;
+  const { start, end, kind, seconds, calories, distance, heart, load, recovery, route, route_missing } = workout;
   const id = `watch-${start}`;
   const day = dayId(new Date(start * 1000));
   const path = tidy(route);
+  // Here already, and perhaps changed by hand: only what was missing is added
+  const old = data.activity.find((item) => item.id === id);
+  if (old && !old.partial) {
+    save('activity', id, { ...old, id: undefined, load, recovery });
+    return changed();
+  }
   // Started on the watch and on the phone: one session, not two. That of the phone knows the pauses.
   const both = data.activity.find(
     (item) => item.spans && item.end && Math.min(item.end / 1000, end) - Math.max(item.time / 1000, start) > 0.5 * Math.min(end - start, item.end / 1000 - item.time / 1000),
@@ -308,6 +340,7 @@ export function saveWorkout(workout: WatchWorkout) {
   if (both) {
     if (path.length > 1 && routeOf(both.id).length < 2) writeHere('route', both.id, JSON.stringify(path));
     write('activity', id, null);
+    save('activity', both.id, { ...both, id: undefined, load, recovery });
     return changed();
   }
   if (path.length > 1) writeHere('route', id, JSON.stringify(path));
@@ -321,6 +354,8 @@ export function saveWorkout(workout: WatchWorkout) {
     km: Math.round((distance ?? 0) / 10) / 100,
     calories: calories ?? 0,
     heart: heart ?? heartBetween(day, start, end),
+    load,
+    recovery,
     ...(route_missing && { partial: true }),
   } satisfies Activity));
   reload();

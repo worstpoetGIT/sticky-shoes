@@ -13,6 +13,8 @@ export type CoreEvent =
   | { is: 'goal_answer'; goal: GoalName; code: number | null }
   | { is: 'watch_goal'; goal: GoalName; value: number }
   | { is: 'nights'; nights: WatchNight[] }
+  /** Unix time in seconds, and 1 to 99 */
+  | { is: 'stress'; scores: [number, number][] }
   | { is: 'battery'; level: number }
   | { is: 'workout'; workout: WatchWorkout }
   | { is: 'workouts_done' }
@@ -56,6 +58,9 @@ export type WatchWorkout = {
   calories: number | null;
   distance: number | null;
   heart: Heart | null;
+  load: number | null;
+  /** Minutes */
+  recovery: number | null;
   route: RoutePoint[];
   /** The watch has a route, but it could not be read this time */
   route_missing: boolean;
@@ -78,7 +83,7 @@ type Request =
     }
   | { do: 'receive'; bytes: string }
   | { do: 'timeout' }
-  | { do: 'sync' | 'sleep'; from: number; to: number }
+  | { do: 'sync' | 'sleep' | 'stress'; from: number; to: number }
   /** `known`: when the workouts began that need not be read again */
   | { do: 'workouts'; from: number; to: number; known: number[] }
   | { do: 'ping_app' | 'apps' }

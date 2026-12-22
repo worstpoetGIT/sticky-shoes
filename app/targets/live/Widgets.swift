@@ -33,6 +33,10 @@ private extension Color {
   init(hex: UInt32) {
     self.init(.displayP3, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
   }
+  /// The ordinary colours of the web
+  init(web hex: UInt32) {
+    self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+  }
   static let dim = Color(hex: 0xb4b4bd)
 }
 
@@ -196,20 +200,20 @@ private struct Bottle: View {
     let height = width * 420 / 256
     let level = (409 - 329 * min(max(part, 0), 1)) / 420 * height
     ZStack(alignment: .topLeading) {
-      // Behind the water: in front, the tint of the glass makes it grey
-      Image("bottle").resizable().frame(width: width, height: height)
       ZStack(alignment: .topLeading) {
-        LinearGradient(colors: [Color(hex: 0x1fd0ff), Color(hex: 0x0066ff)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [Color(web: 0x4d9bff), Color(web: 0x1f5bff)], startPoint: .top, endPoint: .bottom)
+          .opacity(0.9)
           .frame(width: width, height: max(0, height - level))
           .offset(y: level)
         if part > 0 && part < 1 {
-          Capsule().fill(Color(hex: 0xd6f6ff))
+          Capsule().fill(Color(web: 0xa9d0ff).opacity(0.8))
             .frame(width: 0.92 * width, height: 0.01 * height)
             .offset(x: 0.04 * width, y: level - 0.005 * height)
         }
       }
       .frame(width: width, height: height, alignment: .topLeading)
       .mask { Image("bottleInside").resizable() }
+      Image("bottle").resizable().frame(width: width, height: height)
     }
     .frame(width: width, height: height)
   }
@@ -242,9 +246,9 @@ private struct Glass: View {
       plus.addLine(to: CGPoint(x: 114, y: 56))
       plus.move(to: CGPoint(x: 106, y: 48))
       plus.addLine(to: CGPoint(x: 122, y: 48))
-      context.stroke(plus, with: .color(Color(hex: 0x26262b)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+      context.stroke(plus, with: .color(Color(web: 0x26262b)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
     }
-    .background(Capsule().fill(.white.opacity(0.22)))
+    .background(Capsule().fill(.white.opacity(0.12)))
   }
 }
 
@@ -306,10 +310,10 @@ private struct Deep: View {
   var body: some View {
     EllipticalGradient(
       stops: [
-        .init(color: Color(hex: 0x3a1fff), location: 0), .init(color: Color(hex: 0x2a12e0), location: 0.32),
-        .init(color: Color(hex: 0x12077a), location: 0.66), .init(color: .black, location: 1),
+        .init(color: Color(web: 0x301de2), location: 0), .init(color: Color(web: 0x2416b7), location: 0.35),
+        .init(color: Color(web: 0x0f0951), location: 0.68), .init(color: .black, location: 1),
       ],
-      center: UnitPoint(x: 0.72, y: 1), startRadiusFraction: 0, endRadiusFraction: 1.05)
+      center: UnitPoint(x: 0.72, y: 1), startRadiusFraction: 0, endRadiusFraction: 0.95)
     .background(Color.black)
   }
 }

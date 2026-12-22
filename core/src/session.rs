@@ -15,6 +15,7 @@ use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_fro
 use crate::link::{self, Link, SUCCESS};
 use crate::packet::{Packet, Reassembler};
 use crate::sleep::{self, Night};
+use crate::stress::{self, Stress};
 use crate::tlv::Tlv;
 use crate::water_app;
 use crate::workouts::{self, Entry, Workout};
@@ -96,6 +97,7 @@ pub enum Event {
     /// A goal the watch reported, for example after a change on the watch
     WatchGoal { goal: Goal, value: u64 },
     Nights(Vec<Night>),
+    Stress(Vec<Stress>),
     /// One at a time, so that a connection that breaks off loses only the rest
     Workout(Box<Workout>),
     WorkoutsDone,
@@ -148,6 +150,7 @@ struct Gathering {
 /// What a file is read for
 enum Reading {
     Sleep,
+    Stress,
     Route(Box<Gathering>),
 }
 
@@ -243,6 +246,11 @@ impl Session {
     /// Ask for the nights between two Unix times. Only once `Ready`, like the ones below.
     pub fn sleep(&mut self, from: u32, to: u32) -> Output {
         self.begin(Stage::FileOpen { why: Reading::Sleep }, files::SERVICE, files::OPEN, files::open_request(sleep::DETAILS, from, to))
+    }
+
+    /// The stress scores between two Unix times
+    pub fn stress(&mut self, from: u32, to: u32) -> Output {
+        self.begin(Stage::FileOpen { why: Reading::Stress }, files::SERVICE, files::OPEN, stress::open_request(from, to))
     }
 
     /// Of the workouts that began at the `known` times, nothing more is read
@@ -376,6 +384,9 @@ impl Session {
             Stage::Totals { .. } => "today's totals",
             Stage::Count | Stage::Samples { .. } => "health records",
             Stage::Goal { .. } => "goal",
+            Stage::FileOpen { why: Reading::Stress }
+            | Stage::FileInfo { why: Reading::Stress, .. }
+            | Stage::FileBlock { why: Reading::Stress, .. } => "stress",
             Stage::FileOpen { .. } | Stage::FileInfo { .. } | Stage::FileBlock { .. } => "sleep",
             Stage::WorkoutList | Stage::Workout { .. } | Stage::Beats { .. } => "workouts",
             Stage::App { .. } => "watch app",
@@ -519,6 +530,16 @@ impl Session {
         match why {
             Reading::Sleep => {
                 self.settle(out, Event::Nights(sleep::nights(file)));
+                Ok(())
+            }
+            Reading::Stress => {
+                let scores = stress::scores(file).unwrap_or_else(|| {
+                    // Shown as it came, so that a format not known yet can be studied
+                    let body = file[..file.len().min(256)].to_vec();
+                    out.events.push(Event::Other { service: files::SERVICE, command: files::BLOCK, body });
+                    Vec::new()
+                });
+                self.settle(out, Event::Stress(scores));
                 Ok(())
             }
             Reading::Route(mut all) => {

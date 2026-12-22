@@ -21,6 +21,10 @@ pub struct Workout {
     /// Metres
     pub distance: Option<u64>,
     pub heart: Option<Heart>,
+    /// How hard it was for the body, the watch's own number
+    pub load: Option<u64>,
+    /// Minutes until the body has recovered from it
+    pub recovery: Option<u64>,
     pub route: Vec<Point>,
     /// The watch has a route that could not be read this time
     pub route_missing: bool,
@@ -91,6 +95,8 @@ pub fn totals(reply: &Tlv) -> Option<Workout> {
         calories: known(0x06),
         distance: known(0x07),
         heart,
+        load: known(0x0D).filter(|load| (1..=5000).contains(load)),
+        recovery: known(0x11).filter(|minutes| (1..=7 * 24 * 60).contains(minutes)),
         ..Workout::default()
     })
 }

@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ACTIVITIES, span } from '../activities';
+import { average, dayId } from '../calc';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { Battery } from '../icons';
 import { Rings } from '../Rings';
 import { duration } from '../route';
+import { readinessOf, SETTLED } from '../readiness';
 import { useSession } from '../session';
 import { color } from '../theme';
+import { stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import { planOf } from '../weight';
@@ -18,6 +21,7 @@ import { StreakCard } from './Streaks';
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 export const clock = (time: number | Date) => new Date(time).toTimeString().slice(0, 5);
+const atMinute = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 export const bpm = ({ low, high }: { low: number; high: number }) => (low === high ? `${low} bpm` : `${low}–${high} bpm`);
 export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
@@ -111,6 +115,108 @@ function TargetCard({ open }: { open: Open }) {
   );
 }
 
+const LEVELS = { good: color.green, fair: color.yellow, low: color.orange };
+
+/** How rested the body is this morning. A tap shows how it is worked out. */
+function ReadinessCard() {
+  const data = useData();
+  const ready = useMemo(() => readinessOf(data), [data]);
+  const [explained, setExplained] = useState(false);
+  if (ready.is !== 'ready') {
+    return (
+      <Card>
+        <CardTitle shape="bolt" tint={color.green}>Readiness</CardTitle>
+        <Text style={styles.small}>
+          {ready.is === 'no night'
+            ? 'Needs last night’s sleep from the watch.'
+            : `Needs ${ready.missing} more ${ready.missing === 1 ? 'night' : 'nights'} to know what is usual for you.`}
+        </Text>
+      </Card>
+    );
+  }
+  const { score, word, level, parts, nights } = ready;
+  return (
+    <Touch name={`Readiness ${score} of 100. ${word}. How it is worked out`} radius={22} onPress={() => setExplained(!explained)} style={styles.target}>
+      <CardTitle shape="bolt" tint={LEVELS[level]}>Readiness</CardTitle>
+      <View style={styles.ready}>
+        <Text style={[styles.score, { color: LEVELS[level] }]}>{score}</Text>
+        <Text style={[styles.part, styles.word]}>{word}</Text>
+      </View>
+      <View style={styles.pair}>
+        {parts.map(({ name, value, unit, usual }) => (
+          <View key={name}>
+            <Text style={styles.part}>{value}<Text style={styles.small}> {unit || 'points'}</Text></Text>
+            <Text style={styles.small}>{name}</Text>
+            <Text style={styles.small}>{usual === null ? 'last night' : `usually ${usual}`}</Text>
+          </View>
+        ))}
+      </View>
+      {explained && (
+        <Animated.View entering={FadeIn.duration(200)} style={styles.steps}>
+          <Text style={styles.small}>{parts.map(({ name, points }) => `${name} ${points}`).join(' · ')}, out of 100 each. Sleep counts most, then variability, then heart rate.</Text>
+          <Text style={styles.small}>Variability and heart rate are from your sleep, against your last {nights} nights. As usual gives 75. A higher variability and a lower heart rate give more.</Text>
+          <Text style={styles.small}>An estimate made by this app, not by Huawei, and not medical advice.</Text>
+        </Animated.View>
+      )}
+      {nights < SETTLED && <Text style={styles.small}>Still learning what is usual for you: {nights} of {SETTLED} nights.</Text>}
+    </Touch>
+  );
+}
+
+const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.yellow, High: color.orange };
+
+/** The newest score of the watch, and what the day was like */
+function StressCard() {
+  const data = useData();
+  const scores = data.days[data.today]?.stress ?? [];
+  const last = scores.at(-1);
+  const all = scores.map(([, score]) => score);
+  const word = last && stressWord(last[1]);
+  return (
+    <Card style={styles.tile}>
+      <CardTitle shape="pulse" tint={color.cyan}>Stress</CardTitle>
+      {last && word ? (
+        <View>
+          <Text style={styles.big}>{last[1]}</Text>
+          <Text style={[styles.small, { color: STRESS[word] }]}>{word}<Text style={styles.small}> at {atMinute(last[0])}</Text></Text>
+          <Text style={styles.small}>average {average(all)} · {Math.min(...all)}–{Math.max(...all)}</Text>
+        </View>
+      ) : (
+        <View>
+          <Text style={styles.big}>–</Text>
+          <Text style={styles.small}>Not measured today. Automatic stress test must be on in Huawei Health.</Text>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+const until = (time: number) => {
+  const day = dayId(new Date(time));
+  return `${day === dayId(new Date()) ? '' : `${new Date(time).toLocaleDateString('en-GB', { weekday: 'short' })} `}${clock(time)}`;
+};
+
+/** How hard the last seven days were for the body */
+function TrainingCard() {
+  const data = useData();
+  const { week, workouts, without, word, recovered } = useMemo(() => trainingOf(data), [data]);
+  return (
+    <Card style={styles.tile}>
+      <CardTitle shape="lift" tint={color.violet}>Training load</CardTitle>
+      <View>
+        <Text style={styles.big}>{number(week)}</Text>
+        <Text style={styles.small}>
+          {workouts ? `7 days, ${workouts} ${workouts === 1 ? 'workout' : 'workouts'}` : 'no workout in 7 days'}{word && `, ${word}`}
+        </Text>
+        {without > 0 && <Text style={styles.small}>{without} without a load</Text>}
+        {week !== null && (
+          <Text style={[styles.small, { color: recovered ? color.orange : color.green }]}>{recovered ? `rest until ${until(recovered)}` : 'recovered'}</Text>
+        )}
+      </View>
+    </Card>
+  );
+}
+
 /** The way to start something, or back to what is running */
 function Now({ open }: { open: Open }) {
   const session = useSession();
@@ -140,7 +246,6 @@ export function Today({ open }: { open: Open }) {
     const minutes = minutesOf(data.today);
     return { heart: minutes.findLast((minute) => minute[4]), oxygen: minutes.findLast((minute) => minute[5]) };
   }, [data]);
-  const at = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
   const rings = [
     { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: '' },
     { name: 'Exercise', tint: color.yellow, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
@@ -176,6 +281,11 @@ export function Today({ open }: { open: Open }) {
           </View>
         ))}
       </View>
+      <ReadinessCard />
+      <Grid>
+        <StressCard />
+        <TrainingCard />
+      </Grid>
       <Now open={open} />
       <StreakCard open={open} />
       <Card>
@@ -242,7 +352,7 @@ export function Today({ open }: { open: Open }) {
           <View>
             <Text style={styles.big}>{number(latest.heart?.[4])}</Text>
             <Text style={styles.small}>
-              {latest.heart ? `bpm at ${at(latest.heart[0])}${day?.resting ? ` · resting ${day.resting}` : ''}` : 'no data yet'}
+              {latest.heart ? `bpm at ${atMinute(latest.heart[0])}${day?.resting ? ` · resting ${day.resting}` : ''}` : 'no data yet'}
             </Text>
           </View>
         </Card>
@@ -250,7 +360,7 @@ export function Today({ open }: { open: Open }) {
           <CardTitle shape="oxygen" tint={color.cyan}>Blood oxygen</CardTitle>
           <View>
             <Text style={styles.big}>{latest.oxygen ? `${latest.oxygen[5]}%` : '–'}</Text>
-            <Text style={styles.small}>{latest.oxygen ? `at ${at(latest.oxygen[0])}` : 'not measured today'}</Text>
+            <Text style={styles.small}>{latest.oxygen ? `at ${atMinute(latest.oxygen[0])}` : 'not measured today'}</Text>
           </View>
         </Card>
       </Grid>
@@ -285,6 +395,9 @@ const styles = StyleSheet.create({
   now: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: color.card, borderRadius: 22, padding: 16 },
   nowNumber: { color: color.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
   target: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 12 },
+  ready: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  score: { fontSize: 52, lineHeight: 58, fontWeight: '800' },
+  word: { flexShrink: 1 },
   burned: { gap: 12 },
   pair: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   half: { width: '50%' },

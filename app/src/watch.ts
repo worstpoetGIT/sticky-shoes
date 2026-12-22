@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, lastDays } from './calc';
 import { core, keepScreenOn, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp } from './core';
-import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveWorkout, todaysGoals } from './data';
+import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -216,9 +216,18 @@ function readSleep() {
   run(() => core({ do: 'sleep', from: since('sleep_read'), to: seconds() }));
 }
 
+/** A watch that has none stays silent for seconds, so it is asked only once a day */
+function readStress() {
+  if (noted('no_stress') === dayId(new Date())) return readWorkouts();
+  set({ message: 'Reading your stress…' });
+  run(() => core({ do: 'stress', from: since('stress_read'), to: seconds() }));
+}
+
 function readWorkouts() {
   set({ message: 'Reading your workouts…' });
-  run(() => core({ do: 'workouts', from: since('workouts_read'), to: seconds(), known: knownWorkouts() }));
+  // Those read before version 0.3.1 lack the training load
+  const from = noted('loads_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY;
+  run(() => core({ do: 'workouts', from, to: seconds(), known: knownWorkouts() }));
 }
 
 let talking: ReturnType<typeof talk> | null = null;
@@ -499,6 +508,12 @@ function handle(event: CoreEvent) {
         log(`  ${new Date(start * 1000).toLocaleString('en-GB')} to ${new Date(end * 1000).toLocaleTimeString('en-GB')}, score ${score}, ${stages.length} stages`);
       saveNights(event.nights);
       if (event.nights.length) note('sleep_read', String(seconds()));
+      return readStress();
+    case 'stress':
+      settled();
+      log(`✓ Stress: ${event.scores.length} score(s)${event.scores.length ? `, the last ${event.scores.at(-1)![1]} at ${new Date(event.scores.at(-1)![0] * 1000).toLocaleString('en-GB')}` : ''}`);
+      saveStress(event.scores);
+      if (event.scores.length) note('stress_read', String(seconds()));
       return readWorkouts();
     case 'workout': {
       const { route, ...rest } = event.workout;
@@ -511,11 +526,15 @@ function handle(event: CoreEvent) {
       log('✓ Workouts read');
       completeSessions();
       note('workouts_read', String(seconds()));
+      note('loads_read', '1');
       return bringWaterTogether();
     case 'skipped':
       settled();
       log(`✗ No ${event.what}: ${event.why}`);
-      return event.what === 'sleep' ? readWorkouts() : bringWaterTogether();
+      if (event.what === 'sleep') return readStress();
+      if (event.what !== 'stress') return bringWaterTogether();
+      note('no_stress', dayId(new Date()));
+      return readWorkouts();
     case 'app_answer':
       settled();
       log(`⌚ Water app answered ${event.code}`);

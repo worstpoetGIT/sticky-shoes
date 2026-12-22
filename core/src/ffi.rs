@@ -1,6 +1,6 @@
 //! The door between the app and the core: one C function, JSON in, JSON out.
 //!
-//! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "workouts" |
+//! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "stress" | "workouts" |
 //! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
@@ -112,11 +112,12 @@ fn call(request: &[u8]) -> Value {
             None => error("no bytes"),
         },
         "timeout" => output(session.timed_out()),
-        "sync" | "sleep" | "workouts" => match (number("from"), number("to")) {
+        "sync" | "sleep" | "stress" | "workouts" => match (number("from"), number("to")) {
             (Some(from), Some(to)) => {
                 let (from, to) = (from as u32, to as u32);
                 output(match action {
                     "sleep" => session.sleep(from, to),
+                    "stress" => session.stress(from, to),
                     "workouts" => {
                         let known = request["known"].as_array().into_iter().flatten().filter_map(Value::as_u64);
                         session.workouts(from, to, known.collect())
@@ -189,6 +190,9 @@ fn event(event: &Event) -> Value {
         Event::GoalsDone => json!({ "is": "goals_done" }),
         Event::WatchGoal { goal, value } => json!({ "is": "watch_goal", "goal": goal.name(), "value": value }),
         Event::Nights(nights) => json!({ "is": "nights", "nights": nights.iter().map(night).collect::<Vec<_>>() }),
+        Event::Stress(scores) => {
+            json!({ "is": "stress", "scores": scores.iter().map(|one| [one.time, one.score.into()]).collect::<Vec<_>>() })
+        }
         Event::Workout(one) => json!({ "is": "workout", "workout": workout(one) }),
         Event::WorkoutsDone => json!({ "is": "workouts_done" }),
         Event::Skipped { what, why } => json!({ "is": "skipped", "what": what, "why": why }),
@@ -228,6 +232,7 @@ fn workout(workout: &Workout) -> Value {
         "start": workout.start, "end": workout.end, "kind": workout.kind, "seconds": workout.seconds,
         "calories": workout.calories, "distance": workout.distance,
         "heart": workout.heart.map(|heart| json!({ "low": heart.low, "high": heart.high, "average": heart.average })),
+        "load": workout.load, "recovery": workout.recovery,
         "route": workout.route.iter()
             .map(|point| json!([point.latitude, point.longitude, point.altitude, point.time])).collect::<Vec<_>>(),
         "route_missing": workout.route_missing,

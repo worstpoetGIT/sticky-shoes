@@ -11,6 +11,8 @@ pub const DONE: u8 = 0x06;
 
 const SEQUENCE_DATA: u8 = 0x16;
 const ROUTE: u8 = 0x11;
+/// The time between heartbeats, and the stress worked out from it
+pub const RHYTHM: u8 = 0x10;
 /// Far more than a month of sleep or a day of walking
 const LARGEST: u64 = 4 * 1024 * 1024;
 
