@@ -15,13 +15,24 @@
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "fetch"
+        ],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.stickyshoes.watch.refresh"
+        ]
       }
     },
     "plugins": [
       [
         "react-native-ble-plx",
         {
-          "bluetoothAlwaysPermission": "Sticky Shoes reads your steps and sends your goals to your watch over Bluetooth."
+          "bluetoothAlwaysPermission": "Sticky Shoes reads your steps and sends your goals to your watch over Bluetooth.",
+          "modes": [
+            "central"
+          ]
         }
       ],
       [

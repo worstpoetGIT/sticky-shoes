@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { balance, remove, saveFood, useData } from '../data';
+import { Swipe } from '../Swipe';
 import { color } from '../theme';
-import { Button, Card, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
+import { Button, Card, Field, Head, Label, Note, Section } from '../ui';
 import { Equation, clock, longDate, number } from './Today';
 
 export function Food({ close }: { close: () => void }) {
@@ -10,16 +11,10 @@ export function Food({ close }: { close: () => void }) {
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [editing, setEditing] = useState<(typeof data.food)[number]>();
+  const [slid, setSlid] = useState<string>();
   const { eaten } = balance(data);
   const goal = data.settings.food;
   const today = data.food.filter((item) => item.day === data.today);
-
-  const often = new Map<string, { name: string; calories: number; times: number }>();
-  for (const item of data.food) {
-    const key = item.name.toLowerCase();
-    often.set(key, { name: item.name, calories: item.calories, times: (often.get(key)?.times ?? 0) + 1 });
-  }
-  const usuals = [...often.values()].sort((a, b) => b.times - a.times).slice(0, 3);
 
   const clear = () => {
     setName('');
@@ -30,19 +25,16 @@ export function Food({ close }: { close: () => void }) {
     saveFood(name.trim(), Number(calories), editing);
     clear();
   };
-  const choose = (item: (typeof data.food)[number]) =>
-    Alert.alert(item.name, `${item.calories} kcal`, [
-      {
-        text: 'Edit',
-        onPress: () => {
-          setEditing(item);
-          setName(item.name);
-          setCalories(String(item.calories));
-        },
-      },
-      { text: 'Delete', style: 'destructive', onPress: () => remove('food', item.id) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+  const edit = (item: (typeof data.food)[number]) => {
+    setSlid(undefined);
+    setEditing(item);
+    setName(item.name);
+    setCalories(String(item.calories));
+  };
+  const erase = (id: string) => {
+    remove('food', id);
+    if (editing?.id === id) clear();
+  };
 
   return (
     <>
@@ -62,7 +54,7 @@ export function Food({ close }: { close: () => void }) {
       <Card style={styles.add}>
         <View style={styles.wide}>
           <Label>What did you eat?</Label>
-          <Field value={name} onChangeText={setName} placeholder="Name" maxLength={60} />
+          <Field key={editing?.id ?? 'new'} autoFocus={!!editing} value={name} onChangeText={setName} placeholder="Name" maxLength={60} />
         </View>
         <View style={styles.calories}>
           <Label>Calories</Label>
@@ -71,31 +63,23 @@ export function Food({ close }: { close: () => void }) {
         <Button strong small title={editing ? 'Save' : 'Add'} onPress={add} disabled={!name.trim() || !calories} />
       </Card>
       {editing && <Button small title="Cancel" onPress={clear} />}
-      {usuals.length > 0 && (
-        <>
-          <Section>YOUR USUALS</Section>
-          <Grid>
-            {usuals.map((item) => (
-              <Touch key={item.name} radius={22} onPress={() => saveFood(item.name, item.calories)} style={styles.usual}>
-                <Text numberOfLines={1} style={styles.name}>{item.name}</Text>
-                <Text style={styles.dim}>{item.calories} kcal</Text>
-              </Touch>
-            ))}
-          </Grid>
-        </>
-      )}
       {today.length > 0 && (
         <>
           <Section>TODAY</Section>
-          <Grid>
-            {today.map((item) => (
-              <Touch key={item.id} radius={22} onPress={() => choose(item)} style={styles.entry}>
-                <Text numberOfLines={1} style={styles.name}>{item.name}</Text>
-                <Text style={styles.dim}>{item.calories} kcal · {clock(item.time)}</Text>
-              </Touch>
-            ))}
-          </Grid>
-          <Note>Tap an entry to change or delete it.</Note>
+          {today.map((item) => (
+            <Swipe
+              key={item.id}
+              name={item.name}
+              open={slid === item.id}
+              onOpen={(open) => setSlid(open ? item.id : undefined)}
+              onEdit={() => edit(item)}
+              onDelete={() => erase(item.id)}
+            >
+              <Text numberOfLines={1} style={styles.name}>{item.name}</Text>
+              <Text style={styles.dim}>{item.calories} kcal · {clock(item.time)}</Text>
+            </Swipe>
+          ))}
+          <Note>Slide an entry to the left to edit or delete it.</Note>
         </>
       )}
     </>
@@ -108,7 +92,5 @@ const styles = StyleSheet.create({
   add: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   wide: { flex: 1, minWidth: 0 },
   calories: { width: 70 },
-  usual: { flex: 1, backgroundColor: color.card, borderRadius: 22, padding: 12 },
-  entry: { flexGrow: 1, flexBasis: '45%', backgroundColor: color.card, borderRadius: 22, padding: 14 },
   name: { color: color.text, fontSize: 16, fontWeight: '600' },
 });

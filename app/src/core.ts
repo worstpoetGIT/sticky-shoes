@@ -1,5 +1,5 @@
 // The Rust core, see core/src/ffi.rs
-import { requireNativeModule } from 'expo';
+import { NativeModule, requireNativeModule } from 'expo';
 
 export type GoalName = 'steps' | 'move' | 'exercise' | 'stand';
 
@@ -70,7 +70,23 @@ type Request =
   | { do: 'tell_app'; message: string }
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };
 
-const native = requireNativeModule<{ call(request: string): string }>('StickyCore');
+declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void }> {
+  call(request: string): string;
+  stayAwake(): Promise<void>;
+  maySleep(): Promise<void>;
+  wakeIn(watch: string, seconds: number): Promise<void>;
+  cancelWake(): Promise<void>;
+}
+const native = requireNativeModule<StickyCore>('StickyCore');
+
+/** After the app is closed iOS gives it about 30 more seconds, but only when asked */
+export const stayAwake = () => native.stayAwake();
+export const maySleep = () => native.maySleep();
+
+/** iOS wakes the app when it reaches the watch, but not before this many seconds. See Alarm.swift. */
+export const wakeIn = (watch: string, seconds: number) => native.wakeIn(watch, seconds);
+export const cancelWake = () => native.cancelWake();
+export const onWake = (tell: (why: string) => void) => native.addListener('wake', ({ why }) => tell(why));
 
 function ask<T>(request: object): T {
   const answer = JSON.parse(native.call(JSON.stringify(request)));

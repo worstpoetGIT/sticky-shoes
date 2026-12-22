@@ -9,7 +9,8 @@ React Native screens (TypeScript), a Rust core for the watch and a Rust server f
 
 **Status:** the watch edition for iPhone. Pairing and reading the day work with a real Watch Fit 4. Sending goals,
 reading sleep and workouts, and sharing water with the watch app are written and tested against a simulated watch,
-not yet confirmed on a real one. Exercise minutes and standing hours are estimates made from steps and heart rate.
+not yet confirmed on a real one. The app syncs when it is opened or closed and asks iOS to wake it about every hour, which is not
+confirmed on a real iPhone yet. Exercise minutes and standing hours are estimates made from steps and heart rate.
 
 ## Layout
 

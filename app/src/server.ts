@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { forgetEverything, onChange, reload } from './data';
 import { note, noted, settle, unsent, type Stored } from './db';
 import { log } from './log';
+import { keep } from './store';
 
 /** The watch edition. The public edition has its own server and database. */
 const SERVER = 'https://stickyshoes.fridayai.win/watch/v1';
@@ -62,6 +63,7 @@ async function ask<T>(path: string, body?: object, method = 'POST'): Promise<T> 
 
 export async function start() {
   token = await SecureStore.getItemAsync(TOKEN).catch(() => null);
+  if (token) await keep(TOKEN, token).catch(() => {}); // version 0.2 saved it for an unlocked phone only
   set({ ready: true, email: token && noted('email') });
   onChange(() => soon(1500));
   AppState.addEventListener('change', (now) => now === 'active' && soon(0));
@@ -75,7 +77,7 @@ export async function signIn(email: string, code: string) {
   // The copy on this phone belongs to whoever was signed in before
   if (noted('email') !== answer.email) forgetEverything();
   note('email', answer.email);
-  await SecureStore.setItemAsync(TOKEN, answer.token);
+  await keep(TOKEN, answer.token);
   token = answer.token;
   set({ email: answer.email });
   await sync();

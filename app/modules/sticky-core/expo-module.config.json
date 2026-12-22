@@ -1,4 +1,4 @@
 {
   "platforms": ["apple"],
-  "apple": { "modules": ["StickyCoreModule"] }
+  "apple": { "modules": ["StickyCoreModule"], "appDelegateSubscribers": ["AlarmSubscriber"] }
 }

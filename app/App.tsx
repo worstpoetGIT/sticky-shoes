@@ -1,11 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { syncByItself } from './src/auto';
 import { Footer } from './src/Footer';
 import { ChartIcon, GearIcon, RingsIcon } from './src/icons';
-import { reload } from './src/data';
 import { Activity } from './src/pages/Activity';
 import { Food } from './src/pages/Food';
 import { History } from './src/pages/History';
@@ -14,7 +14,6 @@ import { SignIn } from './src/pages/SignIn';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
 import { start, useAccount } from './src/server';
-import { syncIfStale } from './src/watch';
 import { color } from './src/theme';
 
 type Page = 'food' | 'activity' | 'watch';
@@ -36,16 +35,7 @@ function Pages() {
   const signedIn = email !== null;
 
   useEffect(() => void start(), []);
-  useEffect(() => {
-    if (!signedIn) return;
-    const look = () => {
-      reload(); // the day may have changed
-      syncIfStale().catch(() => {});
-    };
-    look();
-    const watching = AppState.addEventListener('change', (now) => now === 'active' && look());
-    return () => watching.remove();
-  }, [signedIn]);
+  useEffect(() => (signedIn ? syncByItself() : undefined), [signedIn]);
 
   const open: Open = (next, detail) => setPage({ name: next, detail });
   const close = () => setPage(undefined);

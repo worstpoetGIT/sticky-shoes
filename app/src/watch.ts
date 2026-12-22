@@ -55,21 +55,37 @@ let withResponse = false;
 const seconds = (time = Date.now()) => Math.floor(time / 1000);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const FRESH = 10 * 60_000;
 const DAYS_BACK = 14;
 const DAY = 86_400;
 /** How far the first sync looks for days the watch kept from before */
 const FIRST_LOOK = 45;
 
-/** When the app opens: only with a watch that was paired before, and not every few minutes */
-export async function syncIfStale() {
-  const ready = isAccountId(await accountId()) && (await watchKey());
-  if (ready && Date.now() - (state.syncedAt?.getTime() ?? 0) > FRESH) await syncWatch();
+/** Without a tap, so without buzzing. Only with a watch that was paired before. False when it did not work. */
+export async function syncQuietly() {
+  if (!isAccountId(await accountId()) || !(await watchKey())) return true;
+  const before = state.syncedAt;
+  await connectAndSync(true);
+  // Also when it was already going
+  if (state.phase !== 'off')
+    await new Promise<void>((done) => {
+      const leave = subscribe(() => {
+        if (state.phase !== 'off') return;
+        leave();
+        done();
+      });
+    });
+  return state.syncedAt !== before;
 }
 
+let quiet = false;
+
 /** Connects, sends changed goals, reads what is new, and lets go of the watch again. */
-export async function syncWatch() {
+
+export const syncWatch = () => connectAndSync(false);
+
+async function connectAndSync(byItself: boolean) {
   if (state.phase !== 'off') return;
+  quiet = byItself;
   const account = await accountId();
   if (!isAccountId(account)) {
     set({ message: 'Add your Huawei account ID in Settings first.' });
@@ -81,16 +97,14 @@ export async function syncWatch() {
   set({ phase: 'connecting', message: 'Looking for the watch…' });
   try {
     await bluetoothOn();
-    const found = await findWatch(current);
-    if (!current()) return;
-    set({ message: `Connecting to ${found.name}…` });
-    log(`Connecting to ${found.name}`);
-    const connected = await found.connect({ timeout: 15_000 });
+    const connected = (await lastWatch()) ?? (await searchAndConnect(current));
+    if (!connected) return;
     if (!current()) {
       connected.cancelConnection().catch(() => {}); // released in the meantime
       return;
     }
     device = connected;
+    note('watch', connected.id);
     subscriptions.push(
       device.onDisconnected((error) => {
         if (current()) stop(`The watch disconnected${error ? `: ${error.message}` : ''}`, true);
@@ -119,7 +133,7 @@ export async function syncWatch() {
       do: 'start' as const,
       device_id: id,
       account_id: account,
-      watch_name: found.name ?? 'HUAWEI WATCH',
+      watch_name: connected.name ?? 'HUAWEI WATCH',
       key,
       now: seconds(),
       utc_offset: -new Date().getTimezoneOffset() * 60,
@@ -200,9 +214,9 @@ function bringWaterTogether() {
 function finish() {
   const now = new Date();
   note('synced_at', String(now.getTime()));
-  stop('Synced', false);
   set({ syncedAt: now });
-  feel.done();
+  stop('Synced', false);
+  if (!quiet) feel.done();
 }
 
 const sentGoals = (): Partial<Record<GoalName, number>> => JSON.parse(noted('sent_goals') ?? '{}');
@@ -238,7 +252,7 @@ function stop(message: string, failed: boolean) {
   writes = Promise.resolve();
   log(failed ? `✗ ${message}` : 'Released the watch');
   set({ phase: 'off', message });
-  if (failed) feel.failed();
+  if (failed && !quiet) feel.failed();
 }
 
 async function bluetoothOn() {
@@ -254,6 +268,27 @@ async function bluetoothOn() {
       else done();
     }
   });
+}
+
+/** The watch of the last time, without searching: faster, and iOS does not let a closed app search */
+async function lastWatch() {
+  const id = noted('watch');
+  const [known] = id ? await manager.devices([id]) : [];
+  if (!known) return null;
+  log(`Connecting to ${known.name}, known from before`);
+  return known.connect({ timeout: 8000 }).catch((error) => {
+    log(`Not there: ${reason(error)}`);
+    return null;
+  });
+}
+
+async function searchAndConnect(current: () => boolean) {
+  if (!current()) return null;
+  const found = await findWatch(current);
+  if (!current()) return null;
+  set({ message: `Connecting to ${found.name}…` });
+  log(`Connecting to ${found.name}`);
+  return found.connect({ timeout: 15_000 });
 }
 
 const isHuawei = (item: Device) => /huawei/i.test(item.name ?? item.localName ?? '');

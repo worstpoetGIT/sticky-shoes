@@ -11,6 +11,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
+  s.frameworks = 'BackgroundTasks', 'CoreBluetooth'
 
   s.source_files = '*.{h,swift}'
   # Built from /core by scripts/build-core-ios.sh
