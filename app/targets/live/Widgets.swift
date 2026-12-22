@@ -29,15 +29,29 @@ struct Moments: TimelineProvider {
 }
 
 private extension Color {
+  /// In the wide colours of the iPhone's screen, beyond what the web calls full red or full blue
   init(hex: UInt32) {
-    self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    self.init(.displayP3, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
   }
-  static let dim = Color(hex: 0x8e8e93)
+  static let dim = Color(hex: 0xb4b4bd)
 }
 
 private extension View {
-  @ViewBuilder func behind<Back: View>(@ViewBuilder _ back: () -> Back) -> some View {
-    if #available(iOS 17.0, *) { containerBackground(for: .widget, content: back) } else { background(back()) }
+  func behind<Back: View>(@ViewBuilder _ back: () -> Back) -> some View { modifier(Behind(back: back())) }
+}
+
+/// iOS lightens the background it is given: black came out as dark grey. What the widget draws itself stays as it is,
+/// so the background is drawn there too. Not on a tinted or clear home screen, where it would become a solid block.
+private struct Behind<Back: View>: ViewModifier {
+  @Environment(\.widgetRenderingMode) private var mode
+  let back: Back
+
+  @ViewBuilder func body(content: Content) -> some View {
+    let whole = ZStack {
+      if mode == .fullColor { back }
+      content
+    }
+    if #available(iOS 17.0, *) { whole.containerBackground(for: .widget) { back } } else { whole.background(back) }
   }
 }
 
@@ -75,9 +89,9 @@ private struct ArcRings: View {
   let parts: [Double]
   let width: Double
   private static let rings: [(radius: Double, full: Color, dim: Color)] = [
-    (0.2, Color(hex: 0xff2d2d), Color(hex: 0x4a1010)),
-    (0.147, Color(hex: 0xffdd2d), Color(hex: 0x4a400c)),
-    (0.094, Color(hex: 0x1487ff), Color(hex: 0x0d2b52)),
+    (0.2, Color(hex: 0xff1a2e), Color(hex: 0x5a0711)),
+    (0.147, Color(hex: 0xffe000), Color(hex: 0x544700)),
+    (0.094, Color(hex: 0x007dff), Color(hex: 0x00295c)),
   ]
 
   var body: some View {
@@ -116,15 +130,15 @@ private struct TodayView: View {
             Text(moment.date, format: .dateTime.weekday(.wide)).font(.system(size: 0.055 * w, weight: .bold))
             Text(moment.date, format: .dateTime.day().month(.wide)).font(.system(size: 0.036 * w)).foregroundStyle(Color.dim)
             Spacer(minLength: 0)
-            Text("Sleep").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x7b6cff))
+            Text("Sleep").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x9a6bff))
             Text(shown.sleep.map { "\($0.minutes / 60) h \($0.minutes % 60) min" } ?? "–").font(.system(size: 0.055 * w, weight: .bold))
             if let sleep = shown.sleep { Text(night(sleep)).font(.system(size: 0.03 * w)).foregroundStyle(Color.dim) }
             Spacer(minLength: 0)
-            Text("Steps").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x34e07a))
+            Text("Steps").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x1fff74))
             HStack(alignment: .firstTextBaseline, spacing: 0.012 * w) {
               Text(shown.steps.map { $0.formatted() } ?? "–").font(.system(size: 0.055 * w, weight: .bold))
               if let metres = shown.metres {
-                Text("/ \(String(format: "%.2f", metres / 1000)) km").font(.system(size: 0.036 * w)).foregroundStyle(Color(hex: 0xd1d1d6))
+                Text("/ \(String(format: "%.2f", metres / 1000)) km").font(.system(size: 0.036 * w)).foregroundStyle(Color.white)
               }
             }
           }
@@ -182,20 +196,20 @@ private struct Bottle: View {
     let height = width * 420 / 256
     let level = (409 - 329 * min(max(part, 0), 1)) / 420 * height
     ZStack(alignment: .topLeading) {
+      // Behind the water: in front, the tint of the glass makes it grey
+      Image("bottle").resizable().frame(width: width, height: height)
       ZStack(alignment: .topLeading) {
-        LinearGradient(colors: [Color(hex: 0x4d9bff), Color(hex: 0x1f5bff)], startPoint: .top, endPoint: .bottom)
-          .opacity(0.9)
+        LinearGradient(colors: [Color(hex: 0x1fd0ff), Color(hex: 0x0066ff)], startPoint: .top, endPoint: .bottom)
           .frame(width: width, height: max(0, height - level))
           .offset(y: level)
         if part > 0 && part < 1 {
-          Capsule().fill(Color(hex: 0xa9d0ff).opacity(0.8))
+          Capsule().fill(Color(hex: 0xd6f6ff))
             .frame(width: 0.92 * width, height: 0.01 * height)
             .offset(x: 0.04 * width, y: level - 0.005 * height)
         }
       }
       .frame(width: width, height: height, alignment: .topLeading)
       .mask { Image("bottleInside").resizable() }
-      Image("bottle").resizable().frame(width: width, height: height)
     }
     .frame(width: width, height: height)
   }
@@ -230,7 +244,7 @@ private struct Glass: View {
       plus.addLine(to: CGPoint(x: 122, y: 48))
       context.stroke(plus, with: .color(Color(hex: 0x26262b)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
     }
-    .background(Capsule().fill(.white.opacity(0.12)))
+    .background(Capsule().fill(.white.opacity(0.22)))
   }
 }
 
@@ -292,10 +306,10 @@ private struct Deep: View {
   var body: some View {
     EllipticalGradient(
       stops: [
-        .init(color: Color(hex: 0x21149c), location: 0), .init(color: Color(hex: 0x190f7e), location: 0.35),
-        .init(color: Color(hex: 0x0a0638), location: 0.68), .init(color: .black, location: 1),
+        .init(color: Color(hex: 0x3a1fff), location: 0), .init(color: Color(hex: 0x2a12e0), location: 0.32),
+        .init(color: Color(hex: 0x12077a), location: 0.66), .init(color: .black, location: 1),
       ],
-      center: UnitPoint(x: 0.72, y: 1), startRadiusFraction: 0, endRadiusFraction: 0.95)
+      center: UnitPoint(x: 0.72, y: 1), startRadiusFraction: 0, endRadiusFraction: 1.05)
     .background(Color.black)
   }
 }
