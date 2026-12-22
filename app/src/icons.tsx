@@ -58,7 +58,6 @@ const shapes = {
   bike: <><Circle cx={6} cy={16} r={4} /><Circle cx={18} cy={16} r={4} /><Path d="M6 16l4-8h5l3 8M10 8l3 8h-7M14 5h3" /></>,
   lift: <Path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10" />,
   pulse: <Path d="M3 12.5h4l2.5-7 4.5 13 2.5-6H21" />,
-  bolt: <Path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" />,
   flame: <Path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 3 2 3 3 1-2 2-4 1-8z" />,
   mountain: <Path d="M2.5 19.5L9 7l4 7 2.5-4 6 9.5z" />,
   stairs: <Path d="M3 20h5v-5h5v-5h5V5h3" />,

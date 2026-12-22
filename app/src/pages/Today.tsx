@@ -7,7 +7,6 @@ import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } f
 import { Battery } from '../icons';
 import { Rings } from '../Rings';
 import { duration } from '../route';
-import { readinessOf, SETTLED } from '../readiness';
 import { useSession } from '../session';
 import { color } from '../theme';
 import { Cards, cardsOf, TODAY } from '../cards';
@@ -112,54 +111,6 @@ function TargetCard({ open }: { open: Open }) {
         ≈{number(plan.burn)} kcal to burn in the whole day, at rest and by moving.
         {plan.change ? ` ${Math.abs(plan.change)} kg to ${plan.change < 0 ? 'lose' : 'gain'}, about ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'}.` : ''}
       </Text>
-    </Touch>
-  );
-}
-
-const LEVELS = { good: color.green, fair: color.yellow, low: color.orange };
-
-/** How rested the body is this morning. A tap shows how it is worked out. */
-function ReadinessCard() {
-  const data = useData();
-  const ready = useMemo(() => readinessOf(data), [data]);
-  const [explained, setExplained] = useState(false);
-  if (ready.is !== 'ready') {
-    return (
-      <Card>
-        <CardTitle shape="bolt" tint={color.green}>Readiness</CardTitle>
-        <Text style={styles.small}>
-          {ready.is === 'no night'
-            ? 'Needs last night’s sleep from the watch.'
-            : `Needs ${ready.missing} more ${ready.missing === 1 ? 'night' : 'nights'} to know what is usual for you.`}
-        </Text>
-      </Card>
-    );
-  }
-  const { score, word, level, parts, nights } = ready;
-  return (
-    <Touch name={`Readiness ${score} of 100. ${word}. How it is worked out`} radius={22} onPress={() => setExplained(!explained)} style={styles.target}>
-      <CardTitle shape="bolt" tint={LEVELS[level]}>Readiness</CardTitle>
-      <View style={styles.ready}>
-        <Text style={[styles.score, { color: LEVELS[level] }]}>{score}</Text>
-        <Text style={[styles.part, styles.word]}>{word}</Text>
-      </View>
-      <View style={styles.pair}>
-        {parts.map(({ name, value, unit, usual }) => (
-          <View key={name}>
-            <Text style={styles.part}>{value}<Text style={styles.small}> {unit || 'points'}</Text></Text>
-            <Text style={styles.small}>{name}</Text>
-            <Text style={styles.small}>{usual === null ? 'last night' : `usually ${usual}`}</Text>
-          </View>
-        ))}
-      </View>
-      {explained && (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.steps}>
-          <Text style={styles.small}>{parts.map(({ name, points }) => `${name} ${points}`).join(' · ')}, out of 100 each. Sleep counts most, then variability, then heart rate.</Text>
-          <Text style={styles.small}>Variability and heart rate are from your sleep, against your last {nights} nights. As usual gives 75. A higher variability and a lower heart rate give more.</Text>
-          <Text style={styles.small}>An estimate made by this app, not by Huawei, and not medical advice.</Text>
-        </Animated.View>
-      )}
-      {nights < SETTLED && <Text style={styles.small}>Still learning what is usual for you: {nights} of {SETTLED} nights.</Text>}
     </Touch>
   );
 }
@@ -288,7 +239,6 @@ export function Today({ open }: { open: Open }) {
               </View>
             </>
           ),
-          readiness: <ReadinessCard />,
           stress: <StressCard />,
           training: <TrainingCard />,
           session: <Now open={open} />,
@@ -417,9 +367,6 @@ const styles = StyleSheet.create({
   now: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: color.card, borderRadius: 22, padding: 16 },
   nowNumber: { color: color.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
   target: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 12 },
-  ready: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  score: { fontSize: 52, lineHeight: 58, fontWeight: '800' },
-  word: { flexShrink: 1 },
   burned: { gap: 12 },
   pair: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   half: { width: '50%' },

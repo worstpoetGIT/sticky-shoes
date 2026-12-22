@@ -11,7 +11,6 @@ export type CardOf = { name: string; shape: Shape; tint: string; small?: true };
 /** The ids are stored: never rename one */
 export const TODAY: Record<string, CardOf> = {
   rings: { name: 'Rings', shape: 'flame', tint: color.red },
-  readiness: { name: 'Readiness', shape: 'bolt', tint: color.green },
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan, small: true },
   training: { name: 'Training load', shape: 'lift', tint: color.violet, small: true },
   session: { name: 'Start a session', shape: 'run', tint: color.blue },
