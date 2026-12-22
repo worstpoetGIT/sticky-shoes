@@ -36,11 +36,12 @@ test('water adds up to the goal of the day', () => {
   assert.equal(find(data({ water, settings: { ...data({}).settings, water: 0 } }), 'water')?.now, 3);
 });
 
-test('workouts: indoors, outdoors, families and single sports', () => {
-  const all = data({ activity: [
-    workout('2026-12-19', 'strength'), workout('2026-12-20', 'indoor_walk'), workout('2026-12-21', 'outdoor_walk'),
+test('workouts: all together, indoors, outdoors and every sport', () => {
+  const all = streaksOf(data({ activity: [
+    workout('2026-12-19', 'strength'), workout('2026-12-20', 'outdoor_walk'), workout('2026-12-21', 'outdoor_walk'),
     workout('2026-12-22', 'strength', 2),
-  ] });
-  const now = Object.fromEntries(streaksOf(all).map(({ id, now, best }) => [id, [now, best]]));
-  assert.deepEqual(now, { workouts: [3, 3], steps: [0, 0], water: [0, 0], outdoor: [1, 1], indoor: [0, 2], walking: [2, 2], strength: [0, 1] });
+  ] }));
+  const now = Object.fromEntries(all.map(({ id, now, best }) => [id, [now, best]]));
+  assert.deepEqual([now.workouts, now.outdoor, now.indoor, now.outdoor_walk, now.strength, now.yoga], [[3, 3], [2, 2], [0, 1], [2, 2], [0, 1], [0, 0]]);
+  assert.deepEqual(all.slice(-24, -22).map(({ id }) => id), ['outdoor_walk', 'strength']);
 });

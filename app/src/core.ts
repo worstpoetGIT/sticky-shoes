@@ -102,7 +102,7 @@ type Card = { paused: boolean; clockFrom: number; seconds: number; metres: numbe
 export type Tap = { do: 'pause' | 'resume' | 'stop'; at: number };
 type Address = { name: string; area: string; lat: number; lon: number };
 
-declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void }> {
+declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
@@ -112,6 +112,8 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   liveUpdate(card: Card): Promise<void>;
   liveEnd(): Promise<void>;
   liveCommands(): Tap[];
+  widgetShow(shown: string | null, took: string[]): boolean;
+  widgetDrinks(): { id: string; ml: number; time: number }[];
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
@@ -145,4 +147,11 @@ export const live = {
   commands: () => native.liveCommands(),
 };
 export const onLiveTap = (tell: () => void) => native.addListener('live', tell);
+/** See WidgetStore.swift */
+export const widgets = {
+  show: (shown: object | null, took: string[]) => native.widgetShow(shown && JSON.stringify(shown), took),
+  drinks: () => native.widgetDrinks(),
+};
+export const onWidgetDrink = (tell: () => void) => native.addListener('drink', tell);
+
 export const findAddresses = (typed: string, near: [number, number] | null) => native.findPlaces(typed, near);

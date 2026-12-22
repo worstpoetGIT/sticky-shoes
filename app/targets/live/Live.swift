@@ -5,7 +5,11 @@ import WidgetKit
 
 @main
 struct LiveBundle: WidgetBundle {
-  var body: some Widget { LiveSession() }
+  var body: some Widget {
+    TodayWidget()
+    WaterWidget()
+    LiveSession()
+  }
 }
 
 private let blue = Color(red: 0.04, green: 0.52, blue: 1)

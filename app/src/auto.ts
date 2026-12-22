@@ -4,6 +4,7 @@ import { cancelWake, maySleep, onWake, stayAwake, wakeIn } from './core';
 import { reload } from './data';
 import { noted } from './db';
 import { log } from './log';
+import { onDrink } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';
 import { release, syncQuietly } from './watch';
@@ -17,6 +18,8 @@ const open = () => AppState.currentState === 'active';
 
 let going: Promise<void> | null = null;
 let signedIn = false;
+/** Something came up during a sync that may have been past it already */
+let again = '';
 
 /** One at a time: closing the app during a sync only makes sure that it can finish */
 function auto(why: string) {
@@ -25,7 +28,10 @@ function auto(why: string) {
     .catch((error) => log(`✗ ${error}`))
     .finally(() => {
       going = null;
-      void maySleep().catch(() => {});
+      const why = again;
+      again = '';
+      if (why && signedIn) auto(why);
+      else void maySleep().catch(() => {});
     });
 }
 
@@ -63,11 +69,16 @@ export function syncByItself() {
       auto('opened');
     }
   });
+  const drinks = onDrink(() => {
+    if (going) again = 'water from the widget';
+    else auto('water from the widget');
+  });
   const alarm = onWake((why) => (why.startsWith('failed') ? log(`✗ Hourly wake-up ${why}`) : auto(`an hour later, ${why}`)));
   return () => {
     signedIn = false;
     watching.remove();
     alarm.remove();
+    drinks();
     void cancelWake().catch(() => {});
   };
 }

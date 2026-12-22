@@ -35,18 +35,9 @@ export function countStreak(kept: Kept, first: string, today: string) {
   return { now, best, today: kept(today) === true };
 }
 
-/** Indoors and outdoors together. What is not here has a streak of its own. */
-const FAMILIES: { name: string; shape: Shape; tint: string; types: string[] }[] = [
-  { name: 'Walking', shape: 'walk', tint: color.green, types: ['outdoor_walk', 'indoor_walk'] },
-  { name: 'Running', shape: 'run', tint: color.orange, types: ['outdoor_run', 'indoor_run', 'track_run', 'trail_run'] },
-  { name: 'Cycling', shape: 'bike', tint: color.cyan, types: ['outdoor_cycle', 'indoor_cycle'] },
-  { name: 'Hiking', shape: 'mountain', tint: color.green, types: ['trail', 'mountain_hike'] },
-  { name: 'Swimming', shape: 'swim', tint: color.blue, types: ['pool_swim', 'open_swim'] },
-];
-
 const add = (all: Map<string, number>, day: string, value: number) => void all.set(day, (all.get(day) ?? 0) + value);
 
-/** Goals first, then workouts. A sport appears once it was done. */
+/** Goals first, then workouts: all together, and every sport by itself */
 export function streaksOf({ days, sleep, water, activity, settings, today }: Data): Streak[] {
   const [drunk, slept] = [new Map<string, number>(), new Map<string, number>()];
   for (const { day, ml } of water) add(drunk, day, ml);
@@ -73,8 +64,7 @@ export function streaksOf({ days, sleep, water, activity, settings, today }: Dat
   };
   const asked = (goal: 'steps' | 'move' | 'exercise' | 'stand') => settings.goals.normal[goal] || settings.goals.gym[goal];
 
-  const done = new Set(workouts.map((item) => item.type));
-  const alone = [...done].filter((type) => ACTIVITIES[type] && !FAMILIES.some((family) => family.types.includes(type)));
+  const sports = Object.entries(ACTIVITIES).map(([type, { name, shape, tint }]) => make(type, name, shape, tint, did((own) => own === type)));
   return [
     make('workouts', 'Any workout', 'flame', color.red, did()),
     ...(asked('steps') ? [make('steps', 'Steps', 'steps', color.green, ring('steps', 'steps'))] : []),
@@ -86,8 +76,7 @@ export function streaksOf({ days, sleep, water, activity, settings, today }: Dat
     ...(settings.sleep ? [make('sleep', 'Sleep', 'sleep', color.purple, (day) => reached(day, slept.get(day), settings.sleep * 60))] : []),
     make('outdoor', 'Outdoor', 'mountain', color.green, did((type) => !!ACTIVITIES[type]?.outdoor)),
     make('indoor', 'Indoor', 'lift', color.violet, did((type) => !ACTIVITIES[type]?.outdoor)),
-    ...FAMILIES.filter(({ types }) => types.some((type) => done.has(type)))
-      .map(({ name, shape, tint, types }) => make(name.toLowerCase(), name, shape, tint, did((type) => types.includes(type)))),
-    ...alone.map((type) => make(type, ACTIVITIES[type].name, ACTIVITIES[type].shape, ACTIVITIES[type].tint, did((own) => own === type))),
+    // The longest first, then those that were done before, then the rest
+    ...sports.sort((a, b) => b.now - a.now || b.best - a.best),
   ];
 }

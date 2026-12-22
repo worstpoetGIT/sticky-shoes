@@ -69,7 +69,7 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry StickyShoes-unsigned.ipa Payload
-          # The same app without the card on the lock screen, for a signature that does not cover it
+          # The same app without the card on the lock screen and the widgets, for a signature that does not cover them
           test -d "$APP/PlugIns/StickyShoesLive.appex"
           rm -rf Payload/StickyShoes.app/PlugIns
           zip -qry StickyShoes-no-lock-screen-unsigned.ipa Payload

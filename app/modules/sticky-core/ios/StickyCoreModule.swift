@@ -1,23 +1,24 @@
 import ExpoModulesCore
+import WidgetKit
 
 public class StickyCoreModule: Module {
-  private var taps: NSObjectProtocol?
+  private var taps: [NSObjectProtocol] = []
 
   public func definition() -> ModuleDefinition {
     Name("StickyCore")
-    Events("wake", "live")
+    Events("wake", "live", "drink")
 
     OnCreate {
       DispatchQueue.main.async { [weak self] in
         Alarm.shared.onWake = { why in self?.sendEvent("wake", ["why": why]) }
       }
-      self.taps = NotificationCenter.default.addObserver(forName: LiveCommand.posted, object: nil, queue: .main) { [weak self] _ in
-        self?.sendEvent("live")
+      self.taps = [(LiveCommand.posted, "live"), (WidgetStore.tapped, "drink")].map { name, event in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sendEvent(event) }
       }
     }
 
     OnDestroy {
-      if let taps = self.taps { NotificationCenter.default.removeObserver(taps) }
+      self.taps.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     Function("call") { (request: String) -> String in
@@ -39,6 +40,15 @@ public class StickyCoreModule: Module {
     AsyncFunction("liveUpdate") { (state: LiveState) in await Live.update(state) }
     AsyncFunction("liveEnd") { await Live.end(nil) }
     Function("liveCommands") { () -> [[String: Any]] in LiveCommand.take() }
+    /// False without an App Group: the widgets stay empty then
+    Function("widgetShow") { (text: String?, took: [String]) -> Bool in
+      WidgetStore.save(text, took: took)
+      for kind in ["today", "water"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+      return WidgetStore.shared != nil
+    }
+    Function("widgetDrinks") { () -> [[String: Any]] in
+      WidgetStore.drinks().map { ["id": $0.id, "ml": $0.ml, "time": $0.time] }
+    }
     AsyncFunction("findPlaces") { (typed: String, near: [Double]?) -> [FoundPlace] in
       try await findPlaces(typed, near: near)
     }

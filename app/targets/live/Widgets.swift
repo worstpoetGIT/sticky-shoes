@@ -1,0 +1,311 @@
+import AppIntents
+import CoreText
+import SwiftUI
+import WidgetKit
+
+struct Moment: TimelineEntry {
+  let date: Date
+  let shown: WidgetStore.Shown?
+}
+
+/// The app says when something changed. By itself a widget only has to start again at midnight.
+struct Moments: TimelineProvider {
+  static let example = WidgetStore.Shown(
+    day: WidgetStore.dayId(Date()), steps: 6467, metres: 6800, rings: [0.72, 0.9, 0.55],
+    sleep: .init(minutes: 408, start: 1_790_000_400, end: 1_790_025_120, score: 82), drunk: 1500, goal: 3000, bottle: 750)
+
+  func placeholder(in context: Context) -> Moment { Moment(date: Date(), shown: Moments.example) }
+
+  func getSnapshot(in context: Context, completion: @escaping (Moment) -> Void) {
+    let now = Date()
+    completion(Moment(date: now, shown: WidgetStore.shown(at: now) ?? (context.isPreview ? Moments.example : nil)))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
+    let now = Date()
+    let next = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
+    completion(Timeline(entries: [now, next].map { Moment(date: $0, shown: WidgetStore.shown(at: $0)) }, policy: .after(next.addingTimeInterval(60))))
+  }
+}
+
+private extension Color {
+  init(hex: UInt32) {
+    self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+  }
+  static let dim = Color(hex: 0x8e8e93)
+}
+
+private extension View {
+  @ViewBuilder func behind<Back: View>(@ViewBuilder _ back: () -> Back) -> some View {
+    if #available(iOS 17.0, *) { containerBackground(for: .widget, content: back) } else { background(back()) }
+  }
+}
+
+private struct NoData: View {
+  var body: some View {
+    Text(WidgetStore.shared == nil ? "The signature of this app has no App Group, so widgets cannot show anything." : "Open Sticky Shoes once to fill this widget.")
+      .font(.footnote)
+      .foregroundStyle(Color.dim)
+      .multilineTextAlignment(.center)
+      .padding(20)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+// MARK: Today
+
+/// Open to the right, and all ending at the same distance from the edge. All sizes are parts of the widget's width.
+private struct Arc: Shape {
+  let radius: Double
+  let part: Double
+
+  func path(in rect: CGRect) -> Path {
+    let open = asin(0.088 / radius) * 180 / .pi
+    // Counted from the top, clockwise. SwiftUI counts from the right.
+    let (from, to) = (180 - open, 360 + open)
+    var path = Path()
+    path.addArc(
+      center: CGPoint(x: 0.862 * rect.width, y: rect.midY), radius: radius * rect.width,
+      startAngle: .degrees(from - 90), endAngle: .degrees(from + (to - from) * min(max(part, 0), 1) - 90), clockwise: false)
+    return path
+  }
+}
+
+private struct ArcRings: View {
+  let parts: [Double]
+  let width: Double
+  private static let rings: [(radius: Double, full: Color, dim: Color)] = [
+    (0.2, Color(hex: 0xff2d2d), Color(hex: 0x4a1010)),
+    (0.147, Color(hex: 0xffdd2d), Color(hex: 0x4a400c)),
+    (0.094, Color(hex: 0x1487ff), Color(hex: 0x0d2b52)),
+  ]
+
+  var body: some View {
+    ZStack {
+      ForEach(0..<3, id: \.self) { index in
+        let ring = ArcRings.rings[index]
+        let part = index < parts.count ? parts[index] : 0
+        let line = StrokeStyle(lineWidth: 0.043 * width, lineCap: .round)
+        Arc(radius: ring.radius, part: 1).stroke(ring.dim, style: line)
+        if part > 0.005 { Arc(radius: ring.radius, part: part).stroke(ring.full, style: line).widgetAccentable() }
+      }
+    }
+  }
+}
+
+private struct TodayView: View {
+  let moment: Moment
+
+  private func clock(_ time: Double) -> String {
+    let parts = Calendar.current.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: time))
+    return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+  }
+
+  private func night(_ night: WidgetStore.Night) -> String {
+    let times = "\(clock(night.start)) – \(clock(night.end))"
+    return night.score.map { "\(times) · \($0) points" } ?? times
+  }
+
+  var body: some View {
+    if let shown = moment.shown {
+      GeometryReader { space in
+        let w = space.size.width
+        ZStack(alignment: .leading) {
+          ArcRings(parts: shown.rings, width: w)
+          VStack(alignment: .leading, spacing: 0) {
+            Text(moment.date, format: .dateTime.weekday(.wide)).font(.system(size: 0.055 * w, weight: .bold))
+            Text(moment.date, format: .dateTime.day().month(.wide)).font(.system(size: 0.036 * w)).foregroundStyle(Color.dim)
+            Spacer(minLength: 0)
+            Text("Sleep").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x7b6cff))
+            Text(shown.sleep.map { "\($0.minutes / 60) h \($0.minutes % 60) min" } ?? "–").font(.system(size: 0.055 * w, weight: .bold))
+            if let sleep = shown.sleep { Text(night(sleep)).font(.system(size: 0.03 * w)).foregroundStyle(Color.dim) }
+            Spacer(minLength: 0)
+            Text("Steps").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x34e07a))
+            HStack(alignment: .firstTextBaseline, spacing: 0.012 * w) {
+              Text(shown.steps.map { $0.formatted() } ?? "–").font(.system(size: 0.055 * w, weight: .bold))
+              if let metres = shown.metres {
+                Text("/ \(String(format: "%.2f", metres / 1000)) km").font(.system(size: 0.036 * w)).foregroundStyle(Color(hex: 0xd1d1d6))
+              }
+            }
+          }
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .foregroundStyle(.white)
+          .frame(width: 0.56 * w, alignment: .leading)
+          .padding(.leading, 0.05 * w)
+          .padding(.vertical, 0.04 * w)
+        }
+      }
+    } else {
+      NoData()
+    }
+  }
+}
+
+struct TodayWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "today", provider: Moments()) { TodayView(moment: $0).behind { Color.black } }
+      .configurationDisplayName("Today")
+      .description("Your rings, sleep, steps and distance.")
+      .supportedFamilies([.systemMedium])
+      .contentMarginsDisabled()
+  }
+}
+
+// MARK: Water
+
+private enum Grotesk: String, CaseIterable {
+  case regular = "SpaceGrotesk-Regular"
+  case medium = "SpaceGrotesk-Medium"
+  case bold = "SpaceGrotesk-Bold"
+
+  private static let ready: Void = {
+    for face in allCases {
+      let found = Bundle.main.url(forResource: face.rawValue, withExtension: "ttf")
+        ?? Bundle.main.url(forResource: face.rawValue, withExtension: "ttf", subdirectory: "assets")
+      if let found { CTFontManagerRegisterFontsForURL(found as CFURL, .process, nil) }
+    }
+  }()
+
+  func size(_ points: Double) -> Font {
+    _ = Grotesk.ready
+    return .custom(rawValue, fixedSize: points)
+  }
+}
+
+/// Drawn in the coordinates of bottle.svg, 210 by 398
+private struct Bottle: View {
+  let part: Double
+  let width: Double
+
+  var body: some View {
+    let height = width * 398 / 210
+    let level = (381 - 289 * min(max(part, 0), 1)) / 398 * height
+    ZStack(alignment: .topLeading) {
+      ZStack(alignment: .topLeading) {
+        LinearGradient(colors: [Color(hex: 0x4d9bff), Color(hex: 0x1f5bff)], startPoint: .top, endPoint: .bottom)
+          .opacity(0.9)
+          .frame(width: width, height: max(0, height - level))
+          .offset(y: level)
+        if part > 0 && part < 1 {
+          Ellipse().fill(Color(hex: 0xa9d0ff).opacity(0.8))
+            .frame(width: 0.57 * width, height: 0.028 * height)
+            .offset(x: 0.095 * width, y: level - 0.014 * height)
+        }
+      }
+      .frame(width: width, height: height, alignment: .topLeading)
+      .mask { Image("bottleInside").resizable() }
+      Image("bottle").resizable().frame(width: width, height: height)
+    }
+    .frame(width: width, height: height)
+  }
+}
+
+private struct Glass: View {
+  var body: some View {
+    Canvas { context, size in
+      context.scaleBy(x: size.width / 168, y: size.height / 96)
+      var glass = Path()
+      glass.move(to: CGPoint(x: 49, y: 27))
+      glass.addLine(to: CGPoint(x: 83, y: 27))
+      glass.addLine(to: CGPoint(x: 79, y: 66))
+      glass.addQuadCurve(to: CGPoint(x: 74, y: 70), control: CGPoint(x: 78, y: 70))
+      glass.addLine(to: CGPoint(x: 58, y: 70))
+      glass.addQuadCurve(to: CGPoint(x: 53, y: 66), control: CGPoint(x: 54, y: 70))
+      glass.closeSubpath()
+      context.stroke(glass, with: .color(.white), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+      var water = Path()
+      water.move(to: CGPoint(x: 51, y: 42))
+      water.addQuadCurve(to: CGPoint(x: 66, y: 42), control: CGPoint(x: 59, y: 37))
+      water.addQuadCurve(to: CGPoint(x: 81, y: 42), control: CGPoint(x: 73, y: 47))
+      water.addLine(to: CGPoint(x: 78, y: 68))
+      water.addLine(to: CGPoint(x: 55, y: 68))
+      water.closeSubpath()
+      context.fill(water, with: .color(.white))
+      context.fill(Path(ellipseIn: CGRect(x: 98, y: 32, width: 32, height: 32)), with: .color(.white))
+      var plus = Path()
+      plus.move(to: CGPoint(x: 114, y: 40))
+      plus.addLine(to: CGPoint(x: 114, y: 56))
+      plus.move(to: CGPoint(x: 106, y: 48))
+      plus.addLine(to: CGPoint(x: 122, y: 48))
+      context.stroke(plus, with: .color(Color(hex: 0x26262b)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+    }
+    .background(Capsule().fill(.white.opacity(0.12)))
+  }
+}
+
+private struct WaterView: View {
+  let moment: Moment
+
+  @ViewBuilder private func plus(_ bottle: Int) -> some View {
+    if #available(iOS 17.0, *) {
+      Button(intent: LogWater()) { Glass() }.buttonStyle(.plain).accessibilityLabel("Log \(bottle) ml of water")
+    } else {
+      Glass()
+    }
+  }
+
+  var body: some View {
+    if let shown = moment.shown {
+      GeometryReader { space in
+        let w = space.size.width
+        let part = shown.goal > 0 ? Double(shown.drunk) / Double(shown.goal) : 0
+        ZStack {
+          Bottle(part: part, width: 0.203 * w).position(x: 0.5345 * w, y: space.size.height / 2 + 0.01 * w)
+
+          VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+              Text(verbatim: "\(shown.bottle)").font(Grotesk.medium.size(0.05 * w))
+              Text("ml").font(Grotesk.medium.size(0.033 * w))
+            }
+            Text("Water intake").font(Grotesk.regular.size(0.029 * w))
+            plus(shown.bottle).frame(width: 0.162 * w, height: 0.093 * w).padding(.top, 0.026 * w)
+          }
+          .padding(.leading, 0.046 * w)
+          .padding(.bottom, 0.045 * w)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+
+          VStack(alignment: .trailing, spacing: 0) {
+            if shown.goal > 0 {
+              Text(verbatim: "\(Int((part * 100).rounded(.down)))%").font(Grotesk.medium.size(0.052 * w))
+              Text("Completed").font(Grotesk.regular.size(0.029 * w))
+            }
+            Spacer(minLength: 0)
+            Text(verbatim: "\(shown.drunk)").font(Grotesk.bold.size((shown.drunk > 999 ? 0.115 : 0.145) * w)).contentTransition(.numericText())
+            Text("ml").font(Grotesk.medium.size(0.048 * w))
+          }
+          .padding(.trailing, 0.062 * w)
+          .padding(.top, 0.045 * w)
+          .padding(.bottom, 0.035 * w)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        }
+        .lineLimit(1)
+        .foregroundStyle(.white)
+      }
+    } else {
+      NoData()
+    }
+  }
+}
+
+private struct Deep: View {
+  var body: some View {
+    EllipticalGradient(
+      stops: [
+        .init(color: Color(hex: 0x21149c), location: 0), .init(color: Color(hex: 0x190f7e), location: 0.35),
+        .init(color: Color(hex: 0x0a0638), location: 0.68), .init(color: .black, location: 1),
+      ],
+      center: UnitPoint(x: 0.72, y: 1), startRadiusFraction: 0, endRadiusFraction: 0.95)
+    .background(Color.black)
+  }
+}
+
+struct WaterWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "water", provider: Moments()) { WaterView(moment: $0).behind { Deep() } }
+      .configurationDisplayName("Water")
+      .description("Log a bottle with one tap.")
+      .supportedFamilies([.systemMedium])
+      .contentMarginsDisabled()
+  }
+}

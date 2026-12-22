@@ -54,5 +54,7 @@ it is not covered by the AGPL licence of the code.
 
 The project is built with AI assistance.
 
+Font of the water widget: [Space Grotesk](https://github.com/floriankarsten/space-grotesk), SIL Open Font License.
+
 Maps: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles. Map data, routes and places:
 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL.

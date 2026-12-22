@@ -117,6 +117,8 @@ const subscribe = (tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);
 };
+/** Also after a change that came from the server */
+export const onData = subscribe;
 export const useData = () => useSyncExternalStore(subscribe, () => data);
 export const getData = () => data;
 

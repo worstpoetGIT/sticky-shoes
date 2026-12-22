@@ -27,7 +27,8 @@ test('a climb is what goes up, without the noise', () => {
   assert.equal(climbOf([]), 0);
 });
 
-test('both copies of the lock screen description are the same', () => {
+test('what the app and the widgets share is the same in both places', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  assert.equal(read('../modules/sticky-core/ios/LiveAttributes.swift'), read('../targets/_shared/LiveAttributes.swift'));
+  for (const file of ['LiveAttributes.swift', 'WidgetStore.swift'])
+    assert.equal(read(`../modules/sticky-core/ios/${file}`), read(`../targets/_shared/${file}`));
 });
