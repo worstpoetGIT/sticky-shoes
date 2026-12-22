@@ -12,6 +12,7 @@ import { Button, Card, CardTitle, Grid, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import type { Open } from '../../App';
 import { useClock } from './Running';
+import { StreakCard } from './Streaks';
 
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -146,6 +147,7 @@ export function Today({ open }: { open: Open }) {
         ))}
       </View>
       <Now open={open} />
+      <StreakCard open={open} />
       <Card>
         <View style={styles.between}>
           <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>

@@ -1,6 +1,6 @@
 import type { Shape } from './icons';
 import type { Tempo } from './route';
-import { color } from './theme';
+import { color } from './theme.ts';
 
 type Kind = { name: string; shape: Shape; tint: string; km?: true; outdoor?: true; tempo?: Tempo;
   /** How many times as much as sitting still it costs, from the Compendium of Physical Activities */
