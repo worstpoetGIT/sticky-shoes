@@ -1,0 +1,10 @@
+target/
+node_modules/
+*.ipa
+*.apk
+*.p12
+*.mobileprovision
+*.p7b
+*.cer
+*.keystore
+.env*
