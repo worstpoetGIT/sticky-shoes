@@ -4,7 +4,7 @@ import { balance, remove, saveFood, useData } from '../data';
 import { Swipe } from '../Swipe';
 import { color } from '../theme';
 import { Button, Card, Field, Head, Label, Note, Section } from '../ui';
-import { Equation, clock, longDate, number } from './Today';
+import { Burned, clock, longDate, number } from './Today';
 
 export function Food({ close }: { close: () => void }) {
   const data = useData();
@@ -42,7 +42,7 @@ export function Food({ close }: { close: () => void }) {
         <Button small title="Done" onPress={close} />
       </Head>
       <Card>
-        <Equation />
+        <Burned />
       </Card>
       {goal > 0 && (
         <Card>

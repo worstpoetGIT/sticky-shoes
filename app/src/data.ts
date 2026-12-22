@@ -256,7 +256,7 @@ export function balance({ food, days, today, settings }: Data) {
   const whole = restingCalories(settings.profile, now.getFullYear());
   const resting = whole && Math.round((whole * (now.getHours() * 60 + now.getMinutes())) / 1440);
   const moving = days[today]?.calories ?? 0;
-  return { eaten, resting, moving, burned: resting === null ? null : resting + moving };
+  return { eaten, resting, aDay: whole, moving, burned: resting === null ? null : resting + moving };
 }
 
 export function forgetEverything() {

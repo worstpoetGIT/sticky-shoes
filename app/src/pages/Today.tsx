@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { span } from '../activities';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { Battery } from '../icons';
@@ -34,30 +35,45 @@ function SyncChip({ open }: { open: Open }) {
   );
 }
 
-export function Equation() {
-  const { eaten, burned, resting, moving } = balance(useData());
+/** What you burned, and the balance once there is food to weigh against it. A tap shows how it is worked out. */
+export function Burned() {
+  const { eaten, burned, resting, moving, aDay } = balance(useData());
+  const [explained, setExplained] = useState(false);
   const left = burned === null ? null : eaten - burned;
   const part = (name: string, value: string, tint: string = color.text) => (
-    <View>
-      <Text style={styles.small}>{name}</Text>
-      <Text style={[styles.equationNumber, { color: tint }]}>{value}</Text>
+    <View style={styles.half}>
+      <Text style={styles.part}>{value}</Text>
+      <Text style={[styles.small, { color: tint }]}>{name}</Text>
     </View>
   );
   return (
-    <>
-    <View style={styles.equation}>
-      {part('Eaten', number(eaten))}
-      <Text style={styles.sign}>−</Text>
-      {part('Burned', number(burned))}
-      <Text style={styles.sign}>=</Text>
-      {part('Balance', number(left).replace('-', '−'), left !== null && left <= 0 ? color.green : color.text)}
-    </View>
-    <Text style={styles.small}>
-      {resting === null
-        ? 'Fill in About you in Settings to see what you burn.'
-        : `Burned so far today: ${number(resting)} at rest + ${number(moving)} moving`}
-    </Text>
-    </>
+    <Touch name="How the calories are worked out" radius={16} onPress={() => setExplained(!explained)} style={styles.burned}>
+      <View style={styles.pair}>
+        <View>
+          <Text style={styles.moving}>{number(moving)}<Text style={styles.small}> kcal</Text></Text>
+          <Text style={[styles.small, { color: color.red }]}>Moving</Text>
+        </View>
+        {resting !== null && part('Body at rest, estimate', `≈${number(resting)}`, color.dim)}
+      </View>
+      {eaten > 0 && (
+        <View style={styles.pair}>
+          {part('Eaten', number(eaten), color.orange)}
+          {left !== null && part(left <= 0 ? 'Burned more than eaten' : 'Eaten more than burned', number(Math.abs(left)), left <= 0 ? color.green : color.dim)}
+        </View>
+      )}
+      {resting === null && <Text style={styles.small}>Fill in About you in Settings to see what your body burns at rest.</Text>}
+      {explained && (
+        <Animated.View entering={FadeIn.duration(200)} style={styles.steps}>
+          <Text style={styles.small}>Moving: {number(moving)} kcal, counted by your watch from your steps and heart rate.</Text>
+          {resting !== null && (
+            <Text style={styles.small}>
+              At rest: a body with your age, height and weight burns about {number(aDay)} kcal in 24 hours. It is {clock(new Date())} now, so about {number(resting)} so far.
+            </Text>
+          )}
+          {eaten > 0 && left !== null && <Text style={styles.small}>{number(eaten)} eaten − {number(burned)} burned = {number(left).replace('-', '−')}.</Text>}
+        </Animated.View>
+      )}
+    </Touch>
   );
 }
 
@@ -117,7 +133,7 @@ export function Today({ open }: { open: Open }) {
           <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
           <Button strong small title="+ Log food" onPress={() => open('food')} />
         </View>
-        <Equation />
+        <Burned />
       </Card>
       <Grid>
         <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>
@@ -215,7 +231,10 @@ const styles = StyleSheet.create({
   minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
   minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },
   plus: { width: 92 },
-  equation: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  equationNumber: { fontSize: 25, fontWeight: '700' },
-  sign: { color: color.off, fontSize: 19, fontWeight: '600', paddingBottom: 3 },
+  burned: { gap: 12 },
+  pair: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  half: { width: '50%' },
+  moving: { color: color.text, fontSize: 40, fontWeight: '700' },
+  part: { color: color.soft, fontSize: 21, fontWeight: '700' },
+  steps: { gap: 6 },
 });
