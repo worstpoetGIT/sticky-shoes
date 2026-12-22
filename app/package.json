@@ -1,6 +1,6 @@
 {
   "name": "sticky-shoes",
-  "version": "0.3.1",
+  "version": "0.3.0",
   "main": "index.ts",
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",

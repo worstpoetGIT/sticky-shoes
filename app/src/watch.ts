@@ -185,7 +185,7 @@ function plan() {
   reload(); // it may be a new day since the last look
   const { today, days } = getData();
   const last = minutesOf(today).at(-1)?.[0] ?? 0;
-  // Version 0.3.0 threw away what it could not read, so every day is read once more, as far back as the watch may go.
+  // The first builds threw away what it could not read, so every day is read once more, as far back as the watch may go.
   const first = !noted('second_look');
   pieces = lastDays(today, first ? FIRST_LOOK : DAYS_BACK)
     .reverse()
@@ -225,7 +225,7 @@ function readStress() {
 
 function readWorkouts() {
   set({ message: 'Reading your workouts…' });
-  // Those read before version 0.3.1 lack the training load
+  // Those read before build 5 lack the training load
   const from = noted('loads_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY;
   run(() => core({ do: 'workouts', from, to: seconds(), known: knownWorkouts() }));
 }

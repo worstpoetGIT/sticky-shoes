@@ -242,7 +242,7 @@ export function saveStress(scores: [number, number][]) {
   changed();
 }
 
-/** When the workouts began that are here in full. Those from before version 0.3.1 lack the training load. */
+/** When the workouts began that are here in full. Those from before build 5 lack the training load. */
 export function knownWorkouts() {
   const partial = new Set(data.activity.filter((item) => item.partial || (item.load === undefined && !item.spans)).map((item) => item.id));
   return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
