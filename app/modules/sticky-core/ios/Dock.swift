@@ -122,6 +122,8 @@ private final class LensControl: UISegmentedControl {
     accessibilityTraits = .tabBar
     showsLargeContentViewer = false
     selectedSegmentTintColor = UIColor.white.withAlphaComponent(0.15)
+    // Until the lens is found, or all would show their colours for a moment
+    for icon in coloured { icon.layer.mask = CAShapeLayer() }
   }
 
   override func layoutSubviews() {
