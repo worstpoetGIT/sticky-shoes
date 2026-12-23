@@ -550,7 +550,8 @@ function run(step: () => Output) {
 function write(frame: string) {
   const bytes = Uint8Array.from(atob(frame), (letter) => letter.charCodeAt(0));
   // Not the thousands of parts of an app: they would push everything else out of the log
-  if (!(bytes[4] === 0x28 && bytes[5] === 0x06) && (!errand || bytes[3] === 0)) log(`→ ${bytes.length} bytes${bytes[3] === 0 ? `, ${hex(bytes[4])}/${hex(bytes[5])}` : ', part'}`);
+  // Nor the confirmations to the open water app, several a second
+  if (!(bytes[4] === 0x28 && bytes[5] === 0x06) && !(bytes[4] === 0x34 && linked) && (!errand || bytes[3] === 0)) log(`→ ${bytes.length} bytes${bytes[3] === 0 ? `, ${hex(bytes[4])}/${hex(bytes[5])}` : ', part'}`);
   const mine = attempt;
   for (let at = 0; at < bytes.length; at += writeLimit) {
     const part = btoa(String.fromCharCode(...bytes.subarray(at, at + writeLimit)));

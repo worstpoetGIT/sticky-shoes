@@ -1,5 +1,6 @@
 // The Rust core, see core/src/ffi.rs
-import { NativeModule, requireNativeModule } from 'expo';
+import { NativeModule, requireNativeModule, requireNativeView } from 'expo';
+import type { ViewProps } from 'react-native';
 import type { Heart, RoutePoint } from './route';
 
 export type GoalName = 'steps' | 'move' | 'exercise' | 'stand';
@@ -133,6 +134,7 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
+export const NativeDock = requireNativeView<ViewProps & { selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }>('StickyCore');
 
 /** After the app is closed iOS gives it about 30 more seconds, but only when asked */
 export const stayAwake = () => native.stayAwake();

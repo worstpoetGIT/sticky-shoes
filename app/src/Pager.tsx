@@ -7,20 +7,15 @@ import { feel } from './haptics';
 import { LAND } from './motion';
 import { color } from './theme';
 
-/** Pages next to each other, moved by the phone's own scrolling. `at` is where it is: 0.5 is halfway to the second. */
-export function Pager({ at, dragged, scroller, children }: {
+/** Pages next to each other. Only the footer moves them, not a swipe. `at` is where it is: 0.5 is halfway to the second. */
+export function Pager({ at, scroller, children }: {
   at: SharedValue<number>;
-  /** True while a finger moves the pages, not when the footer does */
-  dragged: SharedValue<boolean>;
   scroller: AnimatedRef<Animated.ScrollView>;
   children: ReactNode[];
 }) {
   const { width } = useWindowDimensions();
   const onScroll = useAnimatedScrollHandler(
     {
-      onBeginDrag: () => {
-        dragged.value = true;
-      },
       onScroll: ({ contentOffset }) => {
         at.value = contentOffset.x / width;
       },
@@ -31,11 +26,8 @@ export function Pager({ at, dragged, scroller, children }: {
     <Animated.ScrollView
       ref={scroller}
       horizontal
-      pagingEnabled
-      directionalLockEnabled
+      scrollEnabled={false}
       showsHorizontalScrollIndicator={false}
-      overScrollMode="never"
-      keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={1}
       onScroll={onScroll}

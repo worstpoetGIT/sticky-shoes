@@ -11,15 +11,15 @@ import { isErrand, isFresh, isLinked, onWatch, pushWater, release, syncQuietly }
 
 /** iOS stops a closed app after about 30 seconds. Let go of the watch properly before that. */
 const LONGEST = 25_000;
-const RETRY = 3000;
+const RETRY = 1000;
 const EVERY = 20 * 60;
 /** Back after this long, the watch is always read, also when that happened in the background a moment ago */
 const AWAY = 30 * 60_000;
 /** Several taps in a row are one change for the server */
-const TAPPING = 2000;
+const TAPPING = 500;
 /** With the app open, water has to arrive at once, so the connection is needed again soon */
-const SOON = 2000;
-const LATER = 15_000;
+const SOON = 100;
+const LATER = 3000;
 /** Seconds after losing the watch from when iOS may connect to it again */
 const BACK = 30;
 

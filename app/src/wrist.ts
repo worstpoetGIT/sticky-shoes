@@ -1,7 +1,7 @@
 // The conversation with our water app on the watch, without the Bluetooth, so that it can be tested.
 //
 // The phone never opens the app on the watch (a ping would do that, over whatever is on the screen), and only sends to it
-// when it has just spoken. While open, the app speaks at every tap and every few seconds, and that is how both stay the same.
+// when it has just spoken. While open, the app speaks at every tap and several times a second, and that is how both stay the same.
 //
 // watch: log (drinks the phone does not have, or that were taken back, and a summary of what it shows)
 // phone: got            only when there were drinks. watch: log again, if there are more

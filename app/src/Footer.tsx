@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
+import { NativeDock } from './core';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { LIVELY } from './motion';
@@ -14,7 +16,17 @@ const LEFT = 16;
 const GIVE_UP = 70;
 const NONE = -1;
 
+const DOCK_CELL = 66;
+const DOCK_HEIGHT = 62;
+
 type Tab = { name: string; Icon: ComponentType };
+type Props = {
+  tabs: Tab[];
+  selected: number;
+  at: SharedValue<number>;
+  onSelect: (index: number) => void;
+  bottom: number;
+};
 
 function Cell({ index, at, over, children }: { index: number; at: SharedValue<number>; over: SharedValue<number>; children: React.ReactNode }) {
   // Lights up along with the page that comes in
@@ -25,13 +37,21 @@ function Cell({ index, at, over, children }: { index: number; at: SharedValue<nu
 }
 
 /** Tap an icon, or hold the bar and slide: the glass follows the finger and the page opens on release. */
-export function Footer({ tabs, selected, at, onSelect, bottom }: {
-  tabs: Tab[];
-  selected: number;
-  at: SharedValue<number>;
-  onSelect: (index: number) => void;
-  bottom: number;
-}) {
+export const Footer = isLiquidGlassAvailable() ? Dock : Bar;
+
+/** Apple's own glass, see Dock.swift */
+function Dock({ tabs, selected, onSelect, bottom }: Props) {
+  return (
+    <NativeDock
+      style={{ position: 'absolute', left: LEFT, bottom, width: DOCK_CELL * tabs.length + 8, height: DOCK_HEIGHT }}
+      selected={selected}
+      onChoose={({ nativeEvent }) => onSelect(nativeEvent.index)}
+    />
+  );
+}
+
+/** For phones without Liquid Glass */
+function Bar({ tabs, selected, at, onSelect, bottom }: Props) {
   const [held, setHeld] = useState(false);
   const x = useSharedValue(0);
   const size = useSharedValue(1);

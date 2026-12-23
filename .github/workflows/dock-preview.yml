@@ -1,0 +1,55 @@
+# Films the glass footer on an iPhone simulator, to look at it without building the whole app
+name: Dock preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  film:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate the project
+        working-directory: scripts/dock-preview
+        run: |
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+          xcodegen
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Build
+        working-directory: scripts/dock-preview
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          found = [(r, d) for r, all in json.load(sys.stdin)['devices'].items() if 'iOS-26' in r for d in all if 'iPhone' in d['name'] and 'Pro' in d['name']]
+          print(sorted(found, key=lambda f: f[0])[-1][1]['udid'])")
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcodebuild build-for-testing -project DockPreview.xcodeproj -scheme DockPreview -destination "id=$ID" -derivedDataPath build > build.log 2>&1 || { grep -E "error:" build.log; exit 1; }
+          xcrun simctl bootstatus "$ID"
+
+      - name: Film
+        working-directory: scripts/dock-preview
+        run: |
+          xcrun simctl io "$ID" recordVideo --codec h264 --force dock.mp4 &
+          FILM=$!
+          sleep 3
+          xcodebuild test-without-building -project DockPreview.xcodeproj -scheme DockPreview -destination "id=$ID" -derivedDataPath build > test.log 2>&1 || TEST=failed
+          kill -INT $FILM && wait $FILM || true
+          tail -5 test.log
+          test -z "$TEST"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dock
+          path: |
+            scripts/dock-preview/*.mp4
+            scripts/dock-preview/*.log

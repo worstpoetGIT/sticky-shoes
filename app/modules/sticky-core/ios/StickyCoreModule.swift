@@ -68,6 +68,10 @@ public class StickyCoreModule: Module {
     Function("widgetTaps") { () -> [[String: Any]] in
       WidgetStore.taps().map { ["key": $0.key, "id": $0.drink.id, "ml": $0.drink.ml, "time": $0.drink.time, "gone": $0.gone] }
     }
+    View(DockView.self) {
+      Events("onChoose")
+      Prop("selected") { (view: DockView, index: Int) in view.choose(index) }
+    }
     AsyncFunction("findPlaces") { (typed: String, near: [Double]?) -> [FoundPlace] in
       try await findPlaces(typed, near: near)
     }

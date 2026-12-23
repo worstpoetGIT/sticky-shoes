@@ -2,13 +2,10 @@ import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { BackHandler, Keyboard, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedReaction, useAnimatedRef, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { scheduleOnRN } from 'react-native-worklets';
 import { syncByItself } from './src/auto';
 import { Footer } from './src/Footer';
-import { feel } from './src/haptics';
 import { ChartIcon, GearIcon, RingsIcon } from './src/icons';
 import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
@@ -54,7 +51,7 @@ function Scroll({ children }: { children: ReactNode }) {
   );
 }
 
-// Not drawn again when only the page changes: that would cost frames in the middle of a swipe
+// Not drawn again when only the page changes: that would cost frames while the pages move
 const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; open: Open }) => <Scroll><Screen open={open} /></Scroll>);
 
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
@@ -83,7 +80,6 @@ function Pages() {
   const { bottom } = useSafeAreaInsets();
   const { ready, email } = useAccount();
   const at = useSharedValue(0);
-  const dragged = useSharedValue(false);
   const scroller = useAnimatedRef<Animated.ScrollView>();
   const under = Math.max(bottom, 16);
   const signedIn = email !== null;
@@ -92,22 +88,13 @@ function Pages() {
   useEffect(() => void start(), []);
   useEffect(() => (signedIn ? syncByItself() : setPages([])), [signedIn]);
 
-  useAnimatedReaction(
-    () => Math.round(at.value),
-    (now, before) => {
-      if (before === null || now === before) return;
-      scheduleOnRN(setSelected, now);
-      if (dragged.value) scheduleOnRN(feel.tick);
-    },
-  );
-
   const leave = useCallback((which: (page: OpenPage) => boolean) => {
     Keyboard.dismiss();
     setPages((all) => all.map((page) => (which(page) ? { ...page, leaving: true } : page)));
   }, []);
   const select = useCallback((index: number) => {
-    dragged.value = false;
     leave(() => true);
+    setSelected(index);
     scroller.current?.scrollTo({ x: index * width, animated: true });
   }, [width]);
   const open: Open = useCallback((next, detail) => {
@@ -137,7 +124,7 @@ function Pages() {
   if (setUp !== 'yes') return <View style={styles.page}><SetUp waiting={setUp === 'unknown'} frame={Scroll} /></View>;
   return (
     <View style={styles.page}>
-      <Pager at={at} dragged={dragged} scroller={scroller}>
+      <Pager at={at} scroller={scroller}>
         {TABS.map(({ name, Screen }) => <Tab key={name} Screen={Screen} open={open} />)}
       </Pager>
       {pages.map(({ id, name, detail, leaving = false }) => (
@@ -145,17 +132,6 @@ function Pages() {
           <Scroll><Detail name={name} detail={detail} open={open} close={() => leave((page) => page.id === id)} /></Scroll>
         </Layer>
       ))}
-      <View pointerEvents="none" style={[styles.fade, { height: under + 90 }]}>
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={color.page} stopOpacity={0} />
-              <Stop offset="0.45" stopColor={color.page} stopOpacity={1} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#fade)" />
-        </Svg>
-      </View>
       <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />
     </View>
   );
@@ -174,5 +150,4 @@ export default function App() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.page },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

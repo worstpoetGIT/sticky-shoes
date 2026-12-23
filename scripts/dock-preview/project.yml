@@ -1,0 +1,19 @@
+name: DockPreview
+options: { deploymentTarget: { iOS: "26.0" } }
+settings: { SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: "NO", GENERATE_INFOPLIST_FILE: "YES" }
+targets:
+  DockPreview:
+    type: application
+    platform: iOS
+    sources: [Preview.swift, ../../app/modules/sticky-core/ios/Dock.swift]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.stickyshoes.dockpreview, INFOPLIST_KEY_UILaunchScreen_Generation: "YES" }
+  DockPreviewTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PreviewTests.swift]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.stickyshoes.dockpreview.tests }
+    dependencies: [{ target: DockPreview }]
+schemes:
+  DockPreview:
+    build: { targets: { DockPreview: all, DockPreviewTests: [test] } }
+    test: { targets: [DockPreviewTests] }
