@@ -302,7 +302,7 @@ final class Dock: UIView {
   /// The glass that all icons lie on
   var track = Track.clear { didSet { if track != oldValue { showTrack() } } }
   /// How much #000000 is in the glass: 0 is plain glass, at 1 nothing shines through
-  var black = 0.6 { didSet { if black != oldValue { showTrack() } } }
+  var black = 0.3 { didSet { if black != oldValue { showTrack() } } }
   private let control = LensControl()
   private let glass = UIVisualEffectView()
 
