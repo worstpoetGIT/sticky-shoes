@@ -20,8 +20,8 @@ final class Alarm: NSObject, CBCentralManagerDelegate {
 
   /// Before the app has finished launching, or iOS refuses both
   func launch() {
-    // iOS may have started the app only for this, and would stop it before the watch has heard of the drink
-    NotificationCenter.default.addObserver(forName: WidgetStore.tapped, object: nil, queue: .main) { [weak self] _ in
+    // In the background iOS would stop the app before the watch has heard of the drink
+    NotificationCenter.default.addObserver(forName: Drinks.heard, object: nil, queue: .main) { [weak self] _ in
       self?.stayAwake()
     }
     BGTaskScheduler.shared.register(forTaskWithIdentifier: Alarm.refresh, using: .main) { [weak self] task in

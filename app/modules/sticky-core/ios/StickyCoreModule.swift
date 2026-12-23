@@ -4,7 +4,7 @@ import UIKit
 import WidgetKit
 
 /// The widget is another program: what it says comes in here and goes on inside the app
-private enum Drinks {
+enum Drinks {
   static let heard = Notification.Name("widget.drink")
 
   /// Once for the whole life of the app
