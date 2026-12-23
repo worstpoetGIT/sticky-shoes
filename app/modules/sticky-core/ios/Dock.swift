@@ -267,7 +267,7 @@ final class Dock: UIView {
     set { control.onChoose = newValue }
   }
   /// The glass that all icons lie on
-  var track = Track.regular { didSet { if track != oldValue { showTrack() } } }
+  var track = Track.clear { didSet { if track != oldValue { showTrack() } } }
   private let control = LensControl()
   private let glass = UIVisualEffectView()
 
