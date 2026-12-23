@@ -200,7 +200,7 @@ private struct Bottle: View {
     let height = width * 420 / 256
     let level = (409 - 329 * min(max(part, 0), 1)) / 420 * height
     ZStack(alignment: .topLeading) {
-      Color(web: 0x3aa8ff)
+      Color(web: 0x7079f8)
         .frame(width: width, height: max(0, height - level))
         .offset(y: level)
         .frame(width: width, height: height, alignment: .topLeading)
