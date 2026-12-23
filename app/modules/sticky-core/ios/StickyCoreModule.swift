@@ -60,9 +60,9 @@ public class StickyCoreModule: Module {
     Function("liveAllowed") { () -> Bool in ActivityAuthorizationInfo().areActivitiesEnabled }
     Function("liveCommands") { () -> [[String: Any]] in LiveCommand.take() }
     /// False without an App Group: the widgets stay empty then
-    Function("widgetShow") { (text: String?, took: [String]) -> Bool in
+    Function("widgetShow") { (text: String?, took: [String], kinds: [String]) -> Bool in
       WidgetStore.save(text, took: took)
-      for kind in ["today", "water"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+      for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
       return WidgetStore.folder != nil
     }
     Function("widgetTaps") { () -> [[String: Any]] in

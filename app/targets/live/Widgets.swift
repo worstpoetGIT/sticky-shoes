@@ -24,7 +24,7 @@ struct Moments: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
     let now = Date()
     let next = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
-    completion(Timeline(entries: [now, next].map { Moment(date: $0, shown: WidgetStore.shown(at: $0)) }, policy: .after(min(next.addingTimeInterval(60), now.addingTimeInterval(15 * 60)))))
+    completion(Timeline(entries: [now, next].map { Moment(date: $0, shown: WidgetStore.shown(at: $0)) }, policy: .after(min(next.addingTimeInterval(60), now.addingTimeInterval(3 * 3600)))))
   }
 }
 

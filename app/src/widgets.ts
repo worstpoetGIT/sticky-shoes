@@ -6,7 +6,12 @@ import { noted } from './db';
 import { log } from './log';
 import { shownOf } from './shown';
 
+/** iOS draws a widget only some 40 times a day for an app that is not open, and water must always be among them */
+const OFTEN = 45 * 60_000;
 let last = '';
+let lastWater = '';
+let lastRest = '';
+let restAt = 0;
 let lastDrunk = -1;
 let warned = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -14,20 +19,28 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 function show(took: string[] = []) {
   const shown = noted('email') ? shownOf(getData()) : null;
   const text = JSON.stringify(shown);
-  if (text === last && !took.length) return;
+  const { drinks, goal, bottle, ...rest } = shown ?? {};
+  const [water, other] = [JSON.stringify([shown?.day, drinks, goal, bottle]), JSON.stringify(rest)];
+  const kinds: ('water' | 'today')[] = [];
+  if (water !== lastWater) kinds.push('water');
+  if (other !== lastRest && (AppState.currentState !== 'background' || Date.now() - restAt > OFTEN)) kinds.push('today');
+  if (text === last && !took.length && !kinds.length) return;
   last = text;
+  lastWater = water;
+  if (kinds.includes('today')) [lastRest, restAt] = [other, Date.now()];
   const drunk = shown?.drinks.reduce((total, drink) => total + drink.ml, 0) ?? 0;
   if (drunk !== lastDrunk) log(`Widget now shows ${drunk} ml`);
   lastDrunk = drunk;
-  if (!widgets.show(shown, took) && !warned) {
+  if (!widgets.show(shown, took, kinds) && !warned) {
     warned = true;
     log('✗ Widgets: this signature has no App Group, so they stay empty');
   }
 }
 
 /** Once more, also when nothing changed: iOS may have skipped drawing what came while the app was closed */
-export function redraw() {
-  last = '';
+function redraw() {
+  lastWater = lastRest = '';
+  restAt = 0;
   show();
 }
 

@@ -51,7 +51,12 @@ export const useWatch = () => useSyncExternalStore(subscribe, () => state);
 
 let made: BleManager | undefined;
 /** Not before it is needed: this asks for Bluetooth, and not everybody has a watch */
-const manager = () => (made ??= new BleManager());
+// With the name iOS starts the app again when the watch says something, also after it has cleared the app from memory
+const manager = () =>
+  (made ??= new BleManager({
+    restoreStateIdentifier: 'watch',
+    restoreStateFunction: (kept) => kept?.connectedPeripherals.length && log('iOS kept the connection to the watch'),
+  }));
 // Raised on every connect and release, so that late callbacks of an old connection are ignored
 let attempt = 0;
 let device: Device | null = null;
@@ -472,7 +477,8 @@ async function lastWatch() {
   const id = noted('watch');
   const [known] = id ? await manager().devices([id]) : [];
   if (!known) return null;
-  if (await known.isConnected().catch(() => false)) return known;
+  // Left over from before iOS cleared the app from memory. What was agreed with the watch is gone, so from the start.
+  if (await known.isConnected().catch(() => false)) await known.cancelConnection().catch(() => {});
   log(`Connecting to ${known.name}, known from before`);
   return known.connect({ timeout: 8000 }).catch((error) => {
     log(`Not there: ${reason(error)}`);
