@@ -9,7 +9,7 @@
 
 /** [id, ml, time in seconds, 1 when taken back] */
 export type Drink = [string, number, number, 0 | 1];
-type Told = { t: 'log'; e: Drink[]; left: number; shows: string };
+type Told = { t: 'log'; e: Drink[]; left: number; shows: string; opened: boolean };
 
 const PER_MESSAGE = 15; // a message must stay under 1000 bytes
 const PATIENCE = 5000;
@@ -36,16 +36,17 @@ export function read(text: string): Told | null {
     const good = (drink: unknown) =>
       Array.isArray(drink) && typeof drink[0] === 'string' && drink[0].length > 0 && drink[0].length <= 40 &&
       drink[1] > 0 && drink[1] <= 5000 && drink[2] > 1_700_000_000 && drink[2] < 4_000_000_000;
-    return { t: 'log', e: told.e.filter(good), left: Number(told.left) || 0, shows: String(told.h) };
+    return { t: 'log', e: told.e.filter(good), left: Number(told.left) || 0, shows: String(told.h), opened: told.o === 1 };
   } catch {
     return null;
   }
 }
 
 /** The app on the watch is only saying that it is open, and shows the same as the phone. The other side is drinks.js. */
-export function isSame({ e, left, shows }: Told, { drinks, goal, bottle }: Water) {
+export function isSame({ e, left, shows, opened }: Told, { drinks, goal, bottle }: Water) {
   const total = drinks.reduce((sum, drink) => sum + drink.ml, 0);
-  return !e.length && !left && shows === [total, drinks.length, goal, bottle].join('/');
+  // Just opened it shows nothing before it has heard from here
+  return !opened && !e.length && !left && shows === [total, drinks.length, goal, bottle].join('/');
 }
 
 export function talk({ tell, save, today, done }: Needs) {
