@@ -129,7 +129,7 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   liveAllowed(): boolean;
   liveCommands(): Tap[];
   widgetShow(shown: string | null, took: string[]): boolean;
-  widgetDrinks(): { id: string; ml: number; time: number }[];
+  widgetTaps(): { key: string; id: string; ml: number; time: number; gone: boolean }[];
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
@@ -171,7 +171,7 @@ export const onLiveTap = (tell: () => void) => native.addListener('live', tell);
 /** See WidgetStore.swift */
 export const widgets = {
   show: (shown: object | null, took: string[]) => native.widgetShow(shown && JSON.stringify(shown), took),
-  drinks: () => native.widgetDrinks(),
+  taps: () => native.widgetTaps(),
 };
 export const onWidgetDrink = (tell: () => void) => native.addListener('drink', tell);
 

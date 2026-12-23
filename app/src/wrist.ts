@@ -1,15 +1,15 @@
 // The conversation with our water app on the watch, without the Bluetooth, so that it can be tested.
 //
-// The phone never opens the app on the watch (a ping would do that, over whatever is on the screen). The app speaks first,
-// when someone opens it there or taps in it. A hello is only for an app that has just spoken.
+// The phone never opens the app on the watch (a ping would do that, over whatever is on the screen), and only sends to it
+// when it has just spoken. While open, the app speaks at every tap and every few seconds, and that is how both stay the same.
 //
-// phone: hello          watch: log (drinks the phone does not have, or that were taken back)
-// phone: got            watch: log again, if there are more
-// phone: today (the whole list of today, in parts), which replaces the one on the watch.
+// watch: log (drinks the phone does not have, or that were taken back, and a summary of what it shows)
+// phone: got            only when there were drinks. watch: log again, if there are more
+// phone: today (the whole list of today, in parts), which replaces the one on the watch. Also at once after a change here.
 
 /** [id, ml, time in seconds, 1 when taken back] */
 export type Drink = [string, number, number, 0 | 1];
-type Told = { t: 'log'; e: Drink[]; left: number };
+type Told = { t: 'log'; e: Drink[]; left: number; shows: string };
 
 const PER_MESSAGE = 15; // a message must stay under 1000 bytes
 const PATIENCE = 5000;
@@ -18,7 +18,7 @@ const PATIENCE = 5000;
 const NOT_INSTALLED = 200;
 const RECEIVED = 207;
 
-type Water = { day: string; goal: number; bottle: number; drinks: { id: string; ml: number; time: number }[] };
+export type Water = { day: string; goal: number; bottle: number; drinks: { id: string; ml: number; time: number }[] };
 
 type Needs = {
   tell: (message: string) => void;
@@ -36,17 +36,23 @@ export function read(text: string): Told | null {
     const good = (drink: unknown) =>
       Array.isArray(drink) && typeof drink[0] === 'string' && drink[0].length > 0 && drink[0].length <= 40 &&
       drink[1] > 0 && drink[1] <= 5000 && drink[2] > 1_700_000_000 && drink[2] < 4_000_000_000;
-    return { t: 'log', e: told.e.filter(good), left: Number(told.left) || 0 };
+    return { t: 'log', e: told.e.filter(good), left: Number(told.left) || 0, shows: String(told.h) };
   } catch {
     return null;
   }
+}
+
+/** The app on the watch is only saying that it is open, and shows the same as the phone. The other side is drinks.js. */
+export function isSame({ e, left, shows }: Told, { drinks, goal, bottle }: Water) {
+  const total = drinks.reduce((sum, drink) => sum + drink.ml, 0);
+  return !e.length && !left && shows === [total, drinks.length, goal, bottle].join('/');
 }
 
 export function talk({ tell, save, today, done }: Needs) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
   /** Waiting for the watch to confirm this one */
-  let sending: 'hello' | 'got' | 'today' | null = null;
+  let sending: 'got' | 'today' | null = null;
   const waiting: { name: 'got' | 'today'; text: string }[] = [];
 
   const end = (problem: string, closed = false) => {
@@ -59,6 +65,18 @@ export function talk({ tell, save, today, done }: Needs) {
     clearTimeout(timer);
     timer = setTimeout(what, wait);
   };
+  /** It received something, so it is open */
+  let reached = false;
+  const list = () => {
+    const { day, goal, bottle, drinks } = today();
+    const parts = Math.max(1, Math.ceil(drinks.length / PER_MESSAGE));
+    for (let part = 0; part < parts; part++) {
+      const e = drinks
+        .slice(part * PER_MESSAGE, (part + 1) * PER_MESSAGE)
+        .map(({ id, ml, time }) => [id, ml, Math.floor(time / 1000)]);
+      waiting.push({ name: 'today', text: JSON.stringify({ t: 'today', d: day, g: goal, s: bottle, p: part, n: parts, e }) });
+    }
+  };
   const next = () => {
     const message = waiting.shift();
     if (!message) return;
@@ -68,8 +86,8 @@ export function talk({ tell, save, today, done }: Needs) {
 
   return {
     start() {
-      sending = 'hello';
-      tell(JSON.stringify({ t: 'hello' }));
+      list();
+      next();
     },
     stop() {
       over = true;
@@ -80,12 +98,9 @@ export function talk({ tell, save, today, done }: Needs) {
       const what = sending;
       sending = null;
       if (code === NOT_INSTALLED) return end('Sticky Shoes is not on your watch, so water stays on the phone.');
-      if (what === 'hello') {
-        if (waiting.length) return next();
-        if (code !== RECEIVED) return end('', true);
-        return later(() => end('The water app on your watch is an old version. Install the new one.'), PATIENCE);
-      }
+      if (code !== RECEIVED && !reached) return end('', true);
       if (code !== RECEIVED) return end('The water app on your watch stopped answering. Your drinks are safe, sync again.');
+      reached = true;
       if (waiting.length) return next();
       if (what === 'today') return end('');
       later(() => end('The water app on your watch stopped answering. Your drinks are safe, sync again.'), PATIENCE);
@@ -95,17 +110,9 @@ export function talk({ tell, save, today, done }: Needs) {
       if (!told || over) return;
       clearTimeout(timer);
       save(told.e);
-      waiting.push({ name: 'got', text: JSON.stringify({ t: 'got', k: told.e.map((drink) => [drink[0], drink[3] ? 1 : 0]) }) });
-      if (!told.left) {
-        const { day, goal, bottle, drinks } = today();
-        const parts = Math.max(1, Math.ceil(drinks.length / PER_MESSAGE));
-        for (let part = 0; part < parts; part++) {
-          const e = drinks
-            .slice(part * PER_MESSAGE, (part + 1) * PER_MESSAGE)
-            .map(({ id, ml, time }) => [id, ml, Math.floor(time / 1000)]);
-          waiting.push({ name: 'today', text: JSON.stringify({ t: 'today', d: day, g: goal, s: bottle, p: part, n: parts, e }) });
-        }
-      }
+      reached = true;
+      if (told.e.length) waiting.push({ name: 'got', text: JSON.stringify({ t: 'got', k: told.e.map((drink) => [drink[0], drink[3] ? 1 : 0]) }) });
+      if (!told.left) list();
       if (!sending) next();
     },
   };

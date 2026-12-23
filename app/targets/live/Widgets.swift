@@ -12,7 +12,7 @@ struct Moment: TimelineEntry {
 struct Moments: TimelineProvider {
   static let example = WidgetStore.Shown(
     day: WidgetStore.dayId(Date()), steps: 6467, metres: 6800, rings: [0.72, 0.9, 0.55],
-    sleep: .init(minutes: 408, start: 1_790_000_400, end: 1_790_025_120, score: 82), drunk: 1500, goal: 3000, bottle: 750)
+    sleep: .init(minutes: 408, start: 1_790_000_400, end: 1_790_025_120, score: 82), drinks: [.init(id: "a", ml: 750, time: 1), .init(id: "b", ml: 750, time: 2)], goal: 3000, bottle: 750)
 
   func placeholder(in context: Context) -> Moment { Moment(date: Date(), shown: Moments.example) }
 
@@ -61,7 +61,7 @@ private struct Behind<Back: View>: ViewModifier {
 
 private struct NoData: View {
   var body: some View {
-    Text(WidgetStore.shared == nil ? "The signature of this app has no App Group, so widgets cannot show anything." : "Open Sticky Shoes once to fill this widget.")
+    Text(WidgetStore.folder == nil ? "The signature of this app has no App Group, so widgets cannot show anything." : "Open Sticky Shoes once to fill this widget.")
       .font(.footnote)
       .foregroundStyle(Color.dim)
       .multilineTextAlignment(.center)
@@ -244,8 +244,26 @@ private struct Glass: View {
   }
 }
 
+private struct Minus: View {
+  let size: Double
+
+  var body: some View {
+    Capsule().fill(.white).frame(width: 0.36 * size, height: 0.055 * size)
+      .frame(width: size, height: size)
+      .background(Circle().fill(.white.opacity(0.12)))
+      .contentShape(Circle())
+  }
+}
+
 private struct WaterView: View {
   let moment: Moment
+
+  @ViewBuilder private func minus(_ size: Double, any: Bool) -> some View {
+    if #available(iOS 17.0, *) {
+      Button(intent: UndoWater()) { Minus(size: size) }.buttonStyle(.plain).opacity(any ? 1 : 0.4)
+        .accessibilityLabel("Take back the last drink")
+    }
+  }
 
   @ViewBuilder private func plus(_ bottle: Int) -> some View {
     if #available(iOS 17.0, *) {
@@ -269,7 +287,11 @@ private struct WaterView: View {
               Text("ml").font(Grotesk.medium.size(0.033 * w))
             }
             Text("Water intake").font(Grotesk.regular.size(0.029 * w))
-            plus(shown.bottle).frame(width: 0.162 * w, height: 0.093 * w).padding(.top, 0.026 * w)
+            HStack(spacing: 0.012 * w) {
+              plus(shown.bottle).frame(width: 0.162 * w, height: 0.093 * w)
+              minus(0.093 * w, any: !shown.drinks.isEmpty)
+            }
+            .padding(.top, 0.026 * w)
           }
           .padding(.leading, 0.046 * w)
           .padding(.bottom, 0.045 * w)

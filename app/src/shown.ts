@@ -20,7 +20,7 @@ export function shownOf({ today, days, sleep, water, settings }: Data) {
       end: longest.end,
       score: longest.score || null,
     },
-    drunk: Math.round(water.filter((glass) => glass.day === today).reduce((total, glass) => total + glass.ml, 0)),
+    drinks: water.filter((glass) => glass.day === today).map(({ id, ml, time }) => ({ id, ml: Math.round(ml), time: time / 1000 })),
     goal: Math.round(settings.water),
     bottle: Math.round(settings.bottle),
   };

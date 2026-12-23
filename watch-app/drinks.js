@@ -70,10 +70,16 @@ function undo() {
     return true;
 }
 
-function news() {
+// The summary at the end tells the phone whether the watch shows the same as it does, see isSame in wrist.ts
+function news(goal, bottle) {
+    var today = dayOf(now());
+    var count = 0;
     var e = [];
     var left = 0;
     for (var i = 0; i < list.length; i++) {
+        if (!list[i][3] && dayOf(list[i][2]) === today) {
+            count = count + 1;
+        }
         if (list[i][4]) {
             if (e.length < PER_MESSAGE) {
                 e.push([list[i][0], list[i][1], list[i][2], list[i][3]]);
@@ -82,7 +88,7 @@ function news() {
             }
         }
     }
-    return { t: 'log', e: e, left: left };
+    return { t: 'log', e: e, left: left, h: [total(), count, goal, bottle].join('/') };
 }
 
 // The phone has these. One taken back after it was sent is still news.

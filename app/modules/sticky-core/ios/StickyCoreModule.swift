@@ -63,10 +63,10 @@ public class StickyCoreModule: Module {
     Function("widgetShow") { (text: String?, took: [String]) -> Bool in
       WidgetStore.save(text, took: took)
       for kind in ["today", "water"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
-      return WidgetStore.shared != nil
+      return WidgetStore.folder != nil
     }
-    Function("widgetDrinks") { () -> [[String: Any]] in
-      WidgetStore.drinks().map { ["id": $0.id, "ml": $0.ml, "time": $0.time] }
+    Function("widgetTaps") { () -> [[String: Any]] in
+      WidgetStore.taps().map { ["key": $0.key, "id": $0.drink.id, "ml": $0.drink.ml, "time": $0.drink.time, "gone": $0.gone] }
     }
     AsyncFunction("findPlaces") { (typed: String, near: [Double]?) -> [FoundPlace] in
       try await findPlaces(typed, near: near)

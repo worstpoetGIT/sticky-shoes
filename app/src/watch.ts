@@ -7,7 +7,8 @@ import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import { accountId, deviceId, isAccountId, saveWatchKey, watchKey } from './store';
-import { read as readDrinks, talk } from './wrist';
+import { take } from './widgets';
+import { isSame, read as readDrinks, talk } from './wrist';
 
 const SERVICE = 'FE86';
 const WRITE = 'FE01';
@@ -66,8 +67,9 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 const DAY = 86_400;
 /** How far the first sync looks for days the watch kept from before */
 const FIRST_LOOK = 45;
-const FRESH = 30 * 60_000;
-const DUE = 45 * 60_000;
+/** Less than the time between two syncs, see auto.ts */
+const FRESH = 19 * 60_000;
+const DUE = 20 * 60_000;
 /** Not at every word of the watch when reading fails */
 const NUDGE = 10 * 60_000;
 
@@ -302,10 +304,11 @@ let nudgedAt = 0;
 /** A connection that ends sooner is one the watch does not want to keep: then no connecting again and again */
 const WANTED = 5 * 60_000;
 
-type Said = 'water' | 'gone' | 'awake';
+type Said = 'water' | 'gone' | 'dropped' | 'awake';
 let tellAuto = (_: Said) => {};
 /**
- * `water`: the watch brought its drinks by itself. `gone`: the connection that was kept is lost.
+ * `water`: the watch brought its drinks by itself.  `gone`: the connection that was kept is lost.
+ * `dropped`: the same, soon after connecting.
  * `awake`: it said something, which wakes a sleeping app, and it was not read for a while.
  */
 export const onWatch = (tell: (what: Said) => void) => void (tellAuto = tell);
@@ -332,6 +335,7 @@ function waterDone(problem: string) {
 
 /** `heard`: what the app on the watch just said, when it began */
 function bringWaterTogether(heard?: string) {
+  const brought = !!heard && !!readDrinks(heard)?.e.length;
   // Nothing is ever sent to an app that is closed
   if (!isAppOpen()) return waterDone('');
   unanswered = false;
@@ -344,11 +348,23 @@ function bringWaterTogether(heard?: string) {
       log(problem ? `✗ Water: ${problem}` : closed ? 'Water: the app on the watch is closed' : '✓ Water is the same on both');
       if (closed) spokeAt = 0;
       waterDone(problem);
-      if (heard && !problem) tellAuto('water');
+      if (brought && !problem) tellAuto('water');
     },
   });
   if (heard) talking.heard(heard);
   else talking.start();
+}
+
+/** At once after a drink here, when the app on the watch is open. Not connected: that is for a sync. */
+export function pushWater() {
+  if (!isAppOpen()) return;
+  if (state.phase !== 'off') return void (unanswered = true);
+  if (!linked) return;
+  linked = false;
+  quiet = true;
+  onlyWater = true;
+  set({ silent: true });
+  bringWaterTogether();
 }
 
 function finish() {
@@ -371,7 +387,7 @@ function lost(why: string) {
   if (!linked) return stop(why, true);
   log(why);
   letGo();
-  if (Date.now() - linkedAt > WANTED) tellAuto('gone');
+  tellAuto(Date.now() - linkedAt > WANTED ? 'gone' : 'dropped');
 }
 
 const sentGoals = (): Partial<Record<GoalName, number>> => JSON.parse(noted('sent_goals') ?? '{}');
@@ -660,9 +676,14 @@ function handle(event: CoreEvent) {
       settled();
       log(`⌚ Water app answered ${event.code}`);
       return talking?.answered(event.code);
-    case 'app_said':
-      log(`⌚ Water app: ${event.text}`);
+    case 'app_said': {
+      const first = !isAppOpen();
       spokeAt = Date.now();
+      take(); // tapped on the widget while iOS had this app asleep
+      const told = readDrinks(event.text);
+      const same = told && isSame(told, waterNow());
+      if (first || !same) log(`⌚ Water app: ${event.text}`);
+      if (same) return;
       if (talking) talking.heard(event.text);
       else if (linked) {
         linked = false;
@@ -672,10 +693,11 @@ function handle(event: CoreEvent) {
         bringWaterTogether(event.text);
       } else {
         // Before its turn: kept here now, and confirmed when the water is brought together
-        saveDrinks(readDrinks(event.text)?.e ?? []);
+        saveDrinks(told?.e ?? []);
         unanswered = true;
       }
       return;
+    }
     case 'app_progress':
       return tellProgress(event.sending, event.percent);
     case 'apps':

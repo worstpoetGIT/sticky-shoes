@@ -10,7 +10,7 @@ const empty: Data = {
 };
 
 test('the widgets show today, and nothing of yesterday', () => {
-  assert.deepEqual(shownOf(empty), { day: '2026-12-22', steps: null, metres: null, rings: [0, 0, 0], sleep: null, drunk: 0, goal: 3000, bottle: 750 });
+  assert.deepEqual(shownOf(empty), { day: '2026-12-22', steps: null, metres: null, rings: [0, 0, 0], sleep: null, drinks: [], goal: 3000, bottle: 750 });
   const night = { stages: [], heart: null, oxygen: null, breaths: null, hrv: null };
   const full = shownOf({
     ...empty,
@@ -20,5 +20,5 @@ test('the widgets show today, and nothing of yesterday', () => {
   });
   assert.deepEqual(full.rings, [0.5, 1, 0.5]);
   assert.deepEqual(full.sleep, { minutes: 420, start: 1, end: 2, score: 82 });
-  assert.equal(full.drunk, 750);
+  assert.deepEqual(full.drinks, [{ id: 'x', ml: 750, time: 0 }]);
 });

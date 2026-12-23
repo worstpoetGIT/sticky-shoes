@@ -6,9 +6,6 @@ import Foundation
 enum WidgetStore {
   /// Goes from the widget to the app, which hears it as soon as it is running
   static let tapped = "stickyshoes.widget.drink"
-  private static let shownKey = "widget.shown"
-  /// Every drink has its own entry: app and widget write at the same time, and one list would lose a drink then
-  private static let drinkKey = "widget.drink."
 
   struct Night: Codable {
     var minutes: Int
@@ -26,21 +23,31 @@ enum WidgetStore {
     /// Move, exercise, stand. 1 is a reached goal.
     var rings: [Double]
     var sleep: Night?
-    var drunk: Int
+    var drinks: [Drink]
     var goal: Int
     var bottle: Int
+    var drunk: Int { drinks.reduce(0) { $0 + $1.ml } }
 
     func on(_ date: Date) -> Shown {
       guard WidgetStore.dayId(date) != day else { return self }
-      return Shown(day: WidgetStore.dayId(date), rings: [0, 0, 0], drunk: 0, goal: goal, bottle: bottle)
+      return Shown(day: WidgetStore.dayId(date), rings: [0, 0, 0], drinks: [], goal: goal, bottle: bottle)
     }
   }
 
-  /// Tapped on the widget, and not taken over by the app yet
   struct Drink: Codable {
     var id: String
     var ml: Int
+    /// Seconds since 1970
     var time: Double
+  }
+
+  /// A tap on the widget that the app has not taken over yet
+  struct Tap: Codable {
+    /// Its file, and the order of the taps
+    var key: String
+    var drink: Drink
+    /// The drink was taken back, not logged
+    var gone: Bool
   }
 
   static func dayId(_ date: Date) -> String {
@@ -48,37 +55,60 @@ enum WidgetStore {
     return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
   }
 
+  // Files, not UserDefaults: each program keeps its own copy of those, and the widget went on showing an old one.
+  // Every tap has its own file: app and widget write at the same time, and one list would lose a tap then.
+
   /// Nil when the signature of the app has no App Group: then app and widget cannot reach each other
-  static let shared: UserDefaults? = group.flatMap { UserDefaults(suiteName: $0) }
+  static let folder: URL? = group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }.flatMap {
+    let folder = $0.appendingPathComponent("widget", isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    return folder
+  }
 
   static func save(_ text: String?, took: [String]) {
-    guard let shared else { return }
-    if let text { shared.set(Data(text.utf8), forKey: shownKey) } else { shared.removeObject(forKey: shownKey) }
-    for id in took { shared.removeObject(forKey: drinkKey + id) }
+    guard let folder else { return }
+    let shown = folder.appendingPathComponent("shown.json")
+    if let text { try? Data(text.utf8).write(to: shown, options: .atomic) } else { try? FileManager.default.removeItem(at: shown) }
+    for key in took { try? FileManager.default.removeItem(at: folder.appendingPathComponent(key)) }
   }
 
-  static func drinks() -> [Drink] {
-    guard let shared else { return [] }
-    return shared.dictionaryRepresentation()
-      .filter { $0.key.hasPrefix(drinkKey) }
-      .compactMap { ($0.value as? Data).flatMap { try? JSONDecoder().decode(Drink.self, from: $0) } }
-      .sorted { $0.time < $1.time }
+  static func taps() -> [Tap] {
+    guard let folder, let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
+    return names.filter { $0.hasPrefix("tap-") }.sorted().compactMap { name in
+      (try? Data(contentsOf: folder.appendingPathComponent(name))).flatMap { try? JSONDecoder().decode(Tap.self, from: $0) }
+    }
   }
 
-  /// With the drinks the app has not seen yet
+  /// With the taps the app has not seen yet
   static func shown(at date: Date) -> Shown? {
-    guard let data = shared?.data(forKey: shownKey), var all = try? JSONDecoder().decode(Shown.self, from: data) else { return nil }
+    guard let folder, let data = try? Data(contentsOf: folder.appendingPathComponent("shown.json")),
+      var all = try? JSONDecoder().decode(Shown.self, from: data)
+    else { return nil }
     all = all.on(date)
-    all.drunk += drinks().filter { dayId(Date(timeIntervalSince1970: $0.time)) == all.day }.reduce(0) { $0 + $1.ml }
+    for tap in taps() where dayId(Date(timeIntervalSince1970: tap.drink.time)) == all.day {
+      all.drinks.removeAll { $0.id == tap.drink.id }
+      if !tap.gone { all.drinks.append(tap.drink) }
+    }
     return all
   }
 
   static func drink() {
-    guard let shared, let ml = shown(at: Date())?.bottle, ml > 0 else { return }
+    guard let ml = shown(at: Date())?.bottle, ml > 0 else { return }
     let now = Date().timeIntervalSince1970
-    let id = "widget-\(Int(now * 1000))"
-    guard let data = try? JSONEncoder().encode(Drink(id: id, ml: ml, time: now)) else { return }
-    shared.set(data, forKey: drinkKey + id)
+    tap(Drink(id: "widget-\(Int(now * 1000))", ml: ml, time: now), gone: false)
+  }
+
+  /// Takes back the last drink of today, wherever it was logged
+  static func undo() {
+    guard let last = shown(at: Date())?.drinks.max(by: { $0.time < $1.time }) else { return }
+    tap(last, gone: true)
+  }
+
+  private static func tap(_ drink: Drink, gone: Bool) {
+    guard let folder else { return }
+    let key = "tap-\(Int(Date().timeIntervalSince1970 * 1000)).json"
+    guard let data = try? JSONEncoder().encode(Tap(key: key, drink: drink, gone: gone)) else { return }
+    try? data.write(to: folder.appendingPathComponent(key), options: .atomic)
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(tapped as CFString), nil, nil, true)
   }
 

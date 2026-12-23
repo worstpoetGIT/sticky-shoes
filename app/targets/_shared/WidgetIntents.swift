@@ -16,3 +16,16 @@ struct LogWater: AppIntent {
     return .result()
   }
 }
+
+/// The - on the water widget
+@available(iOS 17.0, *)
+struct UndoWater: AppIntent {
+  static var title: LocalizedStringResource = "Take back the last drink"
+  static var isDiscoverable: Bool = false
+
+  func perform() async throws -> some IntentResult {
+    AudioServicesPlaySystemSound(1519)
+    WidgetStore.undo()
+    return .result()
+  }
+}
