@@ -13,7 +13,6 @@ export const TODAY: Record<string, CardOf> = {
   rings: { name: 'Rings', shape: 'flame', tint: color.red },
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan, small: true },
   training: { name: 'Training load', shape: 'lift', tint: color.violet, small: true },
-  session: { name: 'Start a session', shape: 'run', tint: color.blue },
   streaks: { name: 'Streaks', shape: 'flame', tint: color.orange },
   calories: { name: 'Calories', shape: 'food', tint: color.orange },
   target: { name: 'Target weight', shape: 'flame', tint: color.green },

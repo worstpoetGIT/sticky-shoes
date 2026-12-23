@@ -169,11 +169,11 @@ function TrainingCard() {
   );
 }
 
-/** The way to start something, or back to what is running */
+/** The way back to what is running. Starting is done from History. */
 function Now({ open }: { open: Open }) {
   const session = useSession();
   const seconds = useClock(session);
-  if (!session) return <Button strong title="Start a session" onPress={() => open('activity')} />;
+  if (!session) return null;
   const { name, shape, tint, outdoor } = ACTIVITIES[session.type];
   return (
     <Touch radius={22} onPress={() => open('running')} style={styles.now}>
@@ -211,6 +211,7 @@ export function Today({ open }: { open: Open }) {
         <SyncChip open={open} />
       </Head>
       {problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
+      <Now open={open} />
       <Cards order={cardsOf(data, 'today')} of={TODAY}>
         {{
           rings: (
@@ -241,7 +242,6 @@ export function Today({ open }: { open: Open }) {
           ),
           stress: <StressCard />,
           training: <TrainingCard />,
-          session: <Now open={open} />,
           streaks: <StreakCard open={open} />,
           calories: (
             <Card>
