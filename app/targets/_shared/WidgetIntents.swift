@@ -1,16 +1,18 @@
-import ActivityKit
 import AppIntents
+import AudioToolbox
 import Foundation
 
-/// The + on the water widget. As a LiveActivityIntent it runs inside the app, which iOS starts for it when needed:
-/// only the app can bring the drink to the watch.
+/// The + on the water widget. It runs in the widget itself, so the number changes at once: starting the app for it took
+/// seconds. The app takes the drink over when it runs next.
 @available(iOS 17.0, *)
-struct LogWater: LiveActivityIntent {
+struct LogWater: AppIntent {
   static var title: LocalizedStringResource = "Log a bottle of water"
   static var isDiscoverable: Bool = false
 
   func perform() async throws -> some IntentResult {
-    await MainActor.run { WidgetStore.drink() }
+    // The short tap of the Taptic Engine. The haptics of UIKit only work in an app that is open.
+    AudioServicesPlaySystemSound(1519)
+    WidgetStore.drink()
     return .result()
   }
 }

@@ -191,7 +191,7 @@ private enum Grotesk: String, CaseIterable {
   }
 }
 
-/// Drawn in the coordinates of bottle.svg, 256 by 420
+/// Clear glass and one colour of water. Drawn in the coordinates of bottle.svg, 256 by 420
 private struct Bottle: View {
   let part: Double
   let width: Double
@@ -200,19 +200,11 @@ private struct Bottle: View {
     let height = width * 420 / 256
     let level = (409 - 329 * min(max(part, 0), 1)) / 420 * height
     ZStack(alignment: .topLeading) {
-      ZStack(alignment: .topLeading) {
-        LinearGradient(colors: [Color(web: 0x4d9bff), Color(web: 0x1f5bff)], startPoint: .top, endPoint: .bottom)
-          .opacity(0.9)
-          .frame(width: width, height: max(0, height - level))
-          .offset(y: level)
-        if part > 0 && part < 1 {
-          Capsule().fill(Color(web: 0xa9d0ff).opacity(0.8))
-            .frame(width: 0.92 * width, height: 0.01 * height)
-            .offset(x: 0.04 * width, y: level - 0.005 * height)
-        }
-      }
-      .frame(width: width, height: height, alignment: .topLeading)
-      .mask { Image("bottleInside").resizable() }
+      Color(web: 0x3aa8ff)
+        .frame(width: width, height: max(0, height - level))
+        .offset(y: level)
+        .frame(width: width, height: height, alignment: .topLeading)
+        .mask { Image("bottleInside").resizable() }
       Image("bottle").resizable().frame(width: width, height: height)
     }
     .frame(width: width, height: height)

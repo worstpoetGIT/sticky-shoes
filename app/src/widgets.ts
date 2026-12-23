@@ -26,8 +26,8 @@ export function redraw() {
   show();
 }
 
-/** Into the app first and only then off the list: stopped in between, the same drink comes again and is known by its id */
-function take() {
+/** Drinks from the widget. Into the app first and only then off the list: stopped in between, the same drink comes again and is known by its id */
+export function take() {
   const drinks = noted('email') ? widgets.drinks() : [];
   if (!drinks.length) return;
   log(`Widget: ${drinks.length} drink(s)`);

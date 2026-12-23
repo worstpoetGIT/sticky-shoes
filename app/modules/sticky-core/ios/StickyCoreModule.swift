@@ -3,6 +3,20 @@ import ExpoModulesCore
 import UIKit
 import WidgetKit
 
+/// The widget is another program: what it says comes in here and goes on inside the app
+private enum Drinks {
+  static let heard = Notification.Name("widget.drink")
+
+  /// Once for the whole life of the app
+  static func listen() { _ = listening }
+  private static let listening: Void = {
+    CFNotificationCenterAddObserver(
+      CFNotificationCenterGetDarwinNotifyCenter(), nil,
+      { _, _, _, _, _ in DispatchQueue.main.async { NotificationCenter.default.post(name: Drinks.heard, object: nil) } },
+      WidgetStore.tapped as CFString, nil, .deliverImmediately)
+  }()
+}
+
 public class StickyCoreModule: Module {
   private var taps: [NSObjectProtocol] = []
 
@@ -14,9 +28,10 @@ public class StickyCoreModule: Module {
       DispatchQueue.main.async { [weak self] in
         Alarm.shared.onWake = { why in self?.sendEvent("wake", ["why": why]) }
       }
-      self.taps = [(LiveCommand.posted, "live"), (WidgetStore.tapped, "drink")].map { name, event in
+      self.taps = [(LiveCommand.posted, "live"), (Drinks.heard, "drink")].map { name, event in
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sendEvent(event) }
       }
+      Drinks.listen()
     }
 
     OnDestroy {

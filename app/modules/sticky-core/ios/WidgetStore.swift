@@ -4,9 +4,11 @@ import Foundation
 // A test checks that both are the same.
 
 enum WidgetStore {
-  static let tapped = Notification.Name("widget.drink")
+  /// Goes from the widget to the app, which hears it as soon as it is running
+  static let tapped = "stickyshoes.widget.drink"
   private static let shownKey = "widget.shown"
-  private static let drinksKey = "widget.drinks"
+  /// Every drink has its own entry: app and widget write at the same time, and one list would lose a drink then
+  private static let drinkKey = "widget.drink."
 
   struct Night: Codable {
     var minutes: Int
@@ -52,12 +54,15 @@ enum WidgetStore {
   static func save(_ text: String?, took: [String]) {
     guard let shared else { return }
     if let text { shared.set(Data(text.utf8), forKey: shownKey) } else { shared.removeObject(forKey: shownKey) }
-    let left = drinks().filter { !took.contains($0.id) }
-    shared.set(try? JSONEncoder().encode(left), forKey: drinksKey)
+    for id in took { shared.removeObject(forKey: drinkKey + id) }
   }
 
   static func drinks() -> [Drink] {
-    shared?.data(forKey: drinksKey).flatMap { try? JSONDecoder().decode([Drink].self, from: $0) } ?? []
+    guard let shared else { return [] }
+    return shared.dictionaryRepresentation()
+      .filter { $0.key.hasPrefix(drinkKey) }
+      .compactMap { ($0.value as? Data).flatMap { try? JSONDecoder().decode(Drink.self, from: $0) } }
+      .sorted { $0.time < $1.time }
   }
 
   /// With the drinks the app has not seen yet
@@ -72,8 +77,9 @@ enum WidgetStore {
     guard let shared, let ml = shown(at: Date())?.bottle, ml > 0 else { return }
     let now = Date().timeIntervalSince1970
     let id = "widget-\(Int(now * 1000))"
-    shared.set(try? JSONEncoder().encode(drinks() + [Drink(id: id, ml: ml, time: now)]), forKey: drinksKey)
-    NotificationCenter.default.post(name: tapped, object: nil)
+    guard let data = try? JSONEncoder().encode(Drink(id: id, ml: ml, time: now)) else { return }
+    shared.set(data, forKey: drinkKey + id)
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(tapped as CFString), nil, nil, true)
   }
 
   // Whoever signs the app decides what the group is called, so the name is looked up in the signature.
