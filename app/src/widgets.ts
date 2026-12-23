@@ -12,6 +12,7 @@ let last = '';
 let lastWater = '';
 let lastRest = '';
 let restAt = 0;
+let waterAt = 0;
 let lastDrunk = -1;
 let warned = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -27,6 +28,7 @@ function show(took: string[] = []) {
   if (text === last && !took.length && !kinds.length) return;
   last = text;
   lastWater = water;
+  if (kinds.includes('water')) waterAt = Date.now();
   if (kinds.includes('today')) [lastRest, restAt] = [other, Date.now()];
   const drunk = shown?.drinks.reduce((total, drink) => total + drink.ml, 0) ?? 0;
   if (drunk !== lastDrunk) log(`Widget now shows ${drunk} ml`);
@@ -41,6 +43,15 @@ function show(took: string[] = []) {
 function redraw() {
   lastWater = lastRest = '';
   restAt = 0;
+  show();
+}
+
+/** iOS may put off drawing the widget, or leave it out, while the app is closed: then it is asked again */
+export function check() {
+  const drawn = widgets.drawn();
+  if (drawn === null || lastDrunk < 0 || drawn === lastDrunk || Date.now() - waterAt < 5000) return;
+  log(`Widget still shows ${drawn} ml, asking iOS again`);
+  lastWater = '';
   show();
 }
 

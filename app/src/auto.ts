@@ -4,7 +4,7 @@ import { cancelWake, maySleep, onWake, stayAwake, wakeIn } from './core';
 import { onWater, reload } from './data';
 import { noted } from './db';
 import { log } from './log';
-import { onDrink, take } from './widgets';
+import { check, onDrink, take } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';
 import { isErrand, isFresh, isLinked, onWatch, pushWater, release, syncQuietly } from './watch';
@@ -54,6 +54,7 @@ function auto(why: string, what: What = 'all', long = false) {
 async function everything(why: string, what: What, long: boolean) {
   reload(); // the day may have changed
   take();
+  check();
   if (what === 'all' && !long && isFresh()) what = 'water';
   // With a connection water has gone to the watch already, see pushWater
   const watch = what === 'all' || (what === 'water' && !isLinked());
@@ -66,6 +67,9 @@ async function everything(why: string, what: What, long: boolean) {
       await syncQuietly(part);
     }
     await sync();
+    // The widget has a few seconds to draw a new drink while iOS still lets the app run
+    if (!open() && what === 'server') await new Promise((done) => setTimeout(done, 6000));
+    check();
   } finally {
     clearTimeout(enough);
     const known = noted('watch');

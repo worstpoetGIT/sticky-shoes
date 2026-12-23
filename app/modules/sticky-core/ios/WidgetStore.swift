@@ -72,6 +72,15 @@ enum WidgetStore {
     for key in took { try? FileManager.default.removeItem(at: folder.appendingPathComponent(key)) }
   }
 
+  /// What the water widget last drew. iOS decides when that happens, so the app looks whether it did.
+  static var drawn: Int? {
+    get { (folder.flatMap { try? String(contentsOf: $0.appendingPathComponent("drawn"), encoding: .utf8) }).flatMap { Int($0) } }
+    set {
+      guard let folder, let newValue else { return }
+      try? Data(String(newValue).utf8).write(to: folder.appendingPathComponent("drawn"), options: .atomic)
+    }
+  }
+
   static func taps() -> [Tap] {
     guard let folder, let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
     return names.filter { $0.hasPrefix("tap-") }.sorted().compactMap { name in

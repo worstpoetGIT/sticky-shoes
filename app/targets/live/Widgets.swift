@@ -10,6 +10,8 @@ struct Moment: TimelineEntry {
 
 /// The app says when something changed. By itself a widget only has to start again at midnight.
 struct Moments: TimelineProvider {
+  var water = false
+
   static let example = WidgetStore.Shown(
     day: WidgetStore.dayId(Date()), steps: 6467, metres: 6800, rings: [0.72, 0.9, 0.55],
     sleep: .init(minutes: 408, start: 1_790_000_400, end: 1_790_025_120, score: 82), drinks: [.init(id: "a", ml: 750, time: 1), .init(id: "b", ml: 750, time: 2)], goal: 3000, bottle: 750)
@@ -24,6 +26,7 @@ struct Moments: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
     let now = Date()
     let next = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
+    if water { WidgetStore.drawn = WidgetStore.shown(at: now)?.drunk }
     completion(Timeline(entries: [now, next].map { Moment(date: $0, shown: WidgetStore.shown(at: $0)) }, policy: .after(min(next.addingTimeInterval(60), now.addingTimeInterval(3 * 3600)))))
   }
 }
@@ -328,7 +331,7 @@ private struct Deep: View {
 
 struct WaterWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "water", provider: Moments()) { WaterView(moment: $0).behind { Deep() } }
+    StaticConfiguration(kind: "water", provider: Moments(water: true)) { WaterView(moment: $0).behind { Deep() } }
       .configurationDisplayName("Water")
       .description("Log a bottle with one tap.")
       .supportedFamilies([.systemMedium])
