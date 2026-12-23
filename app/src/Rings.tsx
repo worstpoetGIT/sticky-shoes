@@ -6,14 +6,14 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import { laps } from './calc';
 import { color } from './theme';
 
-/** One colour from start to end, and a more vibrant one for what is beyond the goal. The same in Widgets.swift. */
+/** Flat and matte: one colour from start to end, and one small step more vibrant for each time round. The same in Widgets.swift. */
 const RINGS = [
-  { shades: ['#c4161c', '#ff2424'], track: '#360d0f' },
-  { shades: [color.leaf, '#2fe62f'], track: '#0c2a0c' },
-  { shades: [color.blue, '#00b4ff'], track: '#0a2142' },
+  { shades: ['#c4161c', '#e22023', '#fb2c2a'], track: '#360d0f' },
+  { shades: [color.leaf, '#2ab02a', '#2fc72f'], track: '#0c2a0c' },
+  { shades: [color.blue, '#1196ff', '#0ea6ff'], track: '#0a2142' },
 ];
-/** Dark in front of a ring that lies on another, as a share of the ring */
-const SHADOW = 0.02;
+/** From the third time round the last two take turns, so that a ring always differs from the one under it */
+const shadeOf = (lap: number) => (lap < 3 ? lap : 2 - (lap % 2));
 const QUARTER = Math.PI / 2;
 const SIGNS = [
   <Path key="move" d="M0-8C4-3 7 0 6 4C5 8-5 8-6 4C-7 0-3-1-2-4C0-2 1-2 0-8Z" fill="#000" />,
@@ -30,13 +30,11 @@ const SIGNS = [
 /** One time round. `filled` is the whole of it, and `lap` how many rings lie under this one. */
 function Lap({ path, width, shades, lap, filled }: { path: string; width: number; shades: string[]; lap: number; filled: SharedValue<number> }) {
   const end = useDerivedValue(() => Math.min(1, Math.max(0, filled.value - lap)));
-  const front = useDerivedValue(() => Math.min(1, end.value + SHADOW));
   // Nothing yet: not even the round end
   const there = useDerivedValue(() => (end.value > 0 ? 1 : 0));
   return (
     <Group opacity={there}>
-      {lap > 0 && <Line path={path} end={front} style="stroke" strokeWidth={width} strokeCap="round" color="rgba(0,0,0,0.5)" />}
-      <Line path={path} end={end} style="stroke" strokeWidth={width} strokeCap="round" color={shades[Math.min(lap, 1)]} />
+      <Line path={path} end={end} style="stroke" strokeWidth={width} strokeCap="round" color={shades[shadeOf(lap)]} />
     </Group>
   );
 }
