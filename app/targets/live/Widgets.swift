@@ -211,7 +211,10 @@ private struct Bottle: View {
   }
 }
 
+/// A glass with + or -, as on the watch
 private struct Glass: View {
+  var minus = false
+
   var body: some View {
     Canvas { context, size in
       context.scaleBy(x: size.width / 168, y: size.height / 96)
@@ -233,34 +236,25 @@ private struct Glass: View {
       water.closeSubpath()
       context.fill(water, with: .color(.white))
       context.fill(Path(ellipseIn: CGRect(x: 98, y: 32, width: 32, height: 32)), with: .color(.white))
-      var plus = Path()
-      plus.move(to: CGPoint(x: 114, y: 40))
-      plus.addLine(to: CGPoint(x: 114, y: 56))
-      plus.move(to: CGPoint(x: 106, y: 48))
-      plus.addLine(to: CGPoint(x: 122, y: 48))
-      context.stroke(plus, with: .color(Color(web: 0x26262b)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+      var sign = Path()
+      if !minus {
+        sign.move(to: CGPoint(x: 114, y: 40))
+        sign.addLine(to: CGPoint(x: 114, y: 56))
+      }
+      sign.move(to: CGPoint(x: 106, y: 48))
+      sign.addLine(to: CGPoint(x: 122, y: 48))
+      context.stroke(sign, with: .color(Color(web: 0x26262b)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
     }
     .background(Capsule().fill(.white.opacity(0.12)))
-  }
-}
-
-private struct Minus: View {
-  let size: Double
-
-  var body: some View {
-    Capsule().fill(.white).frame(width: 0.36 * size, height: 0.055 * size)
-      .frame(width: size, height: size)
-      .background(Circle().fill(.white.opacity(0.12)))
-      .contentShape(Circle())
   }
 }
 
 private struct WaterView: View {
   let moment: Moment
 
-  @ViewBuilder private func minus(_ size: Double, any: Bool) -> some View {
+  @ViewBuilder private func minus(any: Bool) -> some View {
     if #available(iOS 17.0, *) {
-      Button(intent: UndoWater()) { Minus(size: size) }.buttonStyle(.plain).opacity(any ? 1 : 0.4)
+      Button(intent: UndoWater()) { Glass(minus: true) }.buttonStyle(.plain).opacity(any ? 1 : 0.4)
         .accessibilityLabel("Take back the last drink")
     }
   }
@@ -287,9 +281,9 @@ private struct WaterView: View {
               Text("ml").font(Grotesk.medium.size(0.033 * w))
             }
             Text("Water intake").font(Grotesk.regular.size(0.029 * w))
-            HStack(spacing: 0.012 * w) {
+            VStack(spacing: 0.014 * w) {
               plus(shown.bottle).frame(width: 0.162 * w, height: 0.093 * w)
-              minus(0.093 * w, any: !shown.drinks.isEmpty)
+              minus(any: !shown.drinks.isEmpty).frame(width: 0.162 * w, height: 0.093 * w)
             }
             .padding(.top, 0.026 * w)
           }
