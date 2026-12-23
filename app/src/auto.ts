@@ -4,10 +4,10 @@ import { cancelWake, maySleep, onWake, stayAwake, wakeIn } from './core';
 import { onWater, reload } from './data';
 import { noted } from './db';
 import { log } from './log';
-import { onDrink } from './widgets';
+import { onDrink, redraw } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';
-import { isErrand, isFresh, release, syncQuietly, waterNews } from './watch';
+import { isAppOpen, isErrand, isFresh, isLinked, onWatch, release, syncQuietly } from './watch';
 
 /** iOS stops a closed app after about 30 seconds. Let go of the watch properly before that. */
 const LONGEST = 25_000;
@@ -17,10 +17,13 @@ const EVERY = 45 * 60;
 const AWAY = 30 * 60_000;
 /** Several taps in a row are one change */
 const TAPPING = 2000;
+/** Seconds after losing the watch from when iOS may connect to it again */
+const BACK = 30;
 
 const open = () => AppState.currentState === 'active';
 
-type What = 'all' | 'water';
+/** `server`: the watch has just been heard */
+type What = 'all' | 'water' | 'server';
 let going: Promise<void> | null = null;
 let signedIn = false;
 /** Something came up during a sync that may have been past it already */
@@ -42,19 +45,21 @@ function auto(why: string, what: What = 'all', long = false) {
 
 async function everything(why: string, what: What, long: boolean) {
   reload(); // the day may have changed
-  const fresh = !long && isFresh();
-  if (fresh) what = 'water';
-  const watch = !fresh || waterNews();
-  log(`Syncing by itself: ${why}${watch ? '' : ', the watch was read a moment ago'}`);
-  const enough = setTimeout(() => !open() && !isErrand() && release(), LONGEST);
+  if (what === 'all' && !long && isFresh()) what = 'water';
+  // With a connection there is nothing to do for water unless the app on the watch is open
+  const watch = what === 'all' || (what === 'water' && (!isLinked() || isAppOpen()));
+  log(`Syncing by itself: ${why}${watch ? '' : ', nothing to do on the watch'}`);
+  const enough = setTimeout(() => !open() && !isErrand() && !isLinked() && release(), LONGEST);
   try {
-    if (watch && !(await syncQuietly(what)) && open()) {
+    const part = what === 'all' ? 'all' : 'water';
+    if (watch && !(await syncQuietly(part)) && open()) {
       await new Promise((done) => setTimeout(done, RETRY));
-      await syncQuietly(what);
+      await syncQuietly(part);
     }
     await sync();
   } finally {
     clearTimeout(enough);
+    redraw();
     const known = noted('watch');
     // From the last time everything was read: opening the app often must not put it off again and again
     const ago = isFresh() ? (Date.now() - Number(noted('synced_at'))) / 1000 : 0;
@@ -91,7 +96,23 @@ export function syncByItself() {
     clearTimeout(tapping);
     tapping = setTimeout(() => water('water in the app'), TAPPING);
   });
-  const alarm = onWake((why) => (why.startsWith('failed') ? log(`✗ Wake-up ${why}`) : auto(`45 minutes later, ${why}`, 'all', true)));
+  // Also when the watch comes back into reach, and then it may have been read a moment ago
+  const alarm = onWake((why) => {
+    if (why.startsWith('failed')) return log(`✗ Wake-up ${why}`);
+    if (isFresh() && isLinked() && !going) {
+      // Too early. Asking again now could go round and round.
+      log(`Woken early, ${why}`);
+      return void maySleep().catch(() => {});
+    }
+    auto(`${isFresh() ? 'the watch is back' : '45 minutes later'}, ${why}`);
+  });
+  onWatch((what) => {
+    const known = noted('watch');
+    if (what === 'gone') return void (known && wakeIn(known, BACK).catch(() => {}));
+    if (what === 'awake') return auto('45 minutes later, the watch said something');
+    if (going) again = { why: 'water from the watch', what: 'server' };
+    else auto('water from the watch', 'server');
+  });
   return () => {
     signedIn = false;
     watching.remove();
@@ -99,6 +120,8 @@ export function syncByItself() {
     drinks();
     clearTimeout(tapping);
     onWater(() => {});
+    onWatch(() => {});
+    release();
     void cancelWake().catch(() => {});
   };
 }

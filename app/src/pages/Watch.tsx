@@ -60,7 +60,7 @@ export function Watch({ close }: { close: () => void }) {
           <Button title="Stop" onPress={release} />
         )}
       </Card>
-      <Note>If the watch is not found, turn off Bluetooth for Huawei Health while you sync. The watch is let go again after every sync.</Note>
+      <Note>The phone stays connected to the watch, so that opening the water app there brings your drinks together. For this, Bluetooth has to be off for Huawei Health.</Note>
       <Section>HUAWEI ACCOUNT ID</Section>
       {saved && !changing ? (
         <Card style={styles.between}>

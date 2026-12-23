@@ -86,7 +86,7 @@ type Request =
   | { do: 'sync' | 'sleep' | 'stress'; from: number; to: number }
   /** `known`: when the workouts began that need not be read again */
   | { do: 'workouts'; from: number; to: number; known: number[] }
-  | { do: 'ping_app' | 'apps' }
+  | { do: 'apps' }
   /** `file` is a signed .bin in base64 */
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }

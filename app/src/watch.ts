@@ -7,7 +7,7 @@ import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import { accountId, deviceId, isAccountId, saveWatchKey, watchKey } from './store';
-import { isNews, tellingOf, read as readDrinks, talk } from './wrist';
+import { read as readDrinks, talk } from './wrist';
 
 const SERVICE = 'FE86';
 const WRITE = 'FE01';
@@ -65,6 +65,9 @@ const DAY = 86_400;
 /** How far the first sync looks for days the watch kept from before */
 const FIRST_LOOK = 45;
 const FRESH = 30 * 60_000;
+const DUE = 45 * 60_000;
+/** Not at every word of the watch when reading fails */
+const NUDGE = 10 * 60_000;
 
 /** Once nothing is going on with the watch anymore */
 const free = () =>
@@ -85,10 +88,16 @@ export async function syncQuietly(what: 'all' | 'water' = 'all') {
   const before = state.syncedAt;
   if (state.phase === 'off') onlyWater = what === 'water';
   const mine = onlyWater;
-  if (mine) set({ water: 'Your watch did not get the newest water yet.' });
+  if (mine) set({ water: '' });
+  const [reused, tried] = [linked, attempt];
   await connectAndSync(true);
   await free();
-  return mine ? state.water === '' : state.syncedAt !== before;
+  // A connection that was kept may have died without a word
+  if (reused && !linked && attempt !== tried) {
+    await connectAndSync(true);
+    await free();
+  }
+  return mine ? linked && state.water === '' : state.syncedAt !== before;
 }
 
 let quiet = false;
@@ -126,7 +135,7 @@ function errandOver(message: string, failed: boolean) {
   void keepScreenOn(false).catch(() => {});
 }
 
-/** Connects, sends changed goals, reads what is new, and lets go of the watch again. */
+/** Connects, reads what is new, sends changed goals, and stays connected, so that the water app can reach the phone. */
 export function syncWatch() {
   if (state.phase !== 'off') return;
   onlyWater = false;
@@ -136,6 +145,15 @@ export function syncWatch() {
 async function connectAndSync(byItself: boolean) {
   if (state.phase !== 'off') return;
   quiet = byItself;
+  if (linked) {
+    linked = false;
+    const same = attempt;
+    set({ phase: 'connecting', message: 'Looking for the watch…' });
+    const there = await device?.isConnected().catch(() => false);
+    if (same !== attempt) return;
+    if (there) return begin();
+    letGo();
+  }
   const mine = ++attempt;
   const current = () => mine === attempt;
   set({ phase: 'connecting', message: 'Looking for the watch…' });
@@ -154,7 +172,7 @@ async function connectAndSync(byItself: boolean) {
     note('watch', connected.id);
     subscriptions.push(
       device.onDisconnected((error) => {
-        if (current()) stop(`The watch disconnected${error ? `: ${error.message}` : ''}`, true);
+        if (current()) lost(`The watch disconnected${error ? `: ${error.message}` : ''}`);
       }),
     );
     await device.discoverAllServicesAndCharacteristics();
@@ -168,7 +186,12 @@ async function connectAndSync(byItself: boolean) {
       device.monitorCharacteristicForService(SERVICE, NOTIFY, (error, item) => {
         if (!current()) return;
         if (error) return log(`Listening stopped: ${error.message}`);
-        if (item?.value) run(() => core({ do: 'receive', bytes: item.value! }));
+        if (!item?.value) return;
+        run(() => core({ do: 'receive', bytes: item.value! }));
+        const now = Date.now();
+        if (!linked || now - Number(noted('synced_at') ?? 0) < DUE || now - nudgedAt < NUDGE) return;
+        nudgedAt = now;
+        tellAuto('awake');
       }),
     );
     await new Promise((done) => setTimeout(done, 800)); // the library does not say when listening has begun
@@ -190,6 +213,18 @@ async function connectAndSync(byItself: boolean) {
   } catch (error) {
     if (current()) stop(reason(error), true);
   }
+}
+
+/** The watch is unlocked and has nothing to do */
+function begin() {
+  if (errand) {
+    const { request, start } = errand;
+    set({ phase: 'busy', message: start });
+    return run(() => core(request));
+  }
+  if (onlyWater) return bringWaterTogether();
+  plan();
+  return readNext();
 }
 
 type Piece = { day: string; from: number; to: number; full: boolean };
@@ -254,14 +289,33 @@ function readWorkouts() {
 }
 
 let talking: ReturnType<typeof talk> | null = null;
-let telling = '';
+/** Connected with nothing to do: whatever the watch says now is heard, also while iOS has the app asleep */
+let linked = false;
+export const isLinked = () => linked;
+/** When the app on the watch last spoke. It says nothing when it closes. */
+let spokeAt = 0;
+/** It spoke while something else was going on */
+let unanswered = false;
+export const isAppOpen = () => Date.now() - spokeAt < 2 * 60_000;
+
+let linkedAt = 0;
+let nudgedAt = 0;
+/** A connection that ends sooner is one the watch does not want to keep: then no connecting again and again */
+const WANTED = 5 * 60_000;
+
+type Said = 'water' | 'gone' | 'awake';
+let tellAuto = (_: Said) => {};
+/**
+ * `water`: the watch brought its drinks by itself. `gone`: the connection that was kept is lost.
+ * `awake`: it said something, which wakes a sleeping app, and it was not read for a while.
+ */
+export const onWatch = (tell: (what: Said) => void) => void (tellAuto = tell);
+
 
 function waterNow() {
   const { today, water, settings } = getData();
   return { day: today, goal: settings.water, bottle: settings.bottle, drinks: water.filter((drink) => drink.day === today) };
 }
-/** Does the phone have water that the watch was not told about? */
-export const waterNews = () => isNews(waterNow(), noted('water_told'));
 
 /** Everything was read a moment ago, so opening the app again needs no new sync */
 export function isFresh() {
@@ -270,32 +324,55 @@ export function isFresh() {
   return ago >= 0 && ago < FRESH && dayId(new Date(Date.now() - ago)) === dayId(new Date()) && !!noted('second_look') && !!noted('loads_read');
 }
 
-function bringWaterTogether() {
-  set({ message: 'Syncing water…' });
+function waterDone(problem: string) {
+  talking = null;
+  set({ water: problem });
+  if (onlyWater) finish();
+  else readNext();
+}
+
+/** `heard`: what the app on the watch just said, when it began */
+function bringWaterTogether(heard?: string) {
+  // Nothing is ever sent to an app that is closed
+  if (!isAppOpen()) return waterDone('');
+  unanswered = false;
+  set({ phase: 'busy', message: 'Syncing water…' });
   talking = talk({
-    wake: !quiet || waterNews(),
-    ping: () => run(() => core({ do: 'ping_app' })),
     tell: (message) => run(() => core({ do: 'tell_app', message })),
     save: saveDrinks,
-    today: () => {
-      telling = tellingOf(waterNow());
-      return waterNow();
-    },
+    today: waterNow,
     done: (problem, closed) => {
-      if (!problem && !closed) note('water_told', telling);
-      log(problem ? `✗ Water: ${problem}` : closed ? 'Water: nothing new, and the app on the watch is closed' : '✓ Water is the same on both');
-      set({ water: problem });
-      talking = null; // what the watch says from now on is kept, see app_said
-      if (onlyWater) finish();
-      else readNext();
+      log(problem ? `✗ Water: ${problem}` : closed ? 'Water: the app on the watch is closed' : '✓ Water is the same on both');
+      if (closed) spokeAt = 0;
+      waterDone(problem);
+      if (heard && !problem) tellAuto('water');
     },
   });
-  talking.start();
+  if (heard) talking.heard(heard);
+  else talking.start();
 }
 
 function finish() {
-  stop('Synced', false);
+  if (unanswered && isAppOpen()) {
+    onlyWater = true;
+    return bringWaterTogether();
+  }
+  settled();
+  pieces = [];
+  totals = null;
+  linked = true;
+  linkedAt = Date.now();
+  log('Done, staying connected');
+  set({ phase: 'off', message: 'Synced' });
   if (!quiet) feel.done();
+}
+
+/** The connection broke. When nothing was going on that is no problem to show, only one to repair. */
+function lost(why: string) {
+  if (!linked) return stop(why, true);
+  log(why);
+  letGo();
+  if (Date.now() - linkedAt > WANTED) tellAuto('gone');
 }
 
 const sentGoals = (): Partial<Record<GoalName, number>> => JSON.parse(noted('sent_goals') ?? '{}');
@@ -330,13 +407,15 @@ function tellProgress(sending: boolean, percent: number) {
   told = step;
 }
 
-/** Let go of the watch, so that Huawei Health can have it back. */
+/** Let go of the watch. */
 export const release = () => stop('Not connected', false);
 
-function stop(message: string, failed: boolean) {
+function letGo() {
   attempt++;
+  linked = false;
+  spokeAt = 0;
+  unanswered = false;
   settled();
-  errandOver(message, failed);
   talking?.stop();
   talking = null;
   pieces = [];
@@ -347,6 +426,11 @@ function stop(message: string, failed: boolean) {
   device?.cancelConnection().catch(() => {});
   device = null;
   writes = Promise.resolve();
+}
+
+function stop(message: string, failed: boolean) {
+  letGo();
+  errandOver(message, failed);
   log(failed ? `✗ ${message}` : 'Released the watch');
   set({ phase: 'off', message });
   if (failed && !quiet) feel.failed();
@@ -372,6 +456,7 @@ async function lastWatch() {
   const id = noted('watch');
   const [known] = id ? await manager().devices([id]) : [];
   if (!known) return null;
+  if (await known.isConnected().catch(() => false)) return known;
   log(`Connecting to ${known.name}, known from before`);
   return known.connect({ timeout: 8000 }).catch((error) => {
     log(`Not there: ${reason(error)}`);
@@ -461,7 +546,7 @@ function write(frame: string) {
           : device.writeCharacteristicWithoutResponseForService(SERVICE, WRITE, part);
       })
       .catch((error) => {
-        if (mine === attempt) stop(`Writing failed: ${reason(error)}`, true);
+        if (mine === attempt) lost(`Writing failed: ${reason(error)}`);
       });
   }
 }
@@ -496,14 +581,7 @@ function handle(event: CoreEvent) {
     case 'ready':
       settled();
       log('✓ Ready');
-      if (errand) {
-        const { request, start } = errand;
-        set({ phase: 'busy', message: start });
-        return run(() => core(request));
-      }
-      if (onlyWater) return bringWaterTogether();
-      plan();
-      return readNext();
+      return begin();
     case 'totals':
       log(`Totals: ${event.steps} steps, ${event.calories} kcal, ${event.distance} m`);
       log(`Totals raw: ${event.raw}`);
@@ -584,12 +662,17 @@ function handle(event: CoreEvent) {
       return talking?.answered(event.code);
     case 'app_said':
       log(`⌚ Water app: ${event.text}`);
-      // Before its turn: kept here now, and confirmed when the water is brought together
+      spokeAt = Date.now();
       if (talking) talking.heard(event.text);
-      else {
-        const known = !waterNews();
+      else if (linked) {
+        linked = false;
+        quiet = true;
+        onlyWater = true;
+        bringWaterTogether(event.text);
+      } else {
+        // Before its turn: kept here now, and confirmed when the water is brought together
         saveDrinks(readDrinks(event.text)?.e ?? []);
-        if (known) note('water_told', tellingOf(waterNow())); // it came from there: no reason to open the app
+        unanswered = true;
       }
       return;
     case 'app_progress':
@@ -616,6 +699,6 @@ function handle(event: CoreEvent) {
       return log(`⌚ ${hex(event.service)}/${hex(event.command)} ${event.body}`);
     }
     case 'failed':
-      return stop(event.why, true);
+      return lost(event.why);
   }
 }

@@ -20,6 +20,12 @@ function show(took: string[] = []) {
   }
 }
 
+/** Once more, also when nothing changed: iOS may have skipped drawing what came while the app was closed */
+export function redraw() {
+  last = '';
+  show();
+}
+
 /** Into the app first and only then off the list: stopped in between, the same drink comes again and is known by its id */
 function take() {
   const drinks = noted('email') ? widgets.drinks() : [];
