@@ -173,7 +173,11 @@ async function connectAndSync(byItself: boolean) {
     if (!current()) return;
     if (!isAccountId(account)) return stop('Add your Huawei account ID in Settings first.', true);
     await bluetoothOn();
-    const connected = (await lastWatch()) ?? (await searchAndConnect(current));
+    const last = await lastWatch();
+    if (!current()) return void last?.cancelConnection().catch(() => {});
+    // Out of reach: iOS says when it is back, see comeBack in auto.ts. Searching would only be in the way.
+    if (!last && byItself && noted('watch')) return stop('The watch is not in reach', true);
+    const connected = last ?? (await searchAndConnect(current));
     if (!connected) return;
     if (!current()) {
       connected.cancelConnection().catch(() => {}); // released in the meantime

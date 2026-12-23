@@ -21,12 +21,12 @@ const TAPPING = 500;
 const SOON = 100;
 const LATER = 3000;
 /**
- * Seconds after losing the watch from when iOS connects again, as soon as the watch is in reach: that can be hours later.
- * Twice as long every time the connection does not last, for a watch that does not want it.
+ * Seconds after losing the watch from when iOS connects again, the moment the watch is in reach: that can be hours later.
+ * At once the first time. Then longer every time the connection does not last, for a watch that does not want it.
  */
 const BACK = 30;
 let tries = 0;
-const comeBack = () => Math.min(EVERY, BACK * 2 ** tries++);
+const comeBack = () => (tries++ ? Math.min(EVERY, BACK * 2 ** (tries - 2)) : 1);
 
 const open = () => AppState.currentState === 'active';
 
@@ -75,7 +75,7 @@ async function everything(why: string, what: What, long: boolean) {
     const known = noted('watch');
     // From the last time everything was read: opening the app often must not put it off again and again
     const ago = isFresh() ? (Date.now() - Number(noted('synced_at'))) / 1000 : 0;
-    if (known && signedIn) await wakeIn(known, isLinked() || open() ? EVERY - ago : Math.min(EVERY - ago, comeBack()));
+    if (known && signedIn) await wakeIn(known, isLinked() ? EVERY - ago : Math.min(EVERY - ago, comeBack()));
   }
 }
 
@@ -122,15 +122,13 @@ export function syncByItself() {
   let back: ReturnType<typeof setTimeout> | undefined;
   onWatch((what) => {
     const known = noted('watch');
+    if (what === 'gone') tries = 0;
     if (open() && (what === 'gone' || what === 'dropped')) {
       clearTimeout(back);
       back = setTimeout(() => open() && !going && auto('the watch was lost', 'water'), what === 'gone' ? SOON : LATER);
       return;
     }
-    if (what === 'gone' || what === 'dropped') {
-      if (what === 'gone') tries = 0;
-      return void (known && wakeIn(known, comeBack()).catch(() => {}));
-    }
+    if (what === 'gone' || what === 'dropped') return void (known && wakeIn(known, comeBack()).catch(() => {}));
     if (what === 'awake') return auto('time for a sync, the watch said something');
     if (going) again = { why: 'water from the watch', what: 'server' };
     else auto('water from the watch', 'server');
