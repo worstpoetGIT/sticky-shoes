@@ -17,6 +17,8 @@ const SEARCH_SECONDS = 15;
 type Phase = 'off' | 'connecting' | 'busy';
 type WatchState = {
   phase: Phase;
+  /** Only connecting again or passing on water, by itself: nothing to show as a sync */
+  silent: boolean;
   message: string;
   battery: number | null;
   syncedAt: Date | null;
@@ -27,6 +29,7 @@ type WatchState = {
 };
 
 let state: WatchState = {
+  silent: false,
   phase: 'off',
   message: 'Not connected',
   battery: noted('battery') ? Number(noted('battery')) : null,
@@ -136,7 +139,8 @@ function errandOver(message: string, failed: boolean) {
 }
 
 /** Connects, reads what is new, sends changed goals, and stays connected, so that the water app can reach the phone. */
-export function syncWatch() {
+export async function syncWatch() {
+  if (state.silent) await free();
   if (state.phase !== 'off') return;
   onlyWater = false;
   void connectAndSync(false);
@@ -145,6 +149,7 @@ export function syncWatch() {
 async function connectAndSync(byItself: boolean) {
   if (state.phase !== 'off') return;
   quiet = byItself;
+  set({ silent: byItself && onlyWater && !errand });
   if (linked) {
     linked = false;
     const same = attempt;
@@ -432,7 +437,8 @@ function stop(message: string, failed: boolean) {
   letGo();
   errandOver(message, failed);
   log(failed ? `✗ ${message}` : 'Released the watch');
-  set({ phase: 'off', message });
+  // Not back in reach yet is no failed sync
+  set({ phase: 'off', message: state.silent ? 'Not connected' : message });
   if (failed && !quiet) feel.failed();
 }
 
@@ -668,6 +674,7 @@ function handle(event: CoreEvent) {
         linked = false;
         quiet = true;
         onlyWater = true;
+        set({ silent: true });
         bringWaterTogether(event.text);
       } else {
         // Before its turn: kept here now, and confirmed when the water is brought together

@@ -26,9 +26,9 @@ export const bpm = ({ low, high }: { low: number; high: number }) => (low === hi
 export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
 function SyncChip({ open }: { open: Open }) {
-  const { phase, message, syncedAt, battery } = useWatch();
-  const busy = phase !== 'off';
-  const failed = !busy && !['Synced', 'Not connected'].includes(message);
+  const { phase, silent, message, syncedAt, battery } = useWatch();
+  const busy = phase !== 'off' && !silent;
+  const failed = phase === 'off' && !['Synced', 'Not connected'].includes(message);
   const synced = syncedAt && syncedAt.toDateString() === new Date().toDateString() ? `Synced ${clock(syncedAt)}` : 'Sync watch';
   return (
     <Touch name="Sync the watch" onPress={() => (busy ? open('watch') : syncWatch())} radius={16} style={styles.chip}>
