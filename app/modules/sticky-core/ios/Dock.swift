@@ -16,18 +16,19 @@ import UIKit
 
 /// The same drawings as in src/icons.tsx
 enum DockIcon: Int, CaseIterable {
-  case rings, chart, gear
+  case rings, chart, target, gear
 
-  static let names = ["Today", "History", "Settings"]
+  static let names = ["Today", "History", "Goals", "Settings"]
   static let red = UIColor(red: 1.000, green: 0.176, blue: 0.176, alpha: 1)
-  static let yellow = UIColor(red: 1.000, green: 0.867, blue: 0.176, alpha: 1)
+  static let leaf = UIColor(red: 0.149, green: 0.600, blue: 0.149, alpha: 1)
   static let blue = UIColor(red: 0.078, green: 0.529, blue: 1.000, alpha: 1)
+  static let gold = UIColor(red: 0.945, green: 0.769, blue: 0.212, alpha: 1)
   static let green = UIColor(red: 0.204, green: 0.878, blue: 0.478, alpha: 1)
 
   /// In white, or in its colours
   func draw(in rect: CGRect, coloured: Bool) {
     guard let context = UIGraphicsGetCurrentContext() else { return }
-    let side: CGFloat = self == .rings ? 32 : 24
+    let side: CGFloat = self == .rings ? 32 : self == .target ? 282 : 24
     context.saveGState()
     context.translateBy(x: rect.minX, y: rect.minY)
     context.scaleBy(x: rect.width / side, y: rect.height / side)
@@ -48,7 +49,7 @@ enum DockIcon: Int, CaseIterable {
     }
     switch self {
     case .rings:
-      for (radius, colour) in [(12.6, DockIcon.red), (8.4, DockIcon.yellow), (4.2, DockIcon.blue)] {
+      for (radius, colour) in [(12.6, DockIcon.red), (8.4, DockIcon.leaf), (4.2, DockIcon.blue)] {
         // Three quarters of a circle, open at the bottom
         line(UIBezierPath(arcCenter: CGPoint(x: 16, y: 16), radius: radius, startAngle: .pi * 0.75, endAngle: .pi * 2.25, clockwise: true), colour, 2.9)
       }
@@ -58,6 +59,38 @@ enum DockIcon: Int, CaseIterable {
       }
       line(through([(3, 11.5), (9, 6.5), (13, 9.5), (20, 3.5)]), DockIcon.red, 2.2)
       line(through([(15.5, 3), (20.5, 3), (20.5, 8)]), DockIcon.red, 2.2)
+    case .target:
+      // It has more lines than the others, so it is a little bigger
+      context.translateBy(x: 141, y: 141)
+      context.scaleBy(x: 1.1, y: 1.1)
+      context.translateBy(x: -175, y: -177)
+      func oval(_ rx: CGFloat, _ ry: CGFloat) -> UIBezierPath {
+        let path = UIBezierPath(ovalIn: CGRect(x: -rx, y: -ry, width: 2 * rx, height: 2 * ry))
+        path.apply(CGAffineTransform(translationX: 181, y: 180).rotated(by: 4 * .pi / 180))
+        return path
+      }
+      line(oval(60, 87), DockIcon.gold, 11)
+      (coloured ? DockIcon.gold : .white).setFill()
+      let ring = oval(43, 67)
+      ring.append(oval(24, 42))
+      ring.usesEvenOddFillRule = true
+      ring.fill()
+      oval(13, 22).fill()
+      let rim = UIBezierPath()
+      rim.move(to: CGPoint(x: 190, y: 93))
+      rim.addCurve(to: CGPoint(x: 262, y: 180), controlPoint1: CGPoint(x: 234, y: 92), controlPoint2: CGPoint(x: 263, y: 128))
+      rim.addCurve(to: CGPoint(x: 176, y: 267), controlPoint1: CGPoint(x: 261, y: 232), controlPoint2: CGPoint(x: 226, y: 268))
+      line(rim, DockIcon.gold, 11)
+      line(through([(178, 173), (58, 138)]), DockIcon.gold, 11)
+      line(through([(90, 148), (82, 122), (48, 115), (58, 138), (40, 155), (70, 164), (90, 148)]), DockIcon.gold, 11)
+      for leg in [[(150, 266), (140, 290)], [(199, 268), (209, 310)], [(232, 256), (248, 286)]] as [[(CGFloat, CGFloat)]] {
+        line(through(leg), DockIcon.gold, 13)
+      }
+      let rays: [[(CGFloat, CGFloat)]] = [
+        [(113, 62), (131, 81)], [(190, 42), (192, 68)], [(277, 61), (260, 81)],
+        [(310, 120), (281, 127)], [(283, 187), (310, 191)], [(273, 242), (300, 259)],
+      ]
+      for ray in rays { line(through(ray), DockIcon.gold, 11) }
     case .gear:
       var points: [(CGFloat, CGFloat)] = []
       for tooth in 0..<8 {
@@ -268,6 +301,8 @@ final class Dock: UIView {
   }
   /// The glass that all icons lie on
   var track = Track.clear { didSet { if track != oldValue { showTrack() } } }
+  /// How much #000000 is in the glass: 0 is plain glass, at 1 nothing shines through
+  var black = 0.6 { didSet { if black != oldValue { showTrack() } } }
   private let control = LensControl()
   private let glass = UIVisualEffectView()
 
@@ -290,6 +325,7 @@ final class Dock: UIView {
     } else {
       let effect = UIGlassEffect(style: track == .clear ? .clear : .regular)
       effect.isInteractive = true
+      effect.tintColor = UIColor.black.withAlphaComponent(black)
       glass.effect = effect
       glass.contentView.addSubview(control)
     }

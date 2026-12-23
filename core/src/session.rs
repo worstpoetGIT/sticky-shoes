@@ -94,6 +94,8 @@ pub enum Event {
     /// The watch's answer to a goal: `None` when it stayed silent
     GoalAnswered { goal: Goal, code: Option<u64> },
     GoalsDone,
+    /// The watch's answer to who wears it: `None` when it stayed silent
+    PersonAnswered(Option<u64>),
     /// A goal the watch reported, for example after a change on the watch
     WatchGoal { goal: Goal, value: u64 },
     Nights(Vec<Night>),
@@ -170,6 +172,7 @@ enum Stage {
     Count,
     Samples { index: u64, count: u64, found: Vec<Sample> },
     Goal { sent: Goal, rest: VecDeque<(Goal, u32)> },
+    Person,
     FileOpen { why: Reading },
     FileInfo { why: Reading, id: u8, size: usize },
     FileBlock { why: Reading, file: File, asked: usize, found: Vec<u8> },
@@ -241,6 +244,11 @@ impl Session {
             }
         }
         out
+    }
+
+    /// Tell the watch who wears it. Only once `Ready`.
+    pub fn tell_person(&mut self, person: health::Person) -> Output {
+        self.begin(Stage::Person, health::SERVICE, health::PERSON, health::person_request(person))
     }
 
     /// Ask for the nights between two Unix times. Only once `Ready`, like the ones below.
@@ -316,6 +324,10 @@ impl Session {
                 self.settle(&mut out, Event::AppAnswered(None));
                 Ok(())
             }
+            Stage::Person => {
+                self.settle(&mut out, Event::PersonAnswered(None));
+                Ok(())
+            }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
             Stage::Beats { .. } => self.after_beats(&mut out),
             Stage::FileOpen { .. }
@@ -384,6 +396,7 @@ impl Session {
             Stage::Totals { .. } => "today's totals",
             Stage::Count | Stage::Samples { .. } => "health records",
             Stage::Goal { .. } => "goal",
+            Stage::Person => "person",
             Stage::FileOpen { why: Reading::Stress }
             | Stage::FileInfo { why: Reading::Stress, .. }
             | Stage::FileBlock { why: Reading::Stress, .. } => "stress",
@@ -411,6 +424,7 @@ impl Session {
             Stage::Count => (health::SERVICE, health::SAMPLE_COUNT),
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
             Stage::Goal { .. } => (goals::SERVICE, goals::CONFIG),
+            Stage::Person => (health::SERVICE, health::PERSON),
             Stage::FileOpen { .. } => (files::SERVICE, files::OPEN),
             Stage::FileInfo { .. } => (files::SERVICE, files::INFO),
             Stage::FileBlock { .. } => (files::SERVICE, files::BLOCK),
@@ -617,7 +631,12 @@ impl Session {
         if let Some(code) = code
             && !matches!(
                 stage,
-                Stage::Chain(..) | Stage::Negotiate | Stage::Goal { .. } | Stage::Workout { .. } | Stage::Beats { .. }
+                Stage::Chain(..)
+                    | Stage::Negotiate
+                    | Stage::Goal { .. }
+                    | Stage::Person
+                    | Stage::Workout { .. }
+                    | Stage::Beats { .. }
             )
         {
             self.stage = stage;
@@ -717,6 +736,10 @@ impl Session {
                 out.events.push(Event::GoalAnswered { goal: sent, code });
                 out.events.extend(goals::read(&reply).into_iter().map(|(goal, value)| Event::WatchGoal { goal, value }));
                 self.next_goal(out, rest)
+            }
+            Stage::Person => {
+                self.settle(out, Event::PersonAnswered(reply.int(0x7F).or(Some(SUCCESS))));
+                Ok(())
             }
             Stage::FileOpen { why } => match files::opened(&reply) {
                 Some((id, size)) if size > 0 => {

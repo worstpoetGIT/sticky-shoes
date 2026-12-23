@@ -12,6 +12,7 @@ export type CoreEvent =
   | { is: 'samples'; samples: Sample[] }
   | { is: 'rings'; supported: boolean; capabilities: string }
   | { is: 'goal_answer'; goal: GoalName; code: number | null }
+  | { is: 'person_answer'; code: number | null }
   | { is: 'watch_goal'; goal: GoalName; value: number }
   | { is: 'nights'; nights: WatchNight[] }
   /** Unix time in seconds, and 1 to 99 */
@@ -67,6 +68,9 @@ export type WatchWorkout = {
   route_missing: boolean;
 };
 
+/** In centimetres, kilos and years. The watch needs them for metres and calories. */
+export type Wearer = { height: number; weight: number; age: number; female: boolean };
+
 export type WatchApp = { package: string; name: string; version: string };
 
 export type Output = { frames: string[]; events: CoreEvent[]; timeout: number | null };
@@ -92,6 +96,7 @@ type Request =
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }
   | { do: 'tell_app'; message: string }
+  | ({ do: 'person' } & Wearer)
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };
 
 /** How a session stands. Times are in seconds since 1970, see core/src/trip.rs. */

@@ -1,13 +1,20 @@
+import { Canvas, Group, Path as Line } from '@shopify/react-native-skia';
 import { useEffect } from 'react';
-import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Easing, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path } from 'react-native-svg';
+import { laps } from './calc';
 import { color } from './theme';
 
+/** One colour from start to end, and a more vibrant one for what is beyond the goal. The same in Widgets.swift. */
 const RINGS = [
-  { full: color.red, dim: '#4a1010' },
-  { full: color.yellow, dim: '#4a400c' },
-  { full: color.blue, dim: '#0d2b52' },
+  { shades: ['#c4161c', '#ff2424'], track: '#360d0f' },
+  { shades: [color.leaf, '#2fe62f'], track: '#0c2a0c' },
+  { shades: [color.blue, '#00b4ff'], track: '#0a2142' },
 ];
+/** Dark in front of a ring that lies on another, as a share of the ring */
+const SHADOW = 0.02;
+const QUARTER = Math.PI / 2;
 const SIGNS = [
   <Path key="move" d="M0-8C4-3 7 0 6 4C5 8-5 8-6 4C-7 0-3-1-2-4C0-2 1-2 0-8Z" fill="#000" />,
   <G key="exercise" stroke="#000" strokeWidth={2.2} fill="none" strokeLinecap="round">
@@ -20,47 +27,62 @@ const SIGNS = [
   </G>,
 ];
 
-const MovingPath = Animated.createAnimatedComponent(Path);
-
-/** Fills up to where it should be, from where it was */
-function Filling({ d, length, part, stroke }: { d: string; length: number; part: number; stroke: string }) {
-  const filled = useSharedValue(0);
-  useEffect(() => {
-    filled.value = withTiming(Math.min(part, 1), { duration: 900, easing: Easing.out(Easing.cubic) });
-  }, [part]);
-  const props = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - filled.value) }));
-  // The gap is longer than the arc, so that the round end of the next dash stays out of sight
-  return <MovingPath d={d} stroke={stroke} strokeDasharray={[length, length * 2]} animatedProps={props} />;
+/** One time round. `filled` is the whole of it, and `lap` how many rings lie under this one. */
+function Lap({ path, width, shades, lap, filled }: { path: string; width: number; shades: string[]; lap: number; filled: SharedValue<number> }) {
+  const end = useDerivedValue(() => Math.min(1, Math.max(0, filled.value - lap)));
+  const front = useDerivedValue(() => Math.min(1, end.value + SHADOW));
+  // Nothing yet: not even the round end
+  const there = useDerivedValue(() => (end.value > 0 ? 1 : 0));
+  return (
+    <Group opacity={there}>
+      {lap > 0 && <Line path={path} end={front} style="stroke" strokeWidth={width} strokeCap="round" color="rgba(0,0,0,0.5)" />}
+      <Line path={path} end={end} style="stroke" strokeWidth={width} strokeCap="round" color={shades[Math.min(lap, 1)]} />
+    </Group>
+  );
 }
 
-/** Move, exercise and stand as three open arcs. 1 is a reached goal. */
+function Ring({ part, still, ...rest }: { part: number; still: boolean; path: string; width: number; shades: string[] }) {
+  const filled = useSharedValue(still ? part : 0);
+  useEffect(() => {
+    // Fills up to where it should be, from where it was
+    filled.value = still ? part : withTiming(part, { duration: 900, easing: Easing.out(Easing.cubic) });
+  }, [part, still]);
+  return laps(part).map((_, lap) => <Lap key={lap} lap={lap} filled={filled} {...rest} />);
+}
+
+/** Move, exercise and stand as three open arcs. 1 is a reached goal, and what is beyond it goes round again on top. */
 export function Rings({ size, parts, signs = false }: { size: number; parts: number[]; signs?: boolean }) {
   const width = size * (signs ? 0.095 : 0.118);
-  const step = width * 1.14;
   const middle = size / 2;
-  const point = (radius: number, degrees: number) => {
-    const angle = (degrees * Math.PI) / 180;
-    return [middle + radius * Math.sin(angle), middle - radius * Math.cos(angle)];
-  };
-  const arc = (radius: number, part: number) => {
-    const turn = 270 * Math.min(part, 1);
-    return `M${point(radius, 225).join(' ')}A${radius} ${radius} 0 ${turn > 180 ? 1 : 0} 1 ${point(radius, 225 + turn).join(' ')}`;
+  const radiusOf = (index: number) => middle - width / 2 - (signs ? 2 : 0) - index * width * 1.14;
+  // Open to the right, and then turned a quarter
+  const arc = (radius: number) => {
+    const away = radius * Math.SQRT1_2;
+    return `M${middle + away} ${middle + away}A${radius} ${radius} 0 1 1 ${middle + away} ${middle - away}`;
   };
   return (
-    <Svg width={size} height={size} fill="none" strokeWidth={width} strokeLinecap="round">
-      {RINGS.map(({ full, dim }, index) => {
-        const radius = middle - width / 2 - (signs ? 2 : 0) - index * step;
-        const [x, y] = point(radius, 225);
-        return (
-          <G key={full}>
-            <Path d={arc(radius, 1)} stroke={dim} />
-            {parts[index] > 0.005 && (signs
-              ? <Filling d={arc(radius, 1)} length={1.5 * Math.PI * radius} part={parts[index]} stroke={full} />
-              : <Path d={arc(radius, parts[index])} stroke={full} />)}
-            {signs && parts[index] > 0.005 && <G transform={`translate(${x} ${y}) scale(${width / 27})`}>{SIGNS[index]}</G>}
-          </G>
-        );
-      })}
-    </Svg>
+    <View style={{ width: size, height: size }}>
+      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Group origin={{ x: middle, y: middle }} transform={[{ rotate: QUARTER }]}>
+          {RINGS.map(({ shades, track }, index) => {
+            const path = arc(radiusOf(index));
+            return (
+              <Group key={track}>
+                <Line path={path} style="stroke" strokeWidth={width} strokeCap="round" color={track} />
+                {parts[index] > 0.005 && <Ring part={parts[index]} still={!signs} path={path} width={width} shades={shades} />}
+              </Group>
+            );
+          })}
+        </Group>
+      </Canvas>
+      {signs && (
+        <Svg width={size} height={size} pointerEvents="none">
+          {RINGS.map(({ track }, index) => {
+            const away = radiusOf(index) * Math.SQRT1_2;
+            return parts[index] > 0.005 && <G key={track} transform={`translate(${middle - away} ${middle + away}) scale(${width / 27})`}>{SIGNS[index]}</G>;
+          })}
+        </Svg>
+      )}
+    </View>
   );
 }

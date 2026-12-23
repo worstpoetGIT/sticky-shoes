@@ -1,6 +1,6 @@
 import UIKit
 
-// Shows the glass footer over cards like those of the app, to look at it on a simulator. TRACK: none, clear or regular.
+// Shows the glass footer over cards like those of the app, to look at it on a simulator. TRACK: none, clear or regular. BLACK: 0 to 1.
 @main
 final class Preview: UIResponder, UIApplicationDelegate {
   var window: UIWindow?
@@ -22,13 +22,14 @@ final class Page: UIViewController {
     overrideUserInterfaceStyle = .dark
     view.backgroundColor = .black
     view.addSubview(scroll)
-    let track = ProcessInfo.processInfo.environment["TRACK"] ?? "regular"
-    dock.track = Dock.Track(rawValue: track) ?? .regular
+    let track = ProcessInfo.processInfo.environment["TRACK"] ?? "clear"
+    dock.track = Dock.Track(rawValue: track) ?? .clear
+    if let black = ProcessInfo.processInfo.environment["BLACK"].flatMap(Double.init) { dock.black = black }
     dock.accessibilityIdentifier = "dock"
     view.addSubview(dock)
     let rows: [(String, String, UIColor)] = [
       ("Steps", "9,337", .systemGreen), ("Water", "1,500 ml", .systemBlue), ("Sleep", "5 h 43 min", .systemPurple),
-      ("Calories", "288 kcal", .systemRed), ("Exercise", "62 min", .systemYellow), ("Heart", "64 bpm", .systemPink),
+      ("Calories", "288 kcal", .systemRed), ("Exercise", "62 min", UIColor(red: 0.149, green: 0.6, blue: 0.149, alpha: 1)), ("Heart", "64 bpm", .systemPink),
       ("Distance", "9.8 km", .systemTeal), ("Stand", "9 h", .systemOrange), ("Oxygen", "97 %", .systemCyan), ("Weight", "Target", .systemMint),
     ]
     for (index, row) in rows.enumerated() {
@@ -49,6 +50,6 @@ final class Page: UIViewController {
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
     scroll.frame = view.bounds
-    dock.frame = CGRect(x: 16, y: view.bounds.height - 34 - 62, width: 66 * 3 + 8, height: 62)
+    dock.frame = CGRect(x: 16, y: view.bounds.height - 34 - 62, width: 66 * CGFloat(DockIcon.allCases.count) + 8, height: 62)
   }
 }

@@ -95,10 +95,11 @@ private struct Arc: Shape {
 private struct ArcRings: View {
   let parts: [Double]
   let width: Double
-  private static let rings: [(radius: Double, full: Color, dim: Color)] = [
-    (0.2, Color(hex: 0xff1a2e), Color(hex: 0x5a0711)),
-    (0.147, Color(hex: 0xffe000), Color(hex: 0x544700)),
-    (0.094, Color(hex: 0x007dff), Color(hex: 0x00295c)),
+  /// One colour from start to end, and a more vibrant one for what is beyond the goal. As in Rings.tsx, in the wide colours of the screen.
+  private static let rings: [(radius: Double, full: Color, beyond: Color, track: Color)] = [
+    (0.2, Color(hex: 0xc4161c), Color(hex: 0xff1a1a), Color(web: 0x360d0f)),
+    (0.147, Color(web: 0x269926), Color(hex: 0x2fe62f), Color(web: 0x0c2a0c)),
+    (0.094, Color(hex: 0x007dff), Color(hex: 0x00b4ff), Color(web: 0x0a2142)),
   ]
 
   var body: some View {
@@ -107,8 +108,18 @@ private struct ArcRings: View {
         let ring = ArcRings.rings[index]
         let part = index < parts.count ? parts[index] : 0
         let line = StrokeStyle(lineWidth: 0.043 * width, lineCap: .round)
-        Arc(radius: ring.radius, part: 1).stroke(ring.dim, style: line)
-        if part > 0.005 { Arc(radius: ring.radius, part: part).stroke(ring.full, style: line).widgetAccentable() }
+        // The same as laps() and Rings.tsx: a goal reached more than once goes round again on top
+        let known = min(max(part, 0), 9)
+        let whole = max(1, Int(known + 0.005))
+        let rest = known - Double(whole)
+        Arc(radius: ring.radius, part: 1).stroke(ring.track, style: line)
+        if part > 0.005 {
+          Arc(radius: ring.radius, part: min(known, 1)).stroke(whole > 1 ? ring.beyond : ring.full, style: line).widgetAccentable()
+          if rest > 0.005 {
+            Arc(radius: ring.radius, part: min(1, rest + 0.02)).stroke(Color.black.opacity(0.5), style: line)
+            Arc(radius: ring.radius, part: rest).stroke(ring.beyond, style: line).widgetAccentable()
+          }
+        }
       }
     }
   }

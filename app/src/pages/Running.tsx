@@ -81,7 +81,7 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
       </Card>
       <View style={styles.buttons}>
         <Touch radius={30} onPress={() => (status.paused ? resume() : pause())} style={styles.button}>
-          <Text style={[styles.buttonText, { color: status.paused ? color.green : color.yellow }]}>{status.paused ? 'Resume' : 'Pause'}</Text>
+          <Text style={[styles.buttonText, { color: status.paused ? color.green : color.orange }]}>{status.paused ? 'Resume' : 'Pause'}</Text>
         </Touch>
         <Touch radius={30} onPress={finish} style={styles.button}><Text style={[styles.buttonText, { color: color.red }]}>Stop</Text></Touch>
       </View>
@@ -94,13 +94,13 @@ const styles = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   state: { color: color.soft, fontSize: 15, fontWeight: '600' },
   clock: { color: color.text, fontSize: 62, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
-  paused: { color: color.yellow },
+  paused: { color: color.orange },
   facts: { flexDirection: 'row' },
   fact: { flex: 1, paddingRight: 6 },
   value: { color: color.text, fontSize: 25, fontWeight: '700', fontVariant: ['tabular-nums'] },
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   problem: { color: color.red, fontSize: 14, marginHorizontal: 4 },
-  warning: { color: color.yellow, fontSize: 14, marginHorizontal: 4 },
+  warning: { color: color.orange, fontSize: 14, marginHorizontal: 4 },
   buttons: { flexDirection: 'row', gap: 10 },
   button: { flex: 1, height: 60, borderRadius: 30, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 19, fontWeight: '700' },

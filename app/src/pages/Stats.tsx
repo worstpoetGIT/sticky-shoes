@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { span } from '../activities';
 import { Bars } from '../Bars';
-import { average, dayStart, moveDay, sum } from '../calc';
+import { average, dayStart, moveDay, sum, wokeUp } from '../calc';
 import { sleepOf, useData } from '../data';
 import { METRICS, PERIODS, barsOf, goalOf, show, valueOf, type Period } from '../metrics';
 import { Night, STAGES, minutesIn } from '../Night';
@@ -89,7 +89,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
       <Card>
         <View style={styles.between}>
           <Label>{period === 'Day' ? 'Goal' : 'Goal, average day'}</Label>
-          <Button small title="Edit" onPress={() => open('settings')} style={styles.edit} />
+          <Button small title="Edit" onPress={() => open('goals')} style={styles.edit} />
         </View>
         {goal > 0 ? (
           <>
@@ -110,7 +110,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
                 const minutes = minutesIn(night, kinds);
                 return <Fact key={name} name={`${name} sleep`} tint={own} value={`${span(minutes)} · ${Math.round((100 * minutes) / Math.max(1, night.asleep))}%`} />;
               })}
-              <Fact name="Woke up" tint={color.orange} value={`${times(night.stages.filter(([kind]) => kind === 4).length)} · ${span(minutesIn(night, [4]))}`} />
+              <Fact name="Woke up" tint={color.orange} value={`${times(wokeUp(night.stages).count)} · ${span(wokeUp(night.stages).minutes)}`} />
               {night.heart ? <Fact name="Heart rate" value={`${night.heart} bpm`} /> : null}
               {night.oxygen ? <Fact name="Blood oxygen" value={`${night.oxygen}%`} /> : null}
               {night.breaths ? <Fact name="Breathing" value={`${night.breaths} a minute`} /> : null}

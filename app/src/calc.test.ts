@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, calorieScale, goalsFor, hoursStood, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute, daysToRead } from './calc.ts';
+import { average, calorieScale, goalsFor, hoursStood, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute, daysToRead, laps, newest, wearerOf, wokeUp } from './calc.ts';
 
 test('days cross months, years and the change of the clocks', () => {
   assert.equal(moveDay('2026-12-31', 1), '2027-01-01');
@@ -63,4 +63,33 @@ test('a saved day is never asked for again', () => {
   assert.deepEqual(daysToRead('2026-12-25', days, '2026-12-22', 45), ['2026-12-25', '2026-12-24', '2026-12-23', '2026-12-22']);
   // A new phone: what the server has is skipped
   assert.deepEqual(daysToRead('2026-12-23', days, null, 5), ['2026-12-23', '2026-12-22', '2026-12-19']);
+});
+
+test('falling asleep is no waking up', () => {
+  assert.deepEqual(wokeUp([[4, 5], [1, 20], [4, 2], [3, 40], [4, 10], [1, 30]]), { count: 2, minutes: 12 });
+  assert.deepEqual(wokeUp([[1, 20], [4, 3], [2, 10]]), { count: 1, minutes: 3 });
+  assert.deepEqual(wokeUp([[4, 5]]), { count: 0, minutes: 0 });
+});
+
+test('the watch only hears of a complete person', () => {
+  const person = { born: 1986, height: 180, weight: 80.4, sex: 'male' as const };
+  assert.deepEqual(wearerOf(person, 2026), { height: 180, weight: 80, age: 40, female: false });
+  assert.equal(wearerOf({ ...person, sex: '' }, 2026), null);
+  assert.equal(wearerOf({ ...person, height: 0 }, 2026), null);
+});
+
+test('steps taken while reading are counted', () => {
+  const totals = { steps: 4000, calories: 170, distance: 3000 };
+  assert.deepEqual(newest(totals, { steps: 4016, distance: 3012 }), { steps: 4016, calories: 170, distance: 3012 });
+  assert.deepEqual(newest(totals, { steps: 900, distance: null }), totals);
+});
+
+test('a goal reached more than once goes round again', () => {
+  assert.deepEqual(laps(0.4), [0.4]);
+  assert.deepEqual(laps(1), [1]);
+  assert.deepEqual(laps(1.25), [1, 0.25]);
+  assert.deepEqual(laps(2), [1, 1]);
+  assert.deepEqual(laps(2.5), [1, 1, 0.5]);
+  assert.equal(laps(0.998).length, 1);
+  assert.equal(laps(500).length, 9);
 });

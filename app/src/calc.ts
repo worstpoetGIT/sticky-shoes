@@ -82,10 +82,32 @@ export function calorieScale(minuteSum: number | null, total: number): number | 
   return [1, 0.001].find((scale) => Math.abs((minuteSum * scale) / total - 1) < 0.25) ?? null;
 }
 
+/** What the watch must know to turn steps into metres and calories. Null until the profile is filled in. */
+export function wearerOf({ born, height, weight, sex }: Profile, year: number) {
+  const wearer = { height: Math.round(height), weight: Math.round(weight), age: year - born, female: sex === 'female' };
+  const known = born && sex && [wearer.height, wearer.weight, wearer.age].every((value) => value > 0 && value < 256);
+  return known ? wearer : null;
+}
+
+/** The minutes are read a moment after the totals, so someone who is walking has already done more in them */
+export const newest = <T extends { steps: number; distance: number }>(totals: T, counted: { steps: number | null; distance: number | null }): T => ({
+  ...totals,
+  steps: Math.max(totals.steps, counted.steps ?? 0),
+  distance: Math.max(totals.distance, counted.distance ?? 0),
+});
+
 /** Calories burned at rest in a whole day (Mifflin-St Jeor). Null until the profile is filled in. */
 export function restingCalories({ born, height, weight, sex }: Profile, year: number): number | null {
   if (!born || !height || !weight || !sex) return null;
   return Math.round(10 * weight + 6.25 * height - 5 * (year - born) + (sex === 'male' ? 5 : -161));
+}
+
+/** A goal reached more than once: every time round is a ring of its own on the one before. Of 2.4 that is 1, 1 and 0.4. */
+export function laps(part: number) {
+  const known = Math.min(Math.max(part, 0), 9);
+  const whole = Math.max(1, Math.floor(known + 0.005));
+  const rest = known - whole;
+  return [...Array.from({ length: whole }, () => Math.min(known, 1)), ...(rest > 0.005 ? [rest] : [])];
 }
 
 /** A day from before any goal was set has none of its own */
@@ -138,4 +160,11 @@ export function climbOf(heights: number[]) {
     } else if (high < low) low = high;
   }
   return total;
+}
+
+/** Times and minutes awake as the watch counts them: falling asleep in the beginning is no waking up */
+export function wokeUp(stages: [number, number][]) {
+  const asleep = stages.findIndex(([kind]) => kind !== 4);
+  const awake = asleep < 0 ? [] : stages.slice(asleep).filter(([kind]) => kind === 4);
+  return { count: awake.length, minutes: awake.reduce((total, [, minutes]) => total + minutes, 0) };
 }

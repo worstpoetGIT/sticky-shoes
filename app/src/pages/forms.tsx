@@ -1,4 +1,4 @@
-// The fields of Settings, which someone new also gets one after the other
+// The fields of Goals and Settings, which someone new also gets one after the other
 import { StyleSheet, Text, View } from 'react-native';
 import type { Profile, RingGoals } from '../calc';
 import { useData, type Settings } from '../data';
@@ -17,7 +17,7 @@ const SEXES = ['Female', 'Male'] as const;
 
 const RING_GOALS: { key: keyof RingGoals; name: string; unit: string; step: number; most: number; tint: string }[] = [
   { key: 'move', name: 'Move', unit: 'kcal', step: 10, most: 5000, tint: color.red },
-  { key: 'exercise', name: 'Exercise', unit: 'min', step: 5, most: 600, tint: color.yellow },
+  { key: 'exercise', name: 'Exercise', unit: 'min', step: 5, most: 600, tint: color.leaf },
   { key: 'stand', name: 'Stand', unit: 'h', step: 1, most: 24, tint: color.blue },
   { key: 'steps', name: 'Steps', unit: '', step: 500, most: 99_999, tint: color.green },
 ];

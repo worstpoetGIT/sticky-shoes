@@ -71,7 +71,7 @@ export function streaksOf({ days, sleep, water, activity, settings, today }: Dat
     // Without a goal, any glass will do
     make('water', 'Water', 'water', color.blue, (day) => (drunk.get(day) ?? 0) >= Math.max(1, settings.water)),
     ...(asked('move') ? [make('move', 'Move', 'flame', color.red, ring('move', 'calories'))] : []),
-    ...(asked('exercise') ? [make('exercise', 'Exercise', 'run', color.yellow, ring('exercise', 'exercise'))] : []),
+    ...(asked('exercise') ? [make('exercise', 'Exercise', 'run', color.leaf, ring('exercise', 'exercise'))] : []),
     ...(asked('stand') ? [make('stand', 'Stand', 'stand', color.blue, ring('stand', 'stand'))] : []),
     ...(settings.sleep ? [make('sleep', 'Sleep', 'sleep', color.purple, (day) => reached(day, slept.get(day), settings.sleep * 60))] : []),
     make('outdoor', 'Outdoor', 'mountain', color.green, did((type) => !!ACTIVITIES[type]?.outdoor)),

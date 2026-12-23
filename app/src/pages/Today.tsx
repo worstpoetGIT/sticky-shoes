@@ -32,7 +32,7 @@ function SyncChip({ open }: { open: Open }) {
   const synced = syncedAt && syncedAt.toDateString() === new Date().toDateString() ? `Synced ${clock(syncedAt)}` : 'Sync watch';
   return (
     <Touch name="Sync the watch" onPress={() => (busy ? open('watch') : syncWatch())} radius={16} style={styles.chip}>
-      <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.yellow : syncedAt ? color.green : color.off }]} />
+      <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.orange : syncedAt ? color.green : color.off }]} />
       <Text numberOfLines={1} style={styles.chipText}>{busy ? message : failed ? 'Not synced' : synced}</Text>
       {battery !== null && (
         <View style={styles.battery} accessible accessibilityLabel={`Watch battery ${battery}%`}>
@@ -70,7 +70,7 @@ export function Burned() {
           {left !== null && part(left <= 0 ? 'Burned more than eaten' : 'Eaten more than burned', number(Math.abs(left)), left <= 0 ? color.green : color.dim)}
         </View>
       )}
-      {resting === null && <Text style={styles.small}>Fill in About you in Settings to see what your body burns at rest.</Text>}
+      {resting === null && <Text style={styles.small}>Fill in About you in Goals to see what your body burns at rest.</Text>}
       {explained && (
         <Animated.View entering={FadeIn.duration(200)} style={styles.steps}>
           <Text style={styles.small}>Moving: {number(moving)} kcal, counted by your watch from your steps and heart rate.</Text>
@@ -101,7 +101,7 @@ function TargetCard({ open }: { open: Open }) {
     </View>
   );
   return (
-    <Touch name="Target weight" radius={22} onPress={() => open('settings')} style={styles.target}>
+    <Touch name="Target weight" radius={22} onPress={() => open('goals')} style={styles.target}>
       <CardTitle shape="flame" tint={color.green}>Target weight, {data.settings.target.weight} kg</CardTitle>
       <View style={styles.pair}>
         {part(left > 0 ? 'Still to burn by moving' : 'Burned enough by moving', left > 0 ? number(left) : '✓', `of ${number(plan.move)} kcal`, left > 0 ? color.red : color.green)}
@@ -115,7 +115,7 @@ function TargetCard({ open }: { open: Open }) {
   );
 }
 
-const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.yellow, High: color.orange };
+const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.orange, High: color.red };
 
 /** The newest score of the watch, and what the day was like */
 function StressCard() {
@@ -200,7 +200,7 @@ export function Today({ open }: { open: Open }) {
   }, [data]);
   const rings = [
     { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: '' },
-    { name: 'Exercise', tint: color.yellow, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
+    { name: 'Exercise', tint: color.leaf, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
     { name: 'Stand', tint: color.blue, value: day?.stand, goal: goals.stand, unit: 'h', about: '≈' },
   ];
   const problem = phase === 'off' && !['Synced', 'Not connected'].includes(message);

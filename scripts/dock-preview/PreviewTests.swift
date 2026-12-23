@@ -2,9 +2,9 @@ import XCTest
 
 final class PreviewTests: XCTestCase {
   func testShow() {
-    for track in ["regular", "clear", "none"] {
+    for black in ["0", "0.3", "0.6"] {
       let app = XCUIApplication()
-      app.launchEnvironment["TRACK"] = track
+      app.launchEnvironment["BLACK"] = black
       app.launch()
       sleep(1)
       let screen = app.windows.firstMatch

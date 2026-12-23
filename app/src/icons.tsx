@@ -25,7 +25,7 @@ const gear = `M${Array.from({ length: 8 }, (_, tooth) =>
 export const RingsIcon = () => (
   <Svg width={32} height={32} viewBox="0 0 32 32" fill="none" strokeWidth={2.9} strokeLinecap="round">
     <Path d={arc(12.6)} stroke={color.red} />
-    <Path d={arc(8.4)} stroke={color.yellow} />
+    <Path d={arc(8.4)} stroke={color.leaf} />
     <Path d={arc(4.2)} stroke={color.blue} />
   </Svg>
 );
@@ -34,6 +34,23 @@ export const ChartIcon = () => (
   <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
     <Path d="M4.5 20.5V17M10 20.5V14.5M15.5 20.5V15.5M21 20.5V11.5" stroke={color.green} strokeWidth={3} />
     <Path d="M3 11.5L9 6.5L13 9.5L20 3.5M15.5 3H20.5V8" stroke={color.red} strokeWidth={2.2} />
+  </Svg>
+);
+
+const oval = (rx: number, ry: number) => `M${-rx} 0A${rx} ${ry} 0 1 1 ${rx} 0A${rx} ${ry} 0 1 1 ${-rx} 0Z`;
+
+/** A target on legs with an arrow in it, after a picture. The same numbers are in Dock.swift. */
+export const TargetIcon = () => (
+  <Svg width={33} height={33} viewBox="34 36 282 282" fill="none" stroke="#f1c436" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round">
+    <G transform="translate(181 180) rotate(4)">
+      <Path d={oval(60, 87)} />
+      <Path d={oval(43, 67) + oval(24, 42)} fill="#f1c436" fillRule="evenodd" stroke="none" />
+      <Path d={oval(13, 22)} fill="#f1c436" stroke="none" />
+    </G>
+    <Path d="M190 93C234 92 263 128 262 180C261 232 226 268 176 267" />
+    <Path d="M178 173L90 148M90 148L82 122L48 115L58 138L40 155L70 164L90 148M58 138L90 148" />
+    <Path d="M150 266L140 290M199 268L209 310M232 256L248 286" strokeWidth={13} />
+    <Path d="M113 62L131 81M190 42L192 68M277 61L260 81M310 120L281 127M283 187L310 191M273 242L300 259" />
   </Svg>
 );
 

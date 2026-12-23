@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::apps::Package;
 use crate::goals::Goal;
-use crate::health::Sample;
+use crate::health::{Person, Sample};
 use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
 use crate::sleep::Night;
 use crate::trip::{Fix, Trip};
@@ -127,6 +127,14 @@ fn call(request: &[u8]) -> Value {
             }
             _ => error("no times"),
         },
+        "person" => {
+            let byte = |name: &str| u8::try_from(number(name)?).ok().filter(|&value| value > 0);
+            let person = || {
+                let (height, weight, age) = (byte("height")?, byte("weight")?, byte("age")?);
+                Some(Person { height, weight, age, female: request["female"].as_bool()? })
+            };
+            person().map_or_else(|| error("incomplete person"), |person| output(session.tell_person(person)))
+        }
         "ping_app" => output(session.ping_app()),
         "tell_app" => match request["message"].as_str() {
             Some(message) => output(session.tell_app(message)),
@@ -188,6 +196,7 @@ fn event(event: &Event) -> Value {
         }
         Event::GoalAnswered { goal, code } => json!({ "is": "goal_answer", "goal": goal.name(), "code": code }),
         Event::GoalsDone => json!({ "is": "goals_done" }),
+        Event::PersonAnswered(code) => json!({ "is": "person_answer", "code": code }),
         Event::WatchGoal { goal, value } => json!({ "is": "watch_goal", "goal": goal.name(), "value": value }),
         Event::Nights(nights) => json!({ "is": "nights", "nights": nights.iter().map(night).collect::<Vec<_>>() }),
         Event::Stress(scores) => {

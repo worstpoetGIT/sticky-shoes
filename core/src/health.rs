@@ -3,6 +3,7 @@
 use crate::tlv::Tlv;
 
 pub const SERVICE: u8 = 0x07;
+pub const PERSON: u8 = 0x02;
 pub const TOTALS: u8 = 0x03;
 pub const SAMPLE_COUNT: u8 = 0x0A;
 pub const SAMPLES: u8 = 0x0B;
@@ -26,6 +27,30 @@ pub struct Sample {
     pub heart_rate: Option<u8>,
     pub spo2: Option<u8>,
     pub resting_heart_rate: Option<u8>,
+}
+
+/// Who wears the watch. It works out metres from steps with the height, and calories with all of it.
+/// Without this it goes on with values of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Person {
+    /// Centimetres
+    pub height: u8,
+    /// Kilos
+    pub weight: u8,
+    pub age: u8,
+    pub female: bool,
+}
+
+/// 06 and 07 are the lengths of a step, walking and running, as Gadgetbridge works them out
+pub fn person_request(person: Person) -> Tlv {
+    let step = |part: f32| (part * f32::from(person.height)).round() as u8;
+    Tlv::new()
+        .with(0x01, [person.height])
+        .with(0x02, [person.weight])
+        .with(0x03, [person.age])
+        .with(0x05, [if person.female { 2 } else { 1 }])
+        .with(0x06, [step(0.42)])
+        .with(0x07, [step(0.83)])
 }
 
 pub fn totals_request() -> Tlv {
@@ -111,6 +136,12 @@ fn sample(data: &[u8], time: u64) -> Option<Sample> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_who_wears_the_watch() {
+        let person = Person { height: 180, weight: 80, age: 40, female: false };
+        assert_eq!(person_request(person).serialize(), [1, 1, 180, 2, 1, 80, 3, 1, 40, 5, 1, 1, 6, 1, 76, 7, 1, 149]);
+    }
 
     #[test]
     fn adds_up_the_totals() {

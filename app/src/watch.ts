@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
-import { dayId, dayStart, daysToRead } from './calc';
+import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { core, keepScreenOn, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
@@ -238,9 +238,19 @@ function begin() {
     return run(() => core(request));
   }
   if (onlyWater) return bringWaterTogether();
+  // First: what the watch counts from now on depends on it
+  const wearer = wearerOf(getData().settings.profile, new Date().getFullYear());
+  const telling = JSON.stringify(wearer);
+  if (wearer && telling !== toldWearer && noted('silent_wearer') !== `${dayId(new Date())} ${telling}`) {
+    toldWearer = telling;
+    return run(() => core({ do: 'person', ...wearer }));
+  }
   plan();
   return readNext();
 }
+
+/** Told on every connection: another app may have said something else in between */
+let toldWearer = '';
 
 type Piece = { day: string; from: number; to: number; full: boolean };
 let pieces: Piece[] = [];
@@ -436,6 +446,7 @@ export const release = () => stop('Not connected', false);
 
 function letGo() {
   attempt++;
+  toldWearer = '';
   linked = false;
   spokeAt = 0;
   unanswered = false;
@@ -642,6 +653,12 @@ function handle(event: CoreEvent) {
           ? `✗ ${event.goal}: no answer from the watch`
           : `${event.code === 100_000 ? '✓' : '✗'} ${event.goal}: the watch answered ${event.code}`,
       );
+    case 'person_answer':
+      settled();
+      // Silence costs seconds, and a closed app has few of them: tried again tomorrow
+      if (event.code === null) note('silent_wearer', `${dayId(new Date())} ${toldWearer}`);
+      log(event.code === 100_000 ? '✓ The watch knows your height, weight, age and sex' : `✗ Height and weight: ${event.code === null ? 'no answer from the watch' : `the watch answered ${event.code}`}`);
+      return begin();
     case 'goals_done':
       settled();
       return finish();

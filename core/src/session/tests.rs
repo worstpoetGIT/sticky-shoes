@@ -194,6 +194,7 @@ impl Watch {
                 Tlv::new().with(0x01, bits)
             }
             (1, 0x08) => Tlv::new().with(0x01, [85]),
+            (7, 0x02) => ok,
             (7, 0x03) => {
                 let part = Tlv::new().with(0x05, 4661u16.to_be_bytes()).with(0x06, [115]).serialize();
                 Tlv::new().with(0x81, Tlv::new().with(0x83, part).serialize())
@@ -392,6 +393,18 @@ fn a_watch_silent_about_a_goal_can_still_sync() {
     session.send_goals(&[(Goal::Move, 600)], 1_798_000_060);
     let events = session.timed_out().events;
     assert_eq!(events, [Event::GoalAnswered { goal: Goal::Move, code: None }, Event::GoalsDone]);
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn the_watch_is_told_who_wears_it_and_may_stay_silent() {
+    let person = health::Person { height: 180, weight: 80, age: 40, female: false };
+    let (mut session, mut watch) = connected();
+    let out = session.tell_person(person);
+    assert_eq!(run(&mut session, &mut watch, out), [Event::PersonAnswered(Some(SUCCESS))]);
+    session.tell_person(person);
+    assert_eq!(session.timed_out().events, [Event::PersonAnswered(None)]);
     let out = session.sync(6000, 9000);
     assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
 }

@@ -115,7 +115,7 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
       <Fields settings={settings} change={change} />
       <Button strong title={last ? 'Start' : 'Next'} onPress={() => go(next)} />
       {step > 0 && <Button title="Back" onPress={() => go(() => setStep(step - 1))} />}
-      <Note>{last ? 'You can change all of this in Settings. That is also where you add a Huawei watch.' : 'You can change all of this later in Settings.'}</Note>
+      <Note>{last ? 'You can change all of this in Goals and Settings. A Huawei watch is added in Settings.' : 'You can change all of this later in Goals and Settings.'}</Note>
     </Frame>
   );
 }

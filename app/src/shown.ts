@@ -2,7 +2,7 @@
 import { goalsFor } from './calc.ts';
 import type { Data } from './data';
 
-const part = (value: number | null | undefined, goal: number) => (value && goal ? Math.min(1, value / goal) : 0);
+const part = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
 export function shownOf({ today, days, sleep, water, settings }: Data) {
   const day = days[today];

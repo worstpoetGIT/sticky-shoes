@@ -6,10 +6,11 @@ import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimate
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { syncByItself } from './src/auto';
 import { Footer } from './src/Footer';
-import { ChartIcon, GearIcon, RingsIcon } from './src/icons';
+import { ChartIcon, GearIcon, RingsIcon, TargetIcon } from './src/icons';
 import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
 import { Food } from './src/pages/Food';
+import { Goals } from './src/pages/Goals';
 import { History } from './src/pages/History';
 import { Plan } from './src/pages/Plan';
 import { Running } from './src/pages/Running';
@@ -28,11 +29,12 @@ import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
 type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'arrange';
-export type Open = (page: Page | 'settings', detail?: string) => void;
+export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
   { name: 'History', Icon: ChartIcon, Screen: History },
+  { name: 'Goals', Icon: TargetIcon, Screen: Goals },
   { name: 'Settings', Icon: GearIcon, Screen: Settings },
 ];
 
@@ -40,14 +42,18 @@ const TABS = [
 function Scroll({ children }: { children: ReactNode }) {
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <ScrollView
-      automaticallyAdjustKeyboardInsets
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingTop: top + 12, paddingBottom: Math.max(bottom, 16) + 90, paddingHorizontal: 16, gap: 12 }}
-    >
-      {children}
-    </ScrollView>
+    <View style={styles.scroll}>
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: top + 12, paddingBottom: Math.max(bottom, 16) + 90, paddingHorizontal: 16, gap: 12 }}
+      >
+        {children}
+      </ScrollView>
+      {/* Nothing runs through the clock and the battery */}
+      <View pointerEvents="none" style={[styles.clock, { height: top }]} />
+    </View>
   );
 }
 
@@ -98,7 +104,7 @@ function Pages() {
     scroller.current?.scrollTo({ x: index * width, animated: true });
   }, [width]);
   const open: Open = useCallback((next, detail) => {
-    if (next === 'settings') return select(TABS.findIndex((tab) => tab.name === 'Settings'));
+    if (next === 'goals') return select(TABS.findIndex((tab) => tab.name === 'Goals'));
     Keyboard.dismiss();
     setPages((all) => {
       // A second tap while the page is still coming in
@@ -150,4 +156,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.page },
+  scroll: { flex: 1 },
+  clock: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: color.page },
 });

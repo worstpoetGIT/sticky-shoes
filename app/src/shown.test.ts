@@ -18,7 +18,7 @@ test('the widgets show today, and nothing of yesterday', () => {
     sleep: [{ ...night, id: 'a', day: '2026-12-22', start: 1, end: 2, asleep: 400, score: 82 }, { ...night, id: 'b', day: '2026-12-22', start: 3, end: 4, asleep: 20, score: null }],
     water: [{ id: 'x', day: '2026-12-22', time: 0, ml: 750 }, { id: 'y', day: '2026-12-21', time: 0, ml: 500 }],
   });
-  assert.deepEqual(full.rings, [0.5, 1, 0.5]);
+  assert.deepEqual(full.rings, [0.5, 1.5, 0.5]);
   assert.deepEqual(full.sleep, { minutes: 420, start: 1, end: 2, score: 82 });
   assert.deepEqual(full.drinks, [{ id: 'x', ml: 750, time: 0 }]);
 });

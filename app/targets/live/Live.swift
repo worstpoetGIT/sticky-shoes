@@ -45,7 +45,7 @@ private struct Buttons: View {
         if state.paused {
           Button(intent: LiveResume()) { label("Resume", "play.fill") }.tint(.green)
         } else {
-          Button(intent: LivePause()) { label("Pause", "pause.fill") }.tint(.yellow)
+          Button(intent: LivePause()) { label("Pause", "pause.fill") }.tint(.orange)
         }
         Button(intent: LiveStop()) { label("Stop", "stop.fill") }.tint(.red)
       }
@@ -83,7 +83,7 @@ struct LiveSession: Widget {
               .font(.caption.weight(.semibold))
               .foregroundStyle(blue)
             Clock(state: context.state).font(.title.weight(.bold))
-            if context.state.paused { Text("Paused").font(.caption).foregroundStyle(.yellow) }
+            if context.state.paused { Text("Paused").font(.caption).foregroundStyle(.orange) }
           }
           Spacer()
           Distance(state: context.state)
