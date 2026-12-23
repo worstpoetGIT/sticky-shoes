@@ -36,8 +36,8 @@ function SyncChip({ open }: { open: Open }) {
       <Text numberOfLines={1} style={styles.chipText}>{busy ? message : failed ? 'Not synced' : synced}</Text>
       {battery !== null && (
         <View style={styles.battery} accessible accessibilityLabel={`Watch battery ${battery}%`}>
-          <Battery level={battery} tint={battery <= 20 ? color.red : color.green} />
-          <Text style={styles.chipText}>{battery}%</Text>
+          <Battery level={battery} tint={battery <= 20 ? color.red : '#fff'} />
+          <Text style={[styles.chipText, { color: battery <= 20 ? color.red : color.green }]}>{battery}%</Text>
         </View>
       )}
     </Touch>

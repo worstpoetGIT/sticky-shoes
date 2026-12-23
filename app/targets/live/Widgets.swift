@@ -95,15 +95,12 @@ private struct Arc: Shape {
 private struct ArcRings: View {
   let parts: [Double]
   let width: Double
-  /// Flat and matte: one colour from start to end, and one small step more vibrant for each time round. As in Rings.tsx, in the wide colours of the screen.
+  /// Flat and matte: up to the goal, on top of it beyond the goal, and the two for more than twice the goal. As in Rings.tsx, in the wide colours of the screen.
   private static let rings: [(radius: Double, shades: [Color], track: Color)] = [
-    (0.2, [Color(hex: 0xc4161c), Color(hex: 0xe22023), Color(hex: 0xfb2c2a)], Color(web: 0x360d0f)),
-    (0.147, [Color(web: 0x269926), Color(web: 0x2ab02a), Color(web: 0x2fc72f)], Color(web: 0x0c2a0c)),
-    (0.094, [Color(hex: 0x007dff), Color(hex: 0x0090ff), Color(hex: 0x00a2ff)], Color(web: 0x0a2142)),
+    (0.2, [Color(hex: 0xb51319), Color(hex: 0xcc181d), Color(hex: 0xf02020), Color(hex: 0xff2e2e)], Color(web: 0x360d0f)),
+    (0.147, [Color(web: 0x269926), Color(web: 0x2aad2a), Color(web: 0x2ed62e), Color(web: 0x33eb33)], Color(web: 0x0c2a0c)),
+    (0.094, [Color(hex: 0x007dff), Color(hex: 0x008cff), Color(hex: 0x00a8ff), Color(hex: 0x00b8ff)], Color(web: 0x0a2142)),
   ]
-
-  /// From the third time round the last two take turns, so that a ring always differs from the one under it
-  private static func shade(_ lap: Int) -> Int { lap < 3 ? lap : 2 - lap % 2 }
 
   var body: some View {
     ZStack {
@@ -115,11 +112,13 @@ private struct ArcRings: View {
         let known = min(max(part, 0), 9)
         let whole = max(1, Int(known + 0.005))
         let rest = known - Double(whole)
+        // Beyond twice the goal the whole ring is more vibrant, not only what lies on top
+        let twice = whole > 2 || (whole == 2 && rest > 0.005)
         Arc(radius: ring.radius, part: 1).stroke(ring.track, style: line)
         if part > 0.005 {
-          Arc(radius: ring.radius, part: min(known, 1)).stroke(ring.shades[ArcRings.shade(whole - 1)], style: line).widgetAccentable()
+          Arc(radius: ring.radius, part: min(known, 1)).stroke(ring.shades[twice ? (rest > 0.005 ? 2 : 3) : whole - 1], style: line).widgetAccentable()
           if rest > 0.005 {
-            Arc(radius: ring.radius, part: rest).stroke(ring.shades[ArcRings.shade(whole)], style: line).widgetAccentable()
+            Arc(radius: ring.radius, part: rest).stroke(ring.shades[twice ? 3 : 1], style: line).widgetAccentable()
           }
         }
       }

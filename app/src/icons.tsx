@@ -1,4 +1,4 @@
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { color } from './theme';
 
 const point = (radius: number, degrees: number) => {
@@ -85,12 +85,15 @@ const shapes = {
 };
 export type Shape = keyof typeof shapes;
 
-/** Filled as far as the battery is */
+/** The battery as the iPhone draws it: solid as far as it is charged, half as strong for the rest */
 export const Battery = ({ level, tint }: { level: number; tint: string }) => (
-  <Svg width={24} height={12} viewBox="0 0 24 12">
-    <Rect x={0.75} y={0.75} width={19.5} height={10.5} rx={3} stroke={tint} strokeOpacity={0.6} strokeWidth={1.5} fill="none" />
-    <Rect x={2.5} y={2.5} width={(16 * level) / 100} height={7} rx={1.5} fill={tint} />
-    <Rect x={21.5} y={4} width={2} height={4} rx={1} fill={tint} fillOpacity={0.6} />
+  <Svg width={27.7} height={12.7} viewBox="0 0 27.7 12.7">
+    <ClipPath id="charged">
+      <Rect width={(25 * level) / 100} height={12.7} />
+    </ClipPath>
+    <Rect width={25} height={12.7} rx={4} fill="#fff" fillOpacity={0.5} />
+    <Rect width={25} height={12.7} rx={4} fill={tint} clipPath="url(#charged)" />
+    <Path d="M25.8 4.2C27 4.6 27.7 5.4 27.7 6.35S27 8.1 25.8 8.5Z" fill="#fff" fillOpacity={0.5} />
   </Svg>
 );
 
