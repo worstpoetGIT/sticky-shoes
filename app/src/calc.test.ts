@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, calorieScale, goalsFor, hoursStood, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute } from './calc.ts';
+import { average, calorieScale, goalsFor, hoursStood, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute, daysToRead } from './calc.ts';
 
 test('days cross months, years and the change of the clocks', () => {
   assert.equal(moveDay('2026-12-31', 1), '2027-01-01');
@@ -49,4 +49,18 @@ test('a resting heart rate of 0 is not a heart rate', () => {
 test('an hour without steps is not an hour without a watch', () => {
   const hours = hoursStood([[60, 0, null, null, 60], [125, 12, null, null, null], [126, 0, null, null, null], [190, null, 3, null, null]]);
   assert.deepEqual(hours.slice(0, 5), [null, 0, 1, null, null]);
+});
+
+test('a saved day is never asked for again', () => {
+  const [full, part] = [{ full: true }, { full: false }];
+  const days = { '2026-12-20': full, '2026-12-21': full, '2026-12-22': part, '2026-12-23': part };
+  // The first sync of the day, and the ones after it
+  assert.deepEqual(daysToRead('2026-12-23', days, '2026-12-22', 45), ['2026-12-23', '2026-12-22']);
+  assert.deepEqual(daysToRead('2026-12-23', { ...days, '2026-12-22': full }, '2026-12-23', 45), ['2026-12-23']);
+  // Not even one that was never complete, once the watch was read after it
+  assert.deepEqual(daysToRead('2026-12-23', { '2026-12-22': full }, '2026-12-23', 45), ['2026-12-23']);
+  // Three days without the phone: those are caught up on, once
+  assert.deepEqual(daysToRead('2026-12-25', days, '2026-12-22', 45), ['2026-12-25', '2026-12-24', '2026-12-23', '2026-12-22']);
+  // A new phone: what the server has is skipped
+  assert.deepEqual(daysToRead('2026-12-23', days, null, 5), ['2026-12-23', '2026-12-22', '2026-12-19']);
 });

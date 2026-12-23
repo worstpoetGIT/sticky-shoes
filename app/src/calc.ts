@@ -17,6 +17,15 @@ export const moveDay = (id: string, days: number) => dayId(dayStart(id, days));
 export const lastDays = (today: string, count: number) =>
   Array.from({ length: count }, (_, index) => moveDay(today, index - count + 1));
 
+/**
+ * The days to ask the watch for, today first. A day read to its end is saved and never asked for again.
+ * Yesterday ends after its last sync, so it comes once more. Older days only when the watch was not read since then.
+ */
+export function daysToRead(today: string, days: Record<string, { full?: boolean } | undefined>, lastRead: string | null, first: number): string[] {
+  const from = lastRead === null ? moveDay(today, 1 - first) : lastRead < today ? lastRead : today;
+  return lastDays(today, first).filter((day) => day === today || (day >= from && !days[day]?.full)).reverse();
+}
+
 /** New readings replace old ones of the same minute */
 export function mergeMinutes(old: Minute[], fresh: Minute[]): Minute[] {
   const all = new Map([...old, ...fresh].map((minute) => [minute[0], minute]));

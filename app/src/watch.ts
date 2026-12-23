@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
-import { dayId, dayStart, lastDays } from './calc';
+import { dayId, dayStart, daysToRead } from './calc';
 import { core, keepScreenOn, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
@@ -63,7 +63,6 @@ let withResponse = false;
 const seconds = (time = Date.now()) => Math.floor(time / 1000);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const DAYS_BACK = 14;
 const DAY = 86_400;
 /** How far the first sync looks for days the watch kept from before */
 const FIRST_LOOK = 45;
@@ -237,17 +236,14 @@ let pieces: Piece[] = [];
 let totals: { steps: number; calories: number; distance: number } | null = null;
 let watered = false;
 
-/** Today first, then the days before it that were never read to the end */
+/** See daysToRead */
 function plan() {
   reload(); // it may be a new day since the last look
   watered = false;
   const { today, days } = getData();
   const last = minutesOf(today).at(-1)?.[0] ?? 0;
-  // The first builds threw away what it could not read, so every day is read once more, as far back as the watch may go.
-  const first = !noted('second_look');
-  pieces = lastDays(today, first ? FIRST_LOOK : DAYS_BACK)
-    .reverse()
-    .filter((day) => day === today || !days[day]?.full || first)
+  const read = noted('synced_at');
+  pieces = daysToRead(today, days, read && dayId(new Date(Number(read))), FIRST_LOOK)
     .map((day) =>
       day === today
         ? { day, from: seconds(dayStart(day).getTime()) + Math.max(0, last - 10) * 60, to: seconds(), full: false }
@@ -262,17 +258,15 @@ function readNext() {
     watered = true;
     return bringWaterTogether();
   }
-  if (!piece) {
-    note('second_look', '1');
-    return readSleep();
-  }
+  if (!piece) return readSleep();
   const name = dayStart(piece.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   set({ phase: 'busy', message: piece.full ? `Reading ${name}…` : 'Reading today…' });
   run(() => core({ do: 'sync', from: piece.from, to: piece.to }));
 }
 
-/** From a few days before the last time, because the watch may finish a night later */
-const since = (key: string) => (noted(key) ? Number(noted(key)) - 3 * DAY : seconds() - FIRST_LOOK * DAY);
+/** From the start of yesterday, or from the last time when that is longer ago. Everything before is saved. */
+const since = (key: string) =>
+  noted(key) ? Math.min(Number(noted(key)), seconds(dayStart(getData().today, -1).getTime())) : seconds() - FIRST_LOOK * DAY;
 
 function readSleep() {
   set({ message: 'Reading your sleep…' });
@@ -326,7 +320,7 @@ function waterNow() {
 export function isFresh() {
   const ago = Date.now() - Number(noted('synced_at') ?? 0);
   // Not with a build that has to look at everything once more
-  return ago >= 0 && ago < FRESH && dayId(new Date(Date.now() - ago)) === dayId(new Date()) && !!noted('second_look') && !!noted('loads_read');
+  return ago >= 0 && ago < FRESH && dayId(new Date(Date.now() - ago)) === dayId(new Date()) && !!noted('loads_read');
 }
 
 function waterDone(problem: string) {
