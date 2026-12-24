@@ -5,52 +5,57 @@ import { average, dayStart, lastDays, moveDay } from '../calc';
 import { Bars } from '../Bars';
 import { Cards, cardsOf, HISTORY, KINDS } from '../cards';
 import { sleepOf, useData } from '../data';
-import { METRICS, PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../metrics';
-import { NightSmall } from '../Night';
+import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../metrics';
+import { Night } from '../Night';
 import { Rings } from '../Rings';
 import { together } from '../route';
 import { streaksOf } from '../streaks';
 import { color } from '../theme';
-import { Button, Card, CardTitle, Choice, HALF, Head, Section, Touch } from '../ui';
+import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
 import { InsightsCard } from './Insights';
-import { StreakCard } from './Streaks';
 import { bpm, fraction, longDate } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-/** One number over the period, with a bar for every part of it. Slide over the bars to read them. */
-function ChartCard({ metric, period, day, open }: { metric: Metric; period: Period; day: string; open: Open }) {
+const FIRST_ROW = ['Steps', 'Calories', 'Distance'] as const;
+const SECOND_ROW = ['Water', 'Sleep', 'Heart'] as const;
+
+/** One number over the period, with a bar for every part of it, and the others to choose below. Slide over the bars to read them. */
+function Chart({ metric, period, day, onChoose, open }: { metric: Metric; period: Period; day: string; onChoose: (metric: Metric) => void; open: Open }) {
   const data = useData();
   const [width, setWidth] = useState(0);
   const bars = barsOf(data, period, day, metric);
   const { chosen, slide } = useSlide((x) => (width ? Math.min(bars.length - 1, Math.max(0, Math.floor((x / width) * bars.length))) : null));
   const bar = chosen === null ? undefined : bars[chosen];
-  const value = bar ? bar.value : period === 'Day' ? valueOf(data, day, metric) : average(bars.map((item) => item.value));
+  const whole = period === 'Day' ? valueOf(data, day, metric) : average(bars.map((item) => item.value));
+  // Only these have a page of their own
+  const page = metric === 'Steps' || metric === 'Sleep';
+  const about = bar
+    ? bar.value === null ? 'no data' : show(bar.value, metric)
+    : whole === null ? 'no data yet' : period === 'Day' ? show(whole, metric) : `avg ${show(whole, metric)} a day`;
   const heading = (
     <>
-      <CardTitle shape={HISTORY[metric.toLowerCase()].shape} tint={METRICS[metric].tint}>{HISTORY[metric.toLowerCase()].name}</CardTitle>
-      <View>
-        <Text style={styles.amount} adjustsFontSizeToFit numberOfLines={1}>{value === null ? '–' : show(value, metric)}</Text>
-        <Text style={styles.dim} numberOfLines={1}>{bar ? bar.name : period === 'Day' ? 'that day' : 'a day, average'}</Text>
-      </View>
+      <Label>{bar ? bar.name : metric}</Label>
+      <Text style={styles.dim}>{about}{page ? '  ›' : ''}</Text>
     </>
   );
   const nights = period === 'Day' && metric === 'Sleep' ? sleepOf(data, day) : [];
   return (
-    <Card>
-      {/* Only these have a page of their own */}
-      {metric === 'Steps' || metric === 'Sleep' ? (
-        <Touch name={`${metric}, all about it`} radius={14} onPress={() => open('stats', `${metric} ${day}`)} style={styles.heading}>{heading}</Touch>
+    <Card style={styles.whole}>
+      {page ? (
+        <Touch name={`${metric}, all about it`} radius={14} onPress={() => open('stats', `${metric} ${day}`)} style={[styles.between, styles.top]}>{heading}</Touch>
       ) : (
-        <View style={styles.heading}>{heading}</View>
+        <View style={[styles.between, styles.top]}>{heading}</View>
       )}
       {nights.length > 0 ? (
-        nights.map((night) => <NightSmall key={night.id} night={night} />)
+        nights.map((night) => <Night key={night.id} night={night} />)
       ) : (
-        <Bars bars={bars} metric={metric} marks={period === 'Week'} height={84} chosen={chosen} slide={slide} onWidth={setWidth} />
+        <Bars bars={bars} metric={metric} marks={period === 'Week'} chosen={chosen} slide={slide} onWidth={setWidth} />
       )}
+      <Choice<Metric> options={FIRST_ROW} chosen={metric} onChoose={onChoose} />
+      <Choice<Metric> options={SECOND_ROW} chosen={metric} onChoose={onChoose} />
     </Card>
   );
 }
@@ -62,6 +67,7 @@ export const leftHistory = () => toWeek();
 export function History({ open }: { open: Open }) {
   const data = useData();
   const [period, setPeriod] = useState<Period>('Week');
+  const [metric, setMetric] = useState<Metric>('Steps');
   const [picked, setPicked] = useState<string>();
   useEffect(() => {
     toWeek = () => {
@@ -74,8 +80,6 @@ export function History({ open }: { open: Open }) {
   const week = lastDays(data.today, 7);
   const first = { Day: day, Week: week[0], Month: moveDay(data.today, -29), Year: moveDay(data.today, -364) }[period];
   const last = period === 'Day' ? day : data.today;
-  // A chart starts anew when the period changes
-  const chart = (metric: Metric) => <ChartCard key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} open={open} />;
 
   const done = data.activity.filter((item) => item.day >= first && item.day <= last);
   const types = cardsOf(data, 'kinds', done.map((item) => item.type));
@@ -116,14 +120,9 @@ export function History({ open }: { open: Open }) {
               })}
             </View>
           ),
+          // It starts anew when something else is shown
+          chart: <Chart key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} onChoose={setMetric} open={open} />,
           insights: <InsightsCard open={open} />,
-          steps: chart('Steps'),
-          calories: chart('Calories'),
-          distance: chart('Distance'),
-          water: chart('Water'),
-          sleep: chart('Sleep'),
-          heart: chart('Heart'),
-          streaks: <StreakCard open={open} />,
           activities: (
             <>
               <View style={styles.between}>
@@ -170,7 +169,8 @@ const styles = StyleSheet.create({
   dayName: { color: color.dim, fontSize: 11, fontWeight: '600' },
   dot: { width: 5, height: 5, borderRadius: 3 },
   chosen: { backgroundColor: color.blue },
-  heading: { gap: 6 },
+  whole: { width: '100%' },
+  top: { minHeight: 32 },
   current: { color: color.text },
   missing: { width: 38, height: 38, margin: 2, borderRadius: 19, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#555', alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

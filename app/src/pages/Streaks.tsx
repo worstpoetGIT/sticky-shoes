@@ -5,7 +5,7 @@ import { cardsOf } from '../cards';
 import { useData, type Data } from '../data';
 import { streaksOf, type Streak } from '../streaks';
 import { color } from '../theme';
-import { Button, Card, CardTitle, Grid, HALF, Head, Note, Section, Touch } from '../ui';
+import { Button, Card, CardTitle, Grid, Head, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 
 /** The ones on the page, in their order */
@@ -80,8 +80,8 @@ export function StreakCard({ open }: { open: Open }) {
         {!three.length && <Text style={styles.small}>None chosen</Text>}
         {three.map(({ id, name, tint, now, today }) => (
           <View key={id} style={styles.row} accessible accessibilityLabel={`${name}: ${inDays(now)} in a row`}>
-            <Text numberOfLines={1} style={[styles.small, styles.name, today && { color: tint }]}>{name}</Text>
-            <Text style={[styles.count, !now && styles.none]}>{now}<Text style={styles.small}> {now === 1 ? 'day' : 'days'}</Text></Text>
+            <Text style={[styles.big, !now && styles.none]}>{now}<Text style={styles.small}> {now === 1 ? 'day' : 'days'}</Text></Text>
+            <Text numberOfLines={1} style={[styles.small, today && { color: tint }]}>{name}</Text>
           </View>
         ))}
       </View>
@@ -92,11 +92,9 @@ export function StreakCard({ open }: { open: Open }) {
 const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: 4 },
   tile: { minHeight: 142, justifyContent: 'space-between' },
-  card: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
-  three: { gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
-  name: { flexShrink: 1 },
-  count: { color: color.text, fontSize: 21, fontWeight: '700' },
+  card: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  three: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  row: { flexShrink: 1 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   none: { color: color.off },
   small: { color: color.dim, fontSize: 13, fontWeight: '400' },

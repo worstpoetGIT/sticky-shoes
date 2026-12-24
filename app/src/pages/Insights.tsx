@@ -118,12 +118,13 @@ export const WrapCard = ({ year, open }: { year: number; open: Open }) => (
   </Touch>
 );
 
+/** As wide as the page, below the chart */
 export function InsightsCard({ open }: { open: Open }) {
   const data = useData();
   const range = newestOf(data, 'Week');
   const { headline, over } = useMemo(() => insightOf(data, 'Week', range), [data]);
   return (
-    <Touch name={`Insights. ${headline}`} radius={22} onPress={() => open('insights')} style={styles.wrap}>
+    <Touch name={`Insights. ${headline}`} radius={22} onPress={() => open('insights')} style={styles.wide}>
       <CardTitle shape="bulb" tint={color.orange}>Insights</CardTitle>
       <View style={styles.words}>
         <Text style={styles.line}>{headline || (over ? 'Your last week' : 'Your week so far')}</Text>
@@ -141,6 +142,7 @@ const styles = StyleSheet.create({
   title: { color: color.text, fontSize: 17, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
   wrap: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  wide: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 10 },
   words: { gap: 4 },
   line: { color: color.text, fontSize: 15, lineHeight: 19, fontWeight: '700' },
   year: { color: color.text, fontSize: 38, fontWeight: '800', letterSpacing: -1 },

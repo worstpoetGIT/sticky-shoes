@@ -20,7 +20,6 @@ export const STAGES = [
   { name: 'Deep', kinds: [3], tint: '#3d2fd6' },
 ];
 const ROW = 26;
-const SMALL_ROW = 20;
 
 export const minutesIn = ({ stages }: Slept, kinds: number[]) =>
   stages.filter(([kind]) => kinds.includes(kind)).reduce((total, [, minutes]) => total + minutes, 0);
@@ -31,11 +30,10 @@ const DOT = 26;
 const REACH = 34;
 
 /** The dot below the times, and a line from its middle up through the graph. Only the dot can be moved: the rest of the page scrolls as always. */
-function Handle({ width, minutes, tint, reading, onMinute, onStep }: {
+function Handle({ width, minutes, reading, onMinute, onStep }: {
   width: number;
   /** In the whole night */
   minutes: number;
-  tint: string;
   /** For VoiceOver */
   reading: string;
   onMinute: (minute: number) => void;
@@ -121,24 +119,7 @@ const Graph = ({ parts, all, width, row: tall, chosen = null }: { parts: Part[];
   </Svg>
 );
 
-/** Only the graph, to look at */
-export function NightSmall({ night: { start, end, stages } }: { night: Slept }) {
-  const [width, setWidth] = useState(0);
-  const all = Math.max(1, stages.reduce((total, [, minutes]) => total + minutes, 0));
-  return (
-    <View>
-      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.small}>
-        {width > 0 && <Graph parts={partsOf(stages)} all={all} width={width} row={SMALL_ROW} />}
-      </View>
-      <View style={styles.between}>
-        <Text style={styles.dim}>{clock(start * 1000)}</Text>
-        <Text style={styles.dim}>{clock(end * 1000)}</Text>
-      </View>
-    </View>
-  );
-}
-
-/** One night: when it was which stage. As wide as the page: a card would leave too little room for the dot. */
+/** One night: when it was which stage. Never in a small card: that would leave too little room for the dot. */
 export function Night({ night }: { night: Slept }) {
   const [width, setWidth] = useState(0);
   const { start, end, stages } = night;
@@ -185,7 +166,7 @@ export function Night({ night }: { night: Slept }) {
               <Text style={styles.dim}>{clock(start * 1000)}</Text>
               <Text style={styles.dim}>{clock(end * 1000)}</Text>
             </View>
-            <Handle width={width} minutes={all} tint={tint} reading={`${time(minute ?? 0)}, ${name}`} onMinute={go} onStep={step} />
+            <Handle width={width} minutes={all} reading={`${time(minute ?? 0)}, ${name}`} onMinute={go} onStep={step} />
           </>
         )}
       </View>
@@ -203,5 +184,4 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: '#ffffff' },
   at: { color: color.text, fontSize: 18, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
-  small: { height: STAGES.length * SMALL_ROW },
 });

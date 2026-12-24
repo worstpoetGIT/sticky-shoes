@@ -20,7 +20,7 @@ export const TODAY: Record<string, CardOf> = {
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
   training: { name: 'Training load', shape: 'lift', tint: color.violet },
   lifts: { name: 'Strength log', shape: 'lift', tint: color.violet },
-  streaks: { name: 'Streaks', shape: 'flame', tint: color.orange },
+  streaks: { name: 'Streaks', shape: 'flame', tint: color.orange, wide: true },
   calories: { name: 'Calories', shape: 'food', tint: color.orange },
   weight: { name: 'Weight', shape: 'scale', tint: color.cyan },
   target: { name: 'Target weight', shape: 'flame', tint: color.green },
@@ -34,14 +34,8 @@ export const TODAY: Record<string, CardOf> = {
 };
 export const HISTORY: Record<string, CardOf> = {
   week: { name: 'Last 7 days', shape: 'flame', tint: color.red, wide: true },
-  insights: { name: 'Insights', shape: 'bulb', tint: color.orange },
-  steps: { name: 'Steps', shape: 'steps', tint: color.green },
-  calories: { name: 'Calories', shape: 'flame', tint: color.red },
-  distance: { name: 'Distance', shape: 'distance', tint: color.orange },
-  water: { name: 'Water', shape: 'water', tint: color.blue },
-  sleep: { name: 'Sleep', shape: 'sleep', tint: color.purple },
-  heart: { name: 'Heart rate', shape: 'heart', tint: color.red },
-  streaks: { name: 'Streaks', shape: 'flame', tint: color.orange },
+  chart: { name: 'Chart', shape: 'steps', tint: color.green, wide: true },
+  insights: { name: 'Insights', shape: 'bulb', tint: color.orange, wide: true },
   activities: { name: 'Activities', shape: 'run', tint: color.orange, wide: true },
 };
 export const KINDS: Record<string, CardOf> = Object.fromEntries(
@@ -79,7 +73,7 @@ export const cardsOf = (data: Data, list: List, used?: string[]) =>
 /** The ones that were taken off it */
 export const removedOf = (data: Data, list: List) => possible(data, list).filter((id) => data.settings.hidden?.[list]?.includes(id));
 
-/** Two cards in a row. What is `wide` has a row of its own: the rings, the row of days, and the cards of all activities. */
+/** Two cards in a row. What is `wide` has a row of its own: the rings, the streaks, the chart, the row of days, and the cards of all activities. */
 export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (
   <Grid>
     {order.map((id) => (of[id].wide ? <View key={id} style={styles.wide}>{children[id]}</View> : <Fragment key={id}>{children[id]}</Fragment>))}
