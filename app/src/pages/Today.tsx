@@ -279,7 +279,7 @@ export function Today({ open }: { open: Open }) {
             <Card style={styles.tile}>
               <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
               <View>
-                <Text style={styles.big}>{longest ? span(asleep) : '–'}</Text>
+                <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>{longest ? span(asleep) : '–'}</Text>
                 {longest ? (
                   <>
                     <Text style={styles.small}>{clock(longest.start * 1000)} – {clock(longest.end * 1000)}</Text>
