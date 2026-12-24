@@ -174,14 +174,6 @@ export function addWater(ml: number) {
   save('water', newId(), { ...stamp(), ml });
   poured();
 }
-/** As a new drink at the same time: the watch and the widget know a drink by its id, and do not look at it again */
-export function changeWater(id: string, ml: number) {
-  const old = data.water.find((drink) => drink.id === id);
-  if (!old || old.ml === ml) return;
-  write('water', id, null);
-  save('water', newId(), { day: old.day, time: old.time, ml });
-  poured();
-}
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = ({ name, calories, protein }: Eaten, old?: With<Food>) =>
   save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name, calories, protein });

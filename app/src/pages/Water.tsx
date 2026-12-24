@@ -1,98 +1,83 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { addWater, changeWater, remove, saveSettings, useData } from '../data';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { addWater, remove, saveSettings, useData } from '../data';
 import { feel } from '../haptics';
-import { Swipe } from '../Swipe';
+import { Drink } from '../icons';
 import { color } from '../theme';
-import { Button, Card, Fact, Grid, Head, Label, Note, NumberField, Section, Tile } from '../ui';
+import { Button, Card, CardTitle, HALF, Touch } from '../ui';
 import { Wheel } from '../Wheel';
-import { clock, longDate, number } from './Today';
+import { number } from './Today';
 
-/** Any amount: turn the wheel to it, and add it once or keep it for the + button */
-export function Water({ close }: { close: () => void }) {
-  const { water, settings: { bottle, water: goal }, today } = useData();
-  const [ml, setMl] = useState(bottle);
-  const [editing, setEditing] = useState<string>();
-  const [slid, setSlid] = useState<string>();
+/** Today's water. A tap on it opens a wheel in the card itself, for any other amount than the preset. */
+export function WaterCard() {
+  const { water, today, settings: { bottle, water: goal } } = useData();
+  const [ml, setMl] = useState<number | null>(null);
   const drinks = water.filter((drink) => drink.day === today);
-  const drunk = drinks.reduce((total, drink) => total + drink.ml, 0);
-  const half = Math.round(bottle / 2);
-  const stop = () => {
-    setEditing(undefined);
-    setMl(bottle);
-  };
-  const add = () => {
-    if (editing) {
-      changeWater(editing, ml);
-      stop();
-    } else addWater(ml);
-    feel.done();
-  };
-
-  return (
+  const last = drinks.at(-1);
+  const close = () => setMl(null);
+  const top = (
     <>
-      <Head over={longDate(new Date())} title="Water"><Button small title="Done" onPress={close} /></Head>
-      <Grid>
-        <Fact name="Today" tint={color.blue} value={number(drunk)} unit="ml" under={goal ? `of ${number(goal)}` : ''} />
-        <Fact name="Your preset" value={number(bottle)} unit="ml" under="for every + button" />
-      </Grid>
-      <Section>{editing ? 'CHANGE IT TO' : 'HOW MUCH DID YOU DRINK?'}</Section>
-      <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>{number(ml)}<Text style={styles.unit}> ml</Text></Text>
-      <Wheel value={ml} step={10} tint={color.blue} onChange={setMl} />
-      <Button strong title={editing ? `Save ${number(ml)} ml` : `+ Add ${number(ml)} ml`} disabled={!ml} onPress={add} />
-      {editing ? <Button title="Cancel" onPress={stop} /> : ml !== bottle && ml > 0 && (
+      <CardTitle shape="water" tint={color.blue}>Water</CardTitle>
+      <View>
+        <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>{number(drinks.reduce((total, drink) => total + drink.ml, 0))}</Text>
+        <Text style={styles.small}>{goal ? `of ${number(goal)} ml` : 'ml'}</Text>
+      </View>
+    </>
+  );
+
+  if (ml === null)
+    return (
+      <Touch name="Water. Choose another amount" radius={22} onPress={() => setMl(bottle)} style={styles.card}>
+        {top}
+        <Text style={styles.small}>+ adds {number(bottle)} ml</Text>
+        <View style={styles.drinks}>
+          <Touch name="Take the last water back" radius={24} disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.drink}><Drink minus /></Touch>
+          <Touch name={`Add ${bottle} ml of water`} radius={24} onPress={() => addWater(bottle)} style={styles.drink}><Drink /></Touch>
+        </View>
+      </Touch>
+    );
+  return (
+    <Card>
+      {/* Only this closes it: a slide over the wheel must not */}
+      <Touch name="Close" radius={14} onPress={close} style={styles.top}>{top}</Touch>
+      <Animated.View entering={FadeIn.duration(220)} style={styles.open}>
+        <Text style={styles.chosen} adjustsFontSizeToFit numberOfLines={1}>{number(ml)}<Text style={styles.unit}> ml</Text></Text>
+        <Wheel value={ml} step={10} tint={color.blue} onChange={setMl} />
         <Button
-          title={`Make ${number(ml)} ml your preset`}
+          strong
+          small
+          title="+ Add"
+          disabled={!ml}
+          onPress={() => {
+            addWater(ml);
+            feel.done();
+            close();
+          }}
+        />
+        <Button
+          small
+          title="Set as preset"
+          disabled={!ml || ml === bottle}
           onPress={() => {
             saveSettings({ bottle: ml });
             feel.done();
+            close();
           }}
         />
-      )}
-      <Grid>
-        <Tile title="Whole" value={`${number(bottle)} ml`} onPress={() => setMl(bottle)} />
-        <Tile title="Half" value={`${number(half)} ml`} onPress={() => setMl(half)} />
-        <Card>
-          <Label>Type it, ml</Label>
-          <NumberField value={ml} onDone={setMl} />
-        </Card>
-      </Grid>
-      <Note>Drag the wheel to the left for more and to the right for less. There is no limit. Your preset is what one tap on + adds: on Today, on the widget and on the watch.</Note>
-      {drinks.length > 0 && (
-        <>
-          <Section>TODAY</Section>
-          <Grid>
-            {[...drinks].reverse().map((drink) => (
-              <Swipe
-                key={drink.id}
-                name={`${drink.ml} ml`}
-                open={slid === drink.id}
-                onOpen={(open) => setSlid(open ? drink.id : undefined)}
-                onEdit={() => {
-                  setSlid(undefined);
-                  setEditing(drink.id);
-                  setMl(drink.ml);
-                }}
-                onDelete={() => {
-                  remove('water', drink.id);
-                  if (editing === drink.id) stop();
-                }}
-              >
-                <Text style={styles.name}>{number(drink.ml)} ml</Text>
-                <Text style={styles.dim}>{clock(drink.time)}</Text>
-              </Swipe>
-            ))}
-          </Grid>
-          <Note>Slide a drink to the left to edit or delete it.</Note>
-        </>
-      )}
-    </>
+      </Animated.View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  big: { color: color.text, fontSize: 64, fontWeight: '800', letterSpacing: -2, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  unit: { color: color.dim, fontSize: 24, fontWeight: '600', letterSpacing: 0 },
-  name: { color: color.text, fontSize: 16, fontWeight: '600' },
-  dim: { color: color.dim, fontSize: 13 },
+  card: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  top: { gap: 8 },
+  open: { gap: 6 },
+  big: { color: color.text, fontSize: 29, fontWeight: '700' },
+  small: { color: color.dim, fontSize: 13, fontWeight: '400' },
+  drinks: { flexDirection: 'row', gap: 6 },
+  drink: { flex: 1, aspectRatio: 168 / 96, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)' },
+  chosen: { color: color.blue, fontSize: 29, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 15, fontWeight: '600' },
 });

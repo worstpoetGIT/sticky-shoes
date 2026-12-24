@@ -28,7 +28,6 @@ import { Stats, type Shown } from './src/pages/Stats';
 import { Stress } from './src/pages/Stress';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
-import { Water } from './src/pages/Water';
 import { WatchApps } from './src/pages/WatchApps';
 import { Weight } from './src/pages/Weight';
 import { WatchFaces } from './src/pages/WatchFaces';
@@ -37,7 +36,7 @@ import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'water' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -84,7 +83,6 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'weight') return <Weight open={open} close={close} />;
   if (name === 'readiness') return <Readiness close={close} />;
   if (name === 'stress') return <Stress close={close} />;
-  if (name === 'water') return <Water close={close} />;
   if (name === 'meal') return <Meal id={detail} close={close} />;
   if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
   if (name === 'correct') return <Correct day={detail} close={close} />;

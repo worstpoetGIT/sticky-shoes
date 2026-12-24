@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayId } from '../calc';
-import { balance, addWater, minutesOf, napsOf, remove, sleepOf, todaysGoals, useData } from '../data';
+import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData } from '../data';
 import { proteinGoal, together } from '../foods';
-import { Battery, Drink } from '../icons';
+import { Battery } from '../icons';
 import { wrapNow } from '../insights';
 import { Rings } from '../Rings';
 import { duration } from '../route';
@@ -20,6 +20,7 @@ import { ReadinessCard } from './Readiness';
 import { useClock } from './Running';
 import { WrapCard } from './Insights';
 import { LiftsCard } from './Lifts';
+import { WaterCard } from './Water';
 import { WeightCard } from './Weight';
 
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
@@ -182,9 +183,7 @@ export function Today({ open }: { open: Open }) {
   const { phase, message, water: waterProblem } = useWatch();
   const day = data.days[data.today];
   const goals = todaysGoals();
-  const drunk = data.water.filter((glass) => glass.day === data.today);
-  const last = drunk.at(-1);
-  const { water, bottle, sleep } = data.settings;
+  const { sleep } = data.settings;
   const nights = sleepOf(data, data.today);
   const napped = napsOf(data, data.today).reduce((total, nap) => total + nap.asleep, 0);
   const asleep = nights.reduce((total, night) => total + night.asleep, 0);
@@ -257,24 +256,7 @@ export function Today({ open }: { open: Open }) {
               </View>
             </Card>
           ),
-          water: (
-            <Touch name="Water" radius={22} onPress={() => open('water')} style={styles.opens}>
-              <CardTitle shape="water" tint={color.blue}>Water</CardTitle>
-              <View>
-                <Text style={styles.big}>{number(drunk.reduce((total, glass) => total + glass.ml, 0))}</Text>
-                <Text style={styles.small}>{water ? `of ${number(water)} ml` : 'ml'}</Text>
-                <Text style={styles.small}>+ adds {number(bottle)} ml</Text>
-              </View>
-              <View style={styles.between}>
-                <Touch name="Take the last water back" radius={24} disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.drink}>
-                  <Drink minus />
-                </Touch>
-                <Touch name={`Add ${bottle} ml of water`} radius={24} onPress={() => addWater(bottle)} style={styles.drink}>
-                  <Drink />
-                </Touch>
-              </View>
-            </Touch>
-          ),
+          water: <WaterCard />,
           sleep: (
             <Card style={styles.tile}>
               <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
@@ -355,7 +337,6 @@ const styles = StyleSheet.create({
   opens: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   part: { color: color.text, fontSize: 21, fontWeight: '700' },
-  drink: { flex: 1, aspectRatio: 168 / 96, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)' },
   now: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   nowNumber: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
