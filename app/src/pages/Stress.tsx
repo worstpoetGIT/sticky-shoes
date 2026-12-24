@@ -51,23 +51,6 @@ export function Stress({ close }: { close: () => void }) {
           </Note>
         </>
       )}
-      {moods.length > 0 && (
-        <>
-          <Section>MOOD TODAY</Section>
-          <Card style={styles.whole}>
-            {[...moods].reverse().map(([minute, state]) => {
-              const word = moodWord(state);
-              return (
-                <View key={minute} style={styles.between}>
-                  <Text style={styles.dim}>{atMinute(minute)}</Text>
-                  <Text style={[styles.word, word !== null && { color: MOOD[word] }]}>{word ?? 'Not known'}</Text>
-                </View>
-              );
-            })}
-          </Card>
-          <Note>From the Emotional wellbeing app on your watch. This is your mood, not a stress score.</Note>
-        </>
-      )}
       <Section>{moods.length > 0 ? 'STRESS TODAY' : 'TODAY'}</Section>
       {all.length > 0 ? (
         <Grid>
@@ -87,6 +70,23 @@ export function Stress({ close }: { close: () => void }) {
         <Note>No scores yet today.</Note>
       )}
       <Note>The scores are made by your watch from the time between your heartbeats: 1–29 relaxed, 30–59 normal, 60–79 medium, 80–99 high.</Note>
+      {moods.length > 0 && (
+        <>
+          <Section>MOOD TODAY</Section>
+          <Card style={styles.whole}>
+            {[...moods].reverse().map(([minute, state]) => {
+              const word = moodWord(state);
+              return (
+                <View key={minute} style={styles.between}>
+                  <Text style={styles.dim}>{atMinute(minute)}</Text>
+                  <Text style={[styles.word, word !== null && { color: MOOD[word] }]}>{word ?? 'Not known'}</Text>
+                </View>
+              );
+            })}
+          </Card>
+          <Note>From the Emotional wellbeing app on your watch. This is your mood, not a stress score.</Note>
+        </>
+      )}
     </>
   );
 }

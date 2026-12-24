@@ -785,7 +785,7 @@ function handle(event: CoreEvent) {
         // It does, whoever turned it on
         if (seconds() - event.scores.at(-1)![0] < 3 * 3600 && !state.rest.on) {
           note('stress_on', '1');
-          set({ rest: { ...state.rest, on: true } });
+          set({ rest: { ...state.rest, on: true, message: '', failed: false } });
         }
       }
       return readMoods();
@@ -876,14 +876,21 @@ function handle(event: CoreEvent) {
     case 'stress_set': {
       const { on, sure } = event;
       const stopped = errand?.stopped ? 'Stopped. Nothing was changed.' : null;
-      const problem = stopped ? null : event.problem;
+      // Newer watches refuse the old switch and still begin to measure: seen on a Watch Fit 4
+      const refused = on && event.problem?.includes('(code ');
+      if (refused) log(`✗ ${event.problem}`);
+      const problem = stopped || refused ? null : event.problem;
       log(`${problem ? '✗' : '✓'} Measuring stress ${on ? 'on' : 'off'}: ${problem ?? (sure ? 'the watch agreed' : 'not certain')}`);
-      if (problem === null && !stopped) {
+      if (problem === null && !stopped && !refused) {
         note('stress_on', on ? '1' : '0');
         if (on) note('no_stress', '');
         set({ rest: { ...state.rest, on } });
       }
-      const unsure = on && !sure ? 'It is on, but your watch did not confirm all of it. If a score shows up within an hour, it worked.' : null;
+      const unsure = refused
+        ? state.rest.on
+          ? 'Your watch already measures by itself. There is nothing to set up.'
+          : 'Set up. Your watch does not confirm it: when a score shows up within an hour, it works.'
+        : on && !sure ? 'It is on, but your watch did not confirm all of it. If a score shows up within an hour, it worked.' : null;
       errandOver(problem ?? stopped ?? unsure ?? errand?.done ?? '', problem !== null);
       if (problem !== null) feel.failed();
       quiet = quiet || problem !== null;
