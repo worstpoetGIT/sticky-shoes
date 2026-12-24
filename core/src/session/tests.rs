@@ -820,3 +820,24 @@ fn a_watch_that_knows_no_moods_does_not_hold_up_the_rest() {
     let out = session.sync(6000, 9000);
     assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
 }
+
+#[test]
+fn a_score_right_now_turns_nothing_on_or_off() {
+    let (mut session, mut watch) = connected();
+    let beats = crate::calibration::tests::heart(850.0, 60.0, 4.0);
+    session.listen(None);
+    session.receive(&say_beats(&watch, &beats));
+    let asked = watch.asked.len();
+    let out = session.stress_score();
+    let expected = crate::calibration::calibrate(&beats).unwrap().score;
+    assert_eq!(out.events, [Event::StressScore { score: Some(expected), problem: None }]);
+    run(&mut session, &mut watch, out);
+    // Only that it can stop measuring
+    assert_eq!(watch.asked[asked..], [(0x19, 0x01)]);
+    session.listen(None);
+    session.receive(&say_beats(&watch, &beats[..12]));
+    assert!(matches!(session.stress_score().events[..], [Event::StressScore { score: None, problem: Some(_) }]));
+    assert_eq!(session.stress_score(), Output::default());
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}

@@ -7,6 +7,13 @@ use crate::calibration;
 const FIRST_BEAT: u64 = 25;
 const NEXT_BEAT: u64 = 10;
 
+fn unclear(beats: &[Beat]) -> &'static str {
+    match beats.len() {
+        0 => "The watch sent no heartbeats. Wear it a little tighter and try again.",
+        _ => "The heartbeats were not clear enough. Sit still with your arm on a table and try again.",
+    }
+}
+
 impl Session {
     /// Listen to the heart until `stress_on`. Ends with `StressSet`, like the ones below. Only once `Ready`.
     /// The country goes first, so that the watch has the minute to act on it. What it says to that is only for the log.
@@ -43,6 +50,23 @@ impl Session {
         out
     }
 
+    /// The minute is over, and only the score is wanted: nothing is turned on or off
+    pub fn stress_score(&mut self) -> Output {
+        let mut out = Output::default();
+        if !matches!(self.stage, Stage::Listening { .. }) {
+            return out;
+        }
+        let Stage::Listening { beats } = std::mem::replace(&mut self.stage, Stage::Ready) else { return out };
+        if let Err(failure) = self.send_aside(&mut out, calibration::HEART, calibration::MEASURE, calibration::measure_request(false)) {
+            self.fail(&mut out, failure);
+            return out;
+        }
+        let score = calibration::calibrate(&beats).map(|found| found.score);
+        let problem = score.is_none().then(|| unclear(&beats).into());
+        self.settle(&mut out, Event::StressScore { score, problem });
+        out
+    }
+
     pub fn stress_off(&mut self) -> Output {
         let stage = Stage::Emotion { on: false, switch: calibration::off_request() };
         self.begin(stage, goals::SERVICE, goals::CONFIG, calibration::emotion_request(false))
@@ -73,11 +97,7 @@ impl Session {
         self.send_aside(out, calibration::HEART, calibration::MEASURE, calibration::measure_request(false))?;
         let found = now.and_then(|now| Some((now, calibration::calibrate(&beats)?)));
         let Some((now, found)) = found else {
-            let problem = match beats.len() {
-                0 => "The watch sent no heartbeats. Wear it a little tighter and try again.",
-                _ => "The heartbeats were not clear enough. Sit still with your arm on a table and try again.",
-            };
-            self.settle(out, Event::StressSet { on: false, sure: true, problem: Some(problem.into()) });
+            self.settle(out, Event::StressSet { on: false, sure: true, problem: Some(unclear(&beats).into()) });
             return Ok(());
         };
         self.stage = Stage::Emotion { on: true, switch: calibration::on_request(&found, now) };

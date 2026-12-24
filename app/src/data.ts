@@ -17,6 +17,8 @@ import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
 import type { Drink } from './wrist';
 
+/** Minute of the day, and score. `own`: worked out by our app when it was asked for, not by the watch. */
+export type Stress = [minute: number, score: number, own?: 1];
 export type Mood = [minute: number, state: number, pleasant: number | null, stirred: number | null];
 export type Day = {
   steps: number | null;
@@ -28,7 +30,7 @@ export type Day = {
   resting?: number | null;
   oxygen?: number | null;
   /** Minute of the day and score, 1 to 99, as the watch measured it */
-  stress?: [number, number][];
+  stress?: Stress[];
   /** Minute of the day, 1 unpleasant to 3 pleasant, and how pleasant and how stirred up from 0 to 100, as the watch thinks */
   moods?: Mood[];
   /** The goals of that day, so that later changes do not rewrite the past */
@@ -327,7 +329,7 @@ export function knownWorkouts() {
   return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
 }
 
-export const saveStress = (scores: [number, number][]) => saveMoments('stress', scores);
+export const saveStress = (scores: Stress[]) => saveMoments('stress', scores);
 export const saveMoods = (moods: Mood[]) => saveMoments('moods', moods);
 
 type Recorded = {

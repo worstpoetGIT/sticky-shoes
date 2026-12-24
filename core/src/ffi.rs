@@ -156,6 +156,7 @@ fn call(request: &[u8]) -> Value {
             output(session.listen(request["country"].as_str().zip(site)))
         }
         "stress_on" => number("now").map_or_else(|| error("no time"), |now| output(session.stress_on(now as u32))),
+        "stress_score" => output(session.stress_score()),
         "listen_stop" => output(session.listen_stop()),
         "stress_off" => output(session.stress_off()),
         "show_face" => match (request["id"].as_str(), request["version"].as_str()) {
@@ -258,6 +259,7 @@ fn event(event: &Event) -> Value {
             let list: Vec<_> = list.iter().map(|mood| json!([mood.time, mood.state, mood.pleasant, mood.stirred])).collect();
             json!({ "is": "moods", "list": list, "done": done })
         }
+        Event::StressScore { score, problem } => json!({ "is": "stress_score", "score": score, "problem": problem }),
         Event::StressAnswer { part, code } => json!({ "is": "stress_answer", "part": part, "code": code }),
         Event::MusicAsked => json!({ "is": "music_asked" }),
         Event::MusicPressed { button, volume } => {

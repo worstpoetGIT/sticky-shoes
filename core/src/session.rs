@@ -134,6 +134,8 @@ pub enum Event {
     Beats { count: usize, rate: Option<u32> },
     /// The watch was told to measure stress by itself, or not to. `sure`: it said yes.
     StressSet { on: bool, sure: bool, problem: Option<String> },
+    /// Worked out here from the heartbeats of the last minute
+    StressScore { score: Option<u8>, problem: Option<String> },
     /// `done`: all of them. Else it fell silent.
     Moods { list: Vec<Mood>, done: bool },
     /// What the watch said to one of the two switches. Null: nothing.

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { countryOf } from './country';
+import { stressWord } from './training';
 import { core, keepScreenOn, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
@@ -129,6 +130,8 @@ type Errand = {
     | { do: 'show_face'; id: string; version: string };
   start: string;
   done: string;
+  /** Only the score of this minute is wanted */
+  measure?: true;
   stopped?: true;
 };
 /** Something to do with the apps or faces on the watch, instead of syncing */
@@ -162,6 +165,9 @@ export const startStress = () => {
   log(`Country for the watch: ${where ? `${where.country}, part ${where.site}` : 'not known'}`);
   return go({ about: 'rest', request: { do: 'listen', ...where }, start: 'Waiting for your heartbeat…', done: 'Your watch measures your stress from now on.' });
 };
+/** A minute of heartbeats, and the score that our app makes of them */
+export const measureStress = () =>
+  go({ about: 'rest', request: { do: 'listen' }, measure: true, start: 'Waiting for your heartbeat…', done: '' });
 export const stopStress = () =>
   go({ about: 'rest', request: { do: 'stress_off' }, start: 'Telling the watch…', done: 'Your watch does not measure your stress any more.' });
 /** The watch stops measuring, and nothing is turned on */
@@ -187,6 +193,7 @@ function heard(rate: number | null) {
     const left = Math.ceil((end - Date.now()) / 1000);
     if (left > 0) return set({ rest: { ...state.rest, left } });
     quietListening();
+    if (errand?.measure) return run(() => core({ do: 'stress_score' }));
     set({ message: 'Telling the watch…' });
     run(() => core({ do: 'stress_on', now: seconds() }));
   }, 500);
@@ -873,6 +880,16 @@ function handle(event: CoreEvent) {
       return heard(event.rate);
     case 'stress_answer':
       return log(`${event.code === 100_000 ? '✓' : '✗'} Switch for ${event.part}: ${event.code === null ? 'no answer' : `code ${event.code}`}`);
+    case 'stress_score':
+      log(`${event.score === null ? '✗' : '✓'} Stress measured now: ${event.score ?? event.problem}`);
+      if (event.score === null) feel.failed();
+      else {
+        saveStress([[seconds(), event.score, 1]]);
+        feel.done();
+      }
+      errandOver(event.score === null ? (event.problem ?? '') : `Your stress is ${event.score}: ${stressWord(event.score).toLowerCase()}.`, event.score === null);
+      quiet = quiet || event.score === null;
+      return finish(); // and stays connected
     case 'stress_set': {
       const { on, sure } = event;
       const stopped = errand?.stopped ? 'Stopped. Nothing was changed.' : null;

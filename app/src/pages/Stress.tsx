@@ -4,7 +4,7 @@ import { useData } from '../data';
 import { color } from '../theme';
 import { moodWord, stressWord } from '../training';
 import { Button, Card, Fact, Grid, Head, Label, Note, Section, Status } from '../ui';
-import { giveUpListening, startStress, stopStress, useWatch } from '../watch';
+import { giveUpListening, measureStress, startStress, stopStress, useWatch } from '../watch';
 import { atMinute, MOOD, STRESS } from './Today';
 
 /** Turning the measuring of the watch on, and the scores of today */
@@ -35,12 +35,14 @@ export function Stress({ close }: { close: () => void }) {
         <>
           {rest.message !== '' && <Status failed={rest.failed}>{rest.message}</Status>}
           {!free && <Status>Syncing first, one moment…</Status>}
+          <Button strong title="Measure now" disabled={!free} onPress={measureStress} />
+          <Note>Sit still for a minute. Our app works this score out itself from your heartbeats.</Note>
           <Section>ON YOUR WATCH</Section>
           <Grid>
             <Card>
-              <Label>Measuring</Label>
+              <Label>By itself</Label>
               <Text style={styles.big}>{rest.on ? 'On' : 'Off'}</Text>
-              <Button strong={!rest.on} small title={rest.on ? 'Set up again' : 'Start the minute'} disabled={!free} onPress={startStress} />
+              <Button small title={rest.on ? 'Set up again' : 'Turn on'} disabled={!free} onPress={startStress} />
               {rest.on && <Button small title="Turn off" disabled={!free} onPress={stopStress} />}
             </Card>
           </Grid>
@@ -56,11 +58,11 @@ export function Stress({ close }: { close: () => void }) {
         <Grid>
           <Fact name="Average" value={String(average(all))} />
           <Fact name="Lowest to highest" value={`${Math.min(...all)} – ${Math.max(...all)}`} />
-          <Card>
+          <Card style={styles.whole}>
             <Label>Scores</Label>
-            {[...scores].reverse().map(([minute, score]) => (
+            {[...scores].reverse().map(([minute, score, own]) => (
               <View key={minute} style={styles.between}>
-                <Text style={styles.dim}>{atMinute(minute)}</Text>
+                <Text style={styles.dim}>{atMinute(minute)}{own ? ' · by you' : ''}</Text>
                 <Text style={[styles.word, { color: STRESS[stressWord(score)] }]}>{score} {stressWord(score)}</Text>
               </View>
             ))}
@@ -69,7 +71,7 @@ export function Stress({ close }: { close: () => void }) {
       ) : (
         <Note>No scores yet today.</Note>
       )}
-      <Note>The scores are made by your watch from the time between your heartbeats: 1–29 relaxed, 30–59 normal, 60–79 medium, 80–99 high.</Note>
+      <Note>The scores come from the time between your heartbeats: 1–29 relaxed, 30–59 normal, 60–79 medium, 80–99 high.</Note>
       {moods.length > 0 && (
         <>
           <Section>MOOD TODAY</Section>

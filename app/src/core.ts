@@ -35,6 +35,7 @@ export type CoreEvent =
   | { is: 'stress_set'; on: boolean; sure: boolean; problem: string | null }
   /** Time in seconds, state, how pleasant and how stirred up */
   | { is: 'moods'; list: [number, number, number | null, number | null][]; done: boolean }
+  | { is: 'stress_score'; score: number | null; problem: string | null }
   | { is: 'stress_answer'; part: 'emotions' | 'stress'; code: number | null }
   /** The music page of the watch: it wants to know what plays, or a button was pressed */
   | { is: 'music_asked' }
@@ -111,7 +112,7 @@ type Request =
   /** `file` is a signed .bin in base64 */
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }
-  | { do: 'faces' | 'listen' | 'listen_stop' | 'stress_off' }
+  | { do: 'faces' | 'listen' | 'stress_score' | 'listen_stop' | 'stress_off' }
   | { do: 'listen'; country?: string; site?: number }
   | { do: 'stress_on'; now: number }
   | { do: 'show_face'; id: string; version: string }
