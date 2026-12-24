@@ -16,6 +16,7 @@ use crate::goals::{self, Goal};
 use crate::health::{self, Sample, Totals};
 use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_from_pin};
 use crate::link::{self, Link, SUCCESS};
+use crate::moods::{self, Mood};
 use crate::music::{self, Button};
 use crate::packet::{Packet, Reassembler};
 use crate::sleep::{self, Night};
@@ -32,6 +33,8 @@ const BATTERY_CHANGED: u8 = 0x27;
 const PHONE_INFO: u8 = 0x10;
 const ACCEPT_AGREEMENT: u8 = 0x30;
 const EXPAND_CAPABILITY: u8 = 0x37;
+/// Weeks of them. More is a watch that repeats itself.
+const MOST_MOODS: usize = 3000;
 const SETUP_STATUS: u8 = 0x3E;
 const ACCOUNT_SERVICE: u8 = 0x1A;
 const ACCOUNT: u8 = 0x05;
@@ -130,6 +133,8 @@ pub enum Event {
     Beats { count: usize, rate: Option<u32> },
     /// The watch was told to measure stress by itself, or not to. `sure`: it said yes.
     StressSet { on: bool, sure: bool, problem: Option<String> },
+    /// `done`: all of them. Else it fell silent.
+    Moods { list: Vec<Mood>, done: bool },
     /// What the watch said to one of the two switches. Null: nothing.
     StressAnswer { part: &'static str, code: Option<u64> },
     /// In percent
@@ -201,6 +206,8 @@ enum Stage {
     Install(Box<Install>),
     Remove(String),
     Faces(Look),
+    /// Until this moment, in milliseconds
+    Moods { sequence: u16, to: u64, found: Vec<Mood> },
     Listening { beats: Vec<Beat> },
     /// Emotions first, and then `switch`
     Emotion { on: bool, switch: Tlv },
@@ -305,6 +312,28 @@ impl Session {
         self.begin(Stage::App { sequence: self.messages }, water_app::SERVICE, water_app::MESSAGE, request)
     }
 
+    /// Times in seconds
+    pub fn moods(&mut self, from: u32, to: u32) -> Output {
+        let to = u64::from(to) * 1000;
+        self.messages = self.messages % 32_000 + 1;
+        let stage = Stage::Moods { sequence: self.messages, to, found: Vec::new() };
+        let request = moods::request(self.messages, u64::from(from) * 1000, to);
+        self.begin(stage, water_app::SERVICE, water_app::MESSAGE, request)
+    }
+
+    /// A part of them. An empty one is the end.
+    fn more_moods(&mut self, out: &mut Output, new: Vec<Mood>, last: Option<u64>) -> Result<(), Failure> {
+        let Stage::Moods { to, mut found, .. } = std::mem::replace(&mut self.stage, Stage::Ready) else { return Ok(()) };
+        found.extend(new);
+        let Some(last) = last.filter(|&last| last < to && found.len() < MOST_MOODS) else {
+            self.settle(out, Event::Moods { list: found, done: true });
+            return Ok(());
+        };
+        self.messages = self.messages % 32_000 + 1;
+        self.stage = Stage::Moods { sequence: self.messages, to, found };
+        self.send(out, water_app::SERVICE, water_app::MESSAGE, moods::request(self.messages, last + 1000, to), 10)
+    }
+
     fn begin(&mut self, stage: Stage, service: u8, command: u8, request: Tlv) -> Output {
         let mut out = Output::default();
         if matches!(self.stage, Stage::Ready) {
@@ -345,6 +374,11 @@ impl Session {
             Stage::Ready | Stage::Dead => Ok(()),
             Stage::App { .. } => {
                 self.settle(&mut out, Event::AppAnswered(None));
+                Ok(())
+            }
+            Stage::Moods { ref mut found, .. } => {
+                let list = std::mem::take(found);
+                self.settle(&mut out, Event::Moods { list, done: false });
                 Ok(())
             }
             Stage::Person => {
@@ -436,6 +470,7 @@ impl Session {
             Stage::FileOpen { .. } | Stage::FileInfo { .. } | Stage::FileBlock { .. } => "sleep",
             Stage::WorkoutList | Stage::Workout { .. } | Stage::Beats { .. } => "workouts",
             Stage::App { .. } => "watch app",
+            Stage::Moods { .. } => "moods",
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
             Stage::Faces(_) => "watch faces",
             Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
@@ -471,7 +506,13 @@ impl Session {
             Stage::Emotion { .. } => (goals::SERVICE, goals::CONFIG),
             Stage::StressSwitch { .. } => (calibration::SERVICE, calibration::SWITCH),
             // What is about apps is sorted out before anyone asks what is expected
-            Stage::App { .. } | Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) | Stage::Ready | Stage::Dead => return None,
+            Stage::App { .. }
+            | Stage::Moods { .. }
+            | Stage::Apps(_)
+            | Stage::Install(_)
+            | Stage::Remove(_)
+            | Stage::Ready
+            | Stage::Dead => return None,
         })
     }
 
@@ -527,11 +568,23 @@ impl Session {
             self.settle(out, Event::AppAnswered(code));
             return Ok(());
         }
+        // The list itself comes in a message of its own
+        if let Stage::Moods { sequence, .. } = self.stage
+            && message.int(0x01) != Some(u64::from(water_app::DATA))
+            && message.int(0x02) == Some(u64::from(sequence))
+        {
+            return Ok(());
+        }
         if self.session_key.is_none() {
             return Ok(());
         }
         if let Some(answer) = water_app::answer(&message) {
             self.send_aside(out, water_app::SERVICE, water_app::MESSAGE, answer)?;
+        }
+        if matches!(self.stage, Stage::Moods { .. })
+            && let Some((new, last)) = moods::read(&message)
+        {
+            return self.more_moods(out, new, last);
         }
         match water_app::text(&message) {
             Some(text) => out.events.push(Event::AppSaid(text)),
@@ -846,6 +899,7 @@ impl Session {
             }
             Stage::FileBlock { .. }
             | Stage::App { .. }
+            | Stage::Moods { .. }
             | Stage::Apps(_)
             | Stage::Install(_)
             | Stage::Remove(_)

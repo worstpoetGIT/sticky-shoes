@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { average } from '../calc';
 import { useData } from '../data';
 import { color } from '../theme';
-import { stressWord } from '../training';
+import { moodWord, stressWord } from '../training';
 import { Button, Card, Fact, Grid, Head, Label, Note, Section, Status } from '../ui';
 import { giveUpListening, startStress, stopStress, useWatch } from '../watch';
-import { atMinute, STRESS } from './Today';
+import { atMinute, MOOD, STRESS } from './Today';
 
 /** Turning the measuring of the watch on, and the scores of today */
 export function Stress({ close }: { close: () => void }) {
@@ -14,6 +14,7 @@ export function Stress({ close }: { close: () => void }) {
   const free = phase === 'off';
   const scores = data.days[data.today]?.stress ?? [];
   const all = scores.map(([, score]) => score);
+  const moods = data.days[data.today]?.moods ?? [];
 
   return (
     <>
@@ -50,7 +51,24 @@ export function Stress({ close }: { close: () => void }) {
           </Note>
         </>
       )}
-      <Section>TODAY</Section>
+      {moods.length > 0 && (
+        <>
+          <Section>MOOD TODAY</Section>
+          <Card style={styles.whole}>
+            {[...moods].reverse().map(([minute, state]) => {
+              const word = moodWord(state);
+              return (
+                <View key={minute} style={styles.between}>
+                  <Text style={styles.dim}>{atMinute(minute)}</Text>
+                  <Text style={[styles.word, word !== null && { color: MOOD[word] }]}>{word ?? 'Not known'}</Text>
+                </View>
+              );
+            })}
+          </Card>
+          <Note>Your watch measures this by itself while you are at rest, and never while you sleep.</Note>
+        </>
+      )}
+      <Section>{moods.length > 0 ? 'STRESS TODAY' : 'TODAY'}</Section>
       {all.length > 0 ? (
         <Grid>
           <Fact name="Average" value={String(average(all))} />
@@ -74,8 +92,9 @@ export function Stress({ close }: { close: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  whole: { width: '100%' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   big: { color: color.text, fontSize: 24, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 14 },
-  word: { fontSize: 14, fontWeight: '700' },
+  word: { color: color.dim, fontSize: 14, fontWeight: '700' },
 });

@@ -17,6 +17,7 @@ import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
 import type { Drink } from './wrist';
 
+export type Mood = [minute: number, state: number, pleasant: number | null, stirred: number | null];
 export type Day = {
   steps: number | null;
   calories: number | null;
@@ -28,6 +29,8 @@ export type Day = {
   oxygen?: number | null;
   /** Minute of the day and score, 1 to 99, as the watch measured it */
   stress?: [number, number][];
+  /** Minute of the day, 1 unpleasant to 3 pleasant, and how pleasant and how stirred up from 0 to 100, as the watch thinks */
+  moods?: Mood[];
   /** The goals of that day, so that later changes do not rewrite the past */
   goals: RingGoals;
   /** Read after the day had ended, so there is nothing more to get */
@@ -257,10 +260,10 @@ export function saveDay(
   const calories = scale && counted.calories !== null ? Math.round(counted.calories * scale) : null;
   const own = data.days[day]?.goals;
   const goals = own && hasGoals(own) ? own : goalsFor(day, settings.goals, settings.gymDays);
-  const stress = data.days[day]?.stress;
+  const { stress, moods } = data.days[day] ?? {};
   const kept = data.days[day]?.corrected && byHand(data.days[day]);
   write('minutes', day, JSON.stringify(minutes));
-  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...(totals && newest(totals, counted)), goals, full, ...(stress && { stress }), ...kept } satisfies Day));
+  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...(totals && newest(totals, counted)), goals, full, ...(stress && { stress }), ...(moods && { moods }), ...kept } satisfies Day));
   reload();
   changed();
 }
@@ -298,12 +301,12 @@ export function correctDay(day: string, numbers: Partial<Numbers>, goals: Partia
   save('day', day, { ...next, ...byHand(next) } satisfies Day);
 }
 
-/** Kept with the day it was measured on */
-export function saveStress(scores: [number, number][]) {
-  const found: Record<string, [number, number][]> = {};
-  for (const [seconds, score] of scores) {
+/** What was measured at a moment, kept with the day it was measured on */
+function saveMoments<T extends [number, ...unknown[]]>(what: 'stress' | 'moods', list: T[]) {
+  const found: Record<string, T[]> = {};
+  for (const [seconds, ...rest] of list) {
     const time = new Date(seconds * 1000);
-    (found[dayId(time)] ??= []).push([time.getHours() * 60 + time.getMinutes(), score]);
+    (found[dayId(time)] ??= []).push([time.getHours() * 60 + time.getMinutes(), ...rest] as T);
   }
   const { settings } = data;
   for (const [day, fresh] of Object.entries(found)) {
@@ -311,8 +314,8 @@ export function saveStress(scores: [number, number][]) {
       steps: null, calories: null, distance: null, exercise: null, stand: null,
       goals: goalsFor(day, settings.goals, settings.gymDays), full: false,
     };
-    const stress = [...new Map([...(old.stress ?? []), ...fresh])].sort((a, b) => a[0] - b[0]);
-    if (JSON.stringify(stress) !== JSON.stringify(old.stress)) write('day', day, JSON.stringify({ ...old, stress } satisfies Day));
+    const all = [...new Map([...((old[what] ?? []) as unknown as T[]), ...fresh].map((one) => [one[0], one])).values()].sort((a, b) => a[0] - b[0]);
+    if (JSON.stringify(all) !== JSON.stringify(old[what])) write('day', day, JSON.stringify({ ...old, [what]: all }));
   }
   reload();
   changed();
@@ -323,6 +326,9 @@ export function knownWorkouts() {
   const partial = new Set(data.activity.filter((item) => item.partial || (item.load === undefined && !item.spans)).map((item) => item.id));
   return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
 }
+
+export const saveStress = (scores: [number, number][]) => saveMoments('stress', scores);
+export const saveMoods = (moods: Mood[]) => saveMoments('moods', moods);
 
 type Recorded = {
   type: string;

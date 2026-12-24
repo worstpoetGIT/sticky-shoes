@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { core, keepScreenOn, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
-import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
+import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -348,11 +348,18 @@ function readSleep() {
   run(() => core({ do: 'sleep', from: since('sleep_read'), to: seconds() }));
 }
 
-/** A watch that has none stays silent for seconds, so it is asked only once a day */
+/** A watch that has none stays silent for seconds, so it is asked only once an hour */
+const hour = () => `${dayId(new Date())} ${new Date().getHours()}`;
 function readStress() {
-  if (noted('no_stress') === dayId(new Date())) return readWorkouts();
+  if (noted('no_stress') === hour()) return readMoods();
   set({ message: 'Reading your stress…' });
   run(() => core({ do: 'stress', from: since('stress_read'), to: seconds() }));
+}
+
+function readMoods() {
+  if (noted('no_moods') === hour()) return readWorkouts();
+  set({ message: 'Reading your mood…' });
+  run(() => core({ do: 'moods', from: since('moods_read'), to: seconds() }));
 }
 
 function readWorkouts() {
@@ -777,6 +784,14 @@ function handle(event: CoreEvent) {
           set({ rest: { ...state.rest, on: true } });
         }
       }
+      return readMoods();
+    case 'moods':
+      settled();
+      log(`${event.done ? '✓' : '✗'} Moods: ${event.list.length}${event.done ? '' : ', then no answer from the watch'}`);
+      for (const [time, ...numbers] of event.list.slice(-20)) log(`  ${new Date(time * 1000).toLocaleString('en-GB')}: ${numbers.join(', ')}`);
+      saveMoods(event.list);
+      if (event.list.length) note('moods_read', String(seconds()));
+      if (!event.done) note('no_moods', hour());
       return readWorkouts();
     case 'workout': {
       const { route, ...rest } = event.workout;
@@ -796,8 +811,8 @@ function handle(event: CoreEvent) {
       log(`✗ No ${event.what}: ${event.why}`);
       if (event.what === 'sleep') return readStress();
       if (event.what !== 'stress') return sendGoals();
-      note('no_stress', dayId(new Date()));
-      return readWorkouts();
+      note('no_stress', hour());
+      return readMoods();
     case 'app_answer':
       settled();
       log(`⌚ Water app answered ${event.code}`);

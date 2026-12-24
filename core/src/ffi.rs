@@ -114,12 +114,13 @@ fn call(request: &[u8]) -> Value {
             None => error("no bytes"),
         },
         "timeout" => output(session.timed_out()),
-        "sync" | "sleep" | "stress" | "workouts" => match (number("from"), number("to")) {
+        "sync" | "sleep" | "stress" | "moods" | "workouts" => match (number("from"), number("to")) {
             (Some(from), Some(to)) => {
                 let (from, to) = (from as u32, to as u32);
                 output(match action {
                     "sleep" => session.sleep(from, to),
                     "stress" => session.stress(from, to),
+                    "moods" => session.moods(from, to),
                     "workouts" => {
                         let known = request["known"].as_array().into_iter().flatten().filter_map(Value::as_u64);
                         session.workouts(from, to, known.collect())
@@ -250,6 +251,10 @@ fn event(event: &Event) -> Value {
         Event::FacesDone { problem } => json!({ "is": "faces_done", "problem": problem }),
         Event::Beats { count, rate } => json!({ "is": "beats", "count": count, "rate": rate }),
         Event::StressSet { on, sure, problem } => json!({ "is": "stress_set", "on": on, "sure": sure, "problem": problem }),
+        Event::Moods { list, done } => {
+            let list: Vec<_> = list.iter().map(|mood| json!([mood.time, mood.state, mood.pleasant, mood.stirred])).collect();
+            json!({ "is": "moods", "list": list, "done": done })
+        }
         Event::StressAnswer { part, code } => json!({ "is": "stress_answer", "part": part, "code": code }),
         Event::MusicAsked => json!({ "is": "music_asked" }),
         Event::MusicPressed { button, volume } => {

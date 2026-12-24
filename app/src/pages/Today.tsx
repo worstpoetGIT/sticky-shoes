@@ -12,7 +12,7 @@ import { useSession } from '../session';
 import { color } from '../theme';
 import { Cards, cardsOf, TODAY } from '../cards';
 import { asleepIn } from '../naps';
-import { stressWord, trainingOf } from '../training';
+import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import { planOf } from '../weight';
@@ -111,7 +111,9 @@ function TargetCard({ open }: { open: Open }) {
 
 export const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.orange, High: color.red };
 
-/** The newest score of the watch, and what the day was like. A tap turns the measuring on. */
+export const MOOD = { Unpleasant: color.orange, Neutral: color.blue, Pleasant: color.green };
+
+/** The newest score of the watch, and what the day was like. Newer watches give a mood instead. A tap shows all of them. */
 function StressCard({ open }: { open: Open }) {
   const data = useData();
   const { rest } = useWatch();
@@ -119,14 +121,22 @@ function StressCard({ open }: { open: Open }) {
   const last = scores.at(-1);
   const all = scores.map(([, score]) => score);
   const word = last && stressWord(last[1]);
+  const felt = data.days[data.today]?.moods?.at(-1);
+  const mood = felt ? moodWord(felt[1]) : null;
   return (
     <Touch name="Stress" radius={22} onPress={() => open('stress')} style={styles.opens}>
-      <CardTitle shape="pulse" tint={color.cyan}>Stress</CardTitle>
+      <CardTitle shape="pulse" tint={color.cyan}>{!word && mood ? 'Mood' : 'Stress'}</CardTitle>
       {last && word ? (
         <View>
           <Text style={styles.big}>{last[1]}</Text>
           <Text style={[styles.small, { color: STRESS[word] }]}>{word}<Text style={styles.small}> at {atMinute(last[0])}</Text></Text>
           <Text style={styles.small}>average {average(all)} · {Math.min(...all)}–{Math.max(...all)}</Text>
+          {felt && mood && <Text style={[styles.small, { color: MOOD[mood] }]}>{mood}<Text style={styles.small}> at {atMinute(felt[0])}</Text></Text>}
+        </View>
+      ) : felt && mood ? (
+        <View>
+          <Text style={[styles.big, { color: MOOD[mood] }]} adjustsFontSizeToFit numberOfLines={1}>{mood}</Text>
+          <Text style={styles.small}>at {atMinute(felt[0])}, by your watch</Text>
         </View>
       ) : (
         <View>

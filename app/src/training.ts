@@ -4,6 +4,9 @@ import type { Activity } from './data';
 /** Huawei's own names for the scores of the watch */
 export const stressWord = (score: number) => (score < 30 ? 'Relaxed' : score < 60 ? 'Normal' : score < 80 ? 'Medium' : 'High');
 
+/** The watch's own words for a mood. It gives 1 to 3. */
+export const moodWord = (state: number) => (['Unpleasant', 'Neutral', 'Pleasant'] as const)[state - 1] ?? null;
+
 /** Weeks before this one that are needed to know a usual week */
 const WEEKS = 2;
 

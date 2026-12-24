@@ -33,6 +33,8 @@ export type CoreEvent =
   | { is: 'beats'; count: number; rate: number | null }
   /** The watch was told to measure stress by itself, or not to. `sure`: it said yes. */
   | { is: 'stress_set'; on: boolean; sure: boolean; problem: string | null }
+  /** Time in seconds, state, how pleasant and how stirred up */
+  | { is: 'moods'; list: [number, number, number | null, number | null][]; done: boolean }
   | { is: 'stress_answer'; part: 'emotions' | 'stress'; code: number | null }
   /** The music page of the watch: it wants to know what plays, or a button was pressed */
   | { is: 'music_asked' }
@@ -102,7 +104,7 @@ type Request =
     }
   | { do: 'receive'; bytes: string }
   | { do: 'timeout' }
-  | { do: 'sync' | 'sleep' | 'stress'; from: number; to: number }
+  | { do: 'sync' | 'sleep' | 'stress' | 'moods'; from: number; to: number }
   /** `known`: when the workouts began that need not be read again */
   | { do: 'workouts'; from: number; to: number; known: number[] }
   | { do: 'apps' }
