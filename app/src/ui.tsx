@@ -152,12 +152,14 @@ export const Field = (props: TextInputProps) => (
 );
 
 /** A number that is kept when typing ends */
-export function NumberField({ value, onDone, most = 99_999, plain = false, style }: {
+export function NumberField({ value, onDone, most = 99_999, plain = false, decimal = false, style }: {
   value: number;
   onDone: (value: number) => void;
   most?: number;
   /** Without a thousands separator, for years */
   plain?: boolean;
+  /** One digit behind the point, for kilos */
+  decimal?: boolean;
   style?: TextInputProps['style'];
 }) {
   const [typed, setTyped] = useState<string | null>(null);
@@ -165,14 +167,14 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, style
     <Field
       value={typed ?? (plain ? String(value || '') : value.toLocaleString('en'))}
       onFocus={() => setTyped(value ? String(value) : '')}
-      onChangeText={(text) => setTyped(text.replace(/\D/g, ''))}
+      onChangeText={(text) => setTyped(decimal ? text.replace(',', '.').replace(/[^\d.]/g, '') : text.replace(/\D/g, ''))}
       onBlur={() => {
-        const number = Math.min(most, Number(typed ?? value));
+        const number = Math.min(most, Math.round((Number(typed ?? value) || 0) * 10) / 10);
         setTyped(null);
         if (number !== value) onDone(number);
       }}
       selectTextOnFocus
-      keyboardType="number-pad"
+      keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
       placeholder="0"
       style={style}
     />

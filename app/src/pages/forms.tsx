@@ -108,7 +108,9 @@ export function AboutYou({ settings: { profile }, change }: Edit) {
       {([['born', 'Year of birth', 2100], ['height', 'Height, cm', 250], ['weight', 'Weight, kg', 400]] as const).map(([key, name, most]) => (
         <Card key={key}>
           <Label>{name}</Label>
-          {key === 'born' ? <Year value={profile.born} onDone={(born) => about({ born })} /> : <NumberField value={profile[key]} most={most} onDone={(value) => about({ [key]: value })} />}
+          {key === 'born' ? <Year value={profile.born} onDone={(born) => about({ born })} /> : (
+            <NumberField decimal={key === 'weight'} value={profile[key]} most={most} onDone={(value) => about({ [key]: value })} />
+          )}
         </Card>
       ))}
     </Grid>
@@ -123,7 +125,7 @@ export function TargetWeight({ settings, change }: Edit) {
       <Grid>
         <Card>
           <Label>Target, kg</Label>
-          <NumberField value={target.weight} most={400} onDone={(weight) => change({ target: { ...target, weight } })} />
+          <NumberField decimal value={target.weight} most={400} onDone={(weight) => change({ target: { ...target, weight } })} />
         </Card>
         <Card>
           <Label>Kilos a week</Label>

@@ -1,12 +1,12 @@
 // From a target weight to calories a day. Sums only, so that it can be tested without a phone.
-import { dayStart, lastDays, restingCalories } from './calc.ts';
+import { KCAL_PER_KG, restOf } from './burn.ts';
+import { dayStart, lastDays } from './calc.ts';
 import type { Data } from './data';
 
 export const PACES = [0.25, 0.5, 0.75, 1] as const;
 /** `pace` in kilos a week. A weight of 0 is no target. */
 export type Target = { weight: number; pace: number };
 
-const KCAL_PER_KG = 7700; // of body fat, the usual rule of thumb
 /** Never eat less than this without a doctor */
 const LEAST = { female: 1200, male: 1500 };
 /** Of the body, in a week */
@@ -39,13 +39,13 @@ export function planOf(data: Data): Plan | string | null {
   const { profile, target, food } = data.settings;
   if (!target.weight) return null;
   const year = dayStart(data.today).getFullYear();
-  const resting = restingCalories(profile, year);
+  const resting = restOf(data)?.kcal;
   if (!resting || !profile.sex) return 'Fill in all of About you first.';
   if (year - profile.born < 18) return 'Under 18 a target weight is something for a doctor.';
   const lowest = lowestWeight(profile.height);
   if (target.weight < lowest) return `That is under a healthy weight for your height. The lowest is ${lowest} kg.`;
 
-  const change = target.weight - profile.weight;
+  const change = Math.round((target.weight - profile.weight) * 10) / 10;
   const pace = Math.min(target.pace, FASTEST * profile.weight);
   const extra = (Math.sign(change) * pace * KCAL_PER_KG) / 7;
   const tens = (value: number) => Math.round(value / 10) * 10;

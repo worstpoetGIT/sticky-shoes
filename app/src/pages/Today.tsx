@@ -17,6 +17,7 @@ import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
 import { useClock } from './Running';
 import { StreakCard } from './Streaks';
+import { WeightCard } from './Weight';
 
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -49,7 +50,7 @@ function SyncChip({ open }: { open: Open }) {
 
 /** What you burned, and the balance once there is food to weigh against it. How it is worked out is on the page of food. */
 function CaloriesCard({ open }: { open: Open }) {
-  const { eaten, burned, resting, moving } = balance(useData());
+  const { eaten, burned, resting, moving, measured } = balance(useData());
   const left = burned === null ? null : eaten - burned;
   const line = (name: string, value: string, tint: string = color.dim) => (
     <View style={styles.between}>
@@ -65,7 +66,8 @@ function CaloriesCard({ open }: { open: Open }) {
         <Text style={[styles.small, { color: color.red }]}>Moving</Text>
       </View>
       <View>
-        {resting !== null && line('At rest', `≈${number(resting)}`)}
+        {resting !== null && line('At rest', `${measured ? '' : '≈'}${number(resting)}`)}
+        {burned !== null && line('All together', `${measured ? '' : '≈'}${number(burned)}`)}
         {eaten > 0 && line('Eaten', number(eaten), color.orange)}
         {eaten > 0 && left !== null && line(left <= 0 ? 'Burned more' : 'Eaten more', number(Math.abs(left)), left <= 0 ? color.green : color.dim)}
       </View>
@@ -227,6 +229,7 @@ export function Today({ open }: { open: Open }) {
           training: <TrainingCard />,
           streaks: <StreakCard open={open} />,
           calories: <CaloriesCard open={open} />,
+          weight: <WeightCard open={open} />,
           target: <TargetCard open={open} />,
           steps: (
             <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>

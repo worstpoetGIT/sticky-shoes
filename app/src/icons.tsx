@@ -62,6 +62,7 @@ export const GearIcon = () => (
 );
 
 const shapes = {
+  scale: <Path d="M6 3.5H18A2.5 2.5 0 0 1 20.5 6V18A2.5 2.5 0 0 1 18 20.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5ZM7.5 10A5.2 5.2 0 0 1 16.5 10L14.5 12.5H9.5ZM12 12.5L13.5 9.2" />,
   steps: null,
   distance: <><Path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" /><Circle cx={12} cy={9} r={2.3} /></>,
   water: <Path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />,

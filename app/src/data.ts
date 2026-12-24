@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import {
-  average, calorieScale, climbOf, dayId, dayStart, during, goalsFor, guessCalories, hasGoals, mergeMinutes, newest, restingCalories, summary, vitals,
+  average, calorieScale, climbOf, dayId, dayStart, during, goalsFor, guessCalories, hasGoals, mergeMinutes, newest, summary, vitals,
   type Minute, type Profile, type RingGoals, type Span,
 } from './calc';
 import { ACTIVITIES, activityFromWatch } from './activities';
+import { restOf } from './burn';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
+import { learned, mondayOf } from './learn';
 import { log } from './log';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
@@ -65,6 +67,10 @@ export type Settings = {
   bottle: number;
   profile: Profile;
   target: Target;
+  /** Kilos by day, as weighed */
+  weights?: Record<string, number>;
+  /** The goals come from one's own days. `week`: the Monday of the week they were last worked out. */
+  learn?: { off?: true; week?: string };
   /** The order of the cards on Today, History and Streaks, and of the activities. Not there: the normal one. */
   order?: Partial<Record<List, string[]>>;
   /** Cards taken off a page. What they show is still kept, and they can be put back. */
@@ -178,6 +184,27 @@ export function saveSettings(change: Partial<Settings>) {
   }
   reload();
   changed();
+}
+
+/** What the scales say, once a day. 0 takes it off again. */
+export function saveWeight(kilos: number, day = data.today) {
+  const { weights: old, profile } = data.settings;
+  const weights = { ...old };
+  if (kilos > 0) weights[day] = kilos;
+  else delete weights[day];
+  const newest = Object.keys(weights).sort().at(-1);
+  saveSettings({ weights, ...(newest && { profile: { ...profile, weight: weights[newest] } }) });
+}
+
+/** New goals out of the last weeks: the first as soon as there are enough days, and then every Monday */
+function learnGoals() {
+  const { today, settings, setUp } = data;
+  const week = mondayOf(today);
+  if (setUp !== 'yes' || settings.learn?.off || settings.learn?.week === week) return;
+  const found = learned(data);
+  if (found.is !== 'ready') return;
+  log(`New goals: ${JSON.stringify(found.goals)}, sleep ${found.sleep} h`);
+  saveSettings({ goals: found.goals, sleep: found.sleep, learn: { week } });
 }
 
 export function minutesOf(day: string): Minute[] {
@@ -332,6 +359,7 @@ export function completeSessions() {
   const recent = Date.now() - 4 * 86_400_000;
   data.activity.filter((item) => item.spans && !item.watched && item.time > recent).forEach((item) => askWatch(item.id));
   reload();
+  learnGoals();
   changed();
 }
 
@@ -398,14 +426,15 @@ export const sleepOf = ({ sleep }: Data, day: string) => sleep.filter((night) =>
 
 export const todaysGoals = () => goalsFor(data.today, data.settings.goals, data.settings.gymDays);
 
-/** Food against what was burned so far today. Burned is null until the profile is filled in. */
-export function balance({ food, days, today, settings }: Data) {
+/** Food against what was burned so far today. Burned is null until the profile is filled in. `measured`: from the scales, not a formula. */
+export function balance(all: Data) {
+  const { food, days, today } = all;
   const eaten = food.filter((item) => item.day === today).reduce((total, item) => total + item.calories, 0);
   const now = new Date();
-  const whole = restingCalories(settings.profile, now.getFullYear());
-  const resting = whole && Math.round((whole * (now.getHours() * 60 + now.getMinutes())) / 1440);
+  const rest = restOf(all);
+  const resting = rest && Math.round((rest.kcal * (now.getHours() * 60 + now.getMinutes())) / 1440);
   const moving = days[today]?.calories ?? 0;
-  return { eaten, resting, aDay: whole, moving, burned: resting === null ? null : resting + moving };
+  return { eaten, resting, aDay: rest?.kcal ?? null, measured: rest?.measured ?? false, moving, burned: resting === null ? null : resting + moving };
 }
 
 export function forgetEverything() {
