@@ -1,6 +1,6 @@
 // What is the night, and what only a nap. Sums only, so that it can be tested without a phone.
 
-type Slept = { day: string; start: number; end: number; asleep: number; stages?: [number, number][]; corrected?: true };
+type Slept = { day: string; start: number; end: number; asleep: number; stages?: [number, number][] };
 
 /** What the watch itself calls a nap. It gives no light, deep or REM sleep for one. */
 const NAP = 5;
@@ -37,12 +37,12 @@ const SAME_NAP = 3600;
 const AWAKE = 4;
 
 /** `gaps`: from when to when you were awake in it */
-export type Nap = { start: number; end: number; gaps: [number, number][]; corrected?: true };
+export type Nap = { start: number; end: number; gaps: [number, number][] };
 
 /** The watch gives a nap in which you woke up as two */
 export function joined(naps: Slept[]): Nap[] {
   const all: Nap[] = [];
-  for (const { start, end, stages = [], corrected } of [...naps].sort((a, b) => a.start - b.start)) {
+  for (const { start, end, stages = [] } of [...naps].sort((a, b) => a.start - b.start)) {
     const gaps: Nap['gaps'] = [];
     let at = start;
     for (const [kind, minutes] of stages) {
@@ -53,29 +53,19 @@ export function joined(naps: Slept[]): Nap[] {
     if (last && start - last.end < SAME_NAP) {
       last.gaps.push([last.end, start], ...gaps);
       last.end = end;
-      if (corrected) last.corrected = true;
-    } else all.push({ start, end, gaps, ...(corrected && { corrected }) });
+    } else all.push({ start, end, gaps });
   }
   return all;
 }
 
-/** Minutes awake in between, and asleep */
-export const upIn = ({ gaps }: Nap) => Math.round(gaps.reduce((sum, [from, to]) => sum + to - from, 0) / 60);
-export const asleepIn = (nap: Nap) => Math.round((nap.end - nap.start) / 60) - upIn(nap);
+/** Minutes, without those awake in between */
+export const asleepIn = ({ start, end, gaps }: Nap) => Math.round(gaps.reduce((left, [from, to]) => left - (to - from), end - start) / 60);
 
-/** As the watch would write it: asleep and awake by turns */
-export function stagesOf({ start, end, gaps }: Nap): [number, number][] {
-  const stages: [number, number][] = [];
-  const add = (kind: number, from: number, to: number) => {
-    const minutes = Math.round((to - from) / 60);
-    if (minutes > 0) stages.push([kind, minutes]);
-  };
-  let at = start;
-  for (const [from, to] of gaps.filter(([from, to]) => from > start && to < end)) {
-    add(NAP, at, from);
-    add(AWAKE, from, to);
-    at = to;
-  }
-  add(NAP, at, end);
-  return stages;
+/** Asleep and awake by turns */
+export function partsOf({ start, end, gaps }: Nap): { start: number; end: number; awake: boolean }[] {
+  const parts = gaps.flatMap(([from, to], index) => [
+    { start: index ? gaps[index - 1][1] : start, end: from, awake: false },
+    { start: from, end: to, awake: true },
+  ]);
+  return [...parts, { start: gaps.length ? gaps[gaps.length - 1][1] : start, end, awake: false }];
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apart, asleepIn, joined, stagesOf, upIn } from './naps.ts';
+import { apart, asleepIn, joined, partsOf } from './naps.ts';
 
 /** From and to in hours of the 5th of March, the evening before is negative */
 const slept = (from: number, to: number, day = '2026-03-05') => {
@@ -50,19 +50,23 @@ test('what the watch calls a nap is one, also right after the night', () => {
 test('a nap in which you woke up is one nap', () => {
   const parts = [slept(14.5, 15), slept(14, 14.25), slept(18, 18.5)];
   const [first, second] = joined(parts);
-  assert.deepEqual([first.start, first.end, asleepIn(first), first.gaps.length, upIn(first)], [parts[1].start, parts[0].end, 45, 1, 15]);
+  assert.deepEqual([first.start, first.end, asleepIn(first), first.gaps.length], [parts[1].start, parts[0].end, 45, 1]);
   assert.deepEqual([asleepIn(second), second.gaps], [30, []]);
   assert.deepEqual(joined([]), []);
 });
 
-test('corrected by hand: longer, and still woken up in the same place', () => {
-  const [nap] = joined([slept(14, 14.25), slept(14.5, 15)]);
-  const longer = { ...nap, start: nap.start - 1200, end: nap.end + 600 };
-  const stages = stagesOf(longer);
-  assert.deepEqual(stages, [[5, 35], [4, 15], [5, 40]]);
-  const kept = { ...slept(0, 1), start: longer.start, end: longer.end, asleep: 75, stages };
-  assert.deepEqual(joined([kept]), [longer]);
-  assert.deepEqual(apart([kept]).naps, [kept]);
-  // Begins after it had woken up: only what is left counts
-  assert.deepEqual(stagesOf({ ...nap, start: nap.start + 1800 }), [[5, 30]]);
+test('asleep and awake by turns', () => {
+  const [first, second, third] = [slept(14, 14.25), slept(14.5, 15), slept(15.5, 16)];
+  const [nap] = joined([first, second, third]);
+  assert.deepEqual(partsOf(nap), [
+    { start: first.start, end: first.end, awake: false },
+    { start: first.end, end: second.start, awake: true },
+    { start: second.start, end: second.end, awake: false },
+    { start: second.end, end: third.start, awake: true },
+    { start: third.start, end: third.end, awake: false },
+  ]);
+  assert.deepEqual(partsOf(joined([first])[0]), [{ start: first.start, end: first.end, awake: false }]);
+  // Awake within one piece, as the stages of it say
+  const [one] = joined([{ ...slept(14, 15), stages: [[5, 20], [4, 10], [5, 30]] }]);
+  assert.deepEqual([partsOf(one).map(({ awake }) => awake), asleepIn(one)], [[false, true, false], 50]);
 });
