@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayStart, lastDays, moveDay } from '../calc';
@@ -54,10 +54,20 @@ function ChartCard({ metric, period, day, open }: { metric: Metric; period: Peri
   );
 }
 
+let toWeek = () => {};
+/** Called once another page is shown, or the app is left: History always begins with the week */
+export const leftHistory = () => toWeek();
+
 export function History({ open }: { open: Open }) {
   const data = useData();
   const [period, setPeriod] = useState<Period>('Week');
   const [picked, setPicked] = useState<string>();
+  useEffect(() => {
+    toWeek = () => {
+      setPeriod('Week');
+      setPicked(undefined);
+    };
+  }, []);
   const streaks = useMemo(() => new Map(streaksOf(data).map((streak) => [streak.id, streak])), [data]);
   const day = picked ?? data.today;
   const week = lastDays(data.today, 7);

@@ -20,7 +20,7 @@ const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'n
 /** Everything about steps, standing or sleep */
 export function Stats({ metric, from, open, close }: { metric: Shown; from?: string; open: Open; close: () => void }) {
   const data = useData();
-  const [period, setPeriod] = useState<Period>('Day');
+  const [period, setPeriod] = useState<Period>('Week');
   const [end, setEnd] = useState(from ?? data.today);
   const [width, setWidth] = useState(0);
   const { tint } = METRICS[metric];

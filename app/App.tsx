@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { BackHandler, Keyboard, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Keyboard, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
 import { Food } from './src/pages/Food';
 import { Goals } from './src/pages/Goals';
-import { History } from './src/pages/History';
+import { History, leftHistory } from './src/pages/History';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
 import { Running } from './src/pages/Running';
@@ -119,6 +119,17 @@ function Pages() {
       return [...all, { id: ++opened, name: next, detail }];
     });
   }, [select]);
+
+  // Once it is out of sight, so that nothing jumps while the pages move
+  useEffect(() => {
+    if (TABS[selected].name === 'History') return;
+    const timer = setTimeout(leftHistory, 600);
+    return () => clearTimeout(timer);
+  }, [selected]);
+  useEffect(() => {
+    const watching = AppState.addEventListener('change', (now) => now === 'background' && leftHistory());
+    return () => watching.remove();
+  }, []);
 
   // The back button and back swipe of Android
   const top = pages.findLast((page) => !page.leaving);
