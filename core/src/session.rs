@@ -37,6 +37,7 @@ const EXPAND_CAPABILITY: u8 = 0x37;
 const MOST_MOODS: usize = 3000;
 const SETUP_STATUS: u8 = 0x3E;
 const ACCOUNT_SERVICE: u8 = 0x1A;
+const COUNTRY: u8 = 0x0A;
 const ACCOUNT: u8 = 0x05;
 const ACCOUNT_SWITCH: u8 = 0x06;
 

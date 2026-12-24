@@ -31,6 +31,12 @@ pub struct Calibration {
     pub numbers: [f32; 10],
 }
 
+/// Which country the watch is in, for the health features that Huawei allows only in some.
+/// `site`: 1 China, 5 Asia, Africa and Latin America, 7 Europe, 8 Russia
+pub fn country_request(country: &str, site: u8) -> Tlv {
+    Tlv::new().with(0x01, country.as_bytes()).with(0x02, [site])
+}
+
 pub fn measure_request(on: bool) -> Tlv {
     Tlv::new().with(0x01, [if on { 3 } else { 4 }])
 }

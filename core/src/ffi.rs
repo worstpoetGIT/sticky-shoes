@@ -151,7 +151,10 @@ fn call(request: &[u8]) -> Value {
             None => error("no package"),
         },
         "faces" => output(session.faces()),
-        "listen" => output(session.listen()),
+        "listen" => {
+            let site = number("site").and_then(|site| u8::try_from(site).ok());
+            output(session.listen(request["country"].as_str().zip(site)))
+        }
         "stress_on" => number("now").map_or_else(|| error("no time"), |now| output(session.stress_on(now as u32))),
         "listen_stop" => output(session.listen_stop()),
         "stress_off" => output(session.stress_off()),

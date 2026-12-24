@@ -112,6 +112,7 @@ type Request =
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }
   | { do: 'faces' | 'listen' | 'listen_stop' | 'stress_off' }
+  | { do: 'listen'; country?: string; site?: number }
   | { do: 'stress_on'; now: number }
   | { do: 'show_face'; id: string; version: string }
   | ({ do: 'music' } & Omit<Playing, 'source'>)

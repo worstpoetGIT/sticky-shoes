@@ -714,7 +714,7 @@ fn a_newer_watch_only_wants_the_switch_for_emotions() {
     ] {
         let (mut session, mut watch) = connected();
         watch.moods = moods.map(Some);
-        session.listen();
+        session.listen(None);
         session.receive(&say_beats(&watch, &crate::calibration::tests::heart(850.0, 60.0, 4.0)));
         let out = session.stress_on(7200);
         let events = run(&mut session, &mut watch, out);
@@ -726,7 +726,7 @@ fn a_newer_watch_only_wants_the_switch_for_emotions() {
 #[test]
 fn a_watch_that_is_silent_about_emotions_still_gets_the_other_switch() {
     let (mut session, watch) = connected();
-    session.listen();
+    session.listen(None);
     session.receive(&say_beats(&watch, &crate::calibration::tests::heart(850.0, 60.0, 4.0)));
     session.stress_on(7200);
     let out = session.timed_out();
@@ -737,9 +737,22 @@ fn a_watch_that_is_silent_about_emotions_still_gets_the_other_switch() {
 }
 
 #[test]
+fn the_watch_is_told_the_country_before_the_minute() {
+    let (mut session, mut watch) = connected();
+    let out = session.listen(Some(("IE", 7)));
+    assert_eq!(out.timeout, Some(25));
+    run(&mut session, &mut watch, out);
+    assert_eq!(watch.asked[watch.asked.len() - 2..], [(0x19, 0x01), (0x1A, 0x0A)]);
+    let beats = crate::calibration::tests::heart(850.0, 60.0, 4.0);
+    session.receive(&say_beats(&watch, &beats));
+    let out = session.stress_on(7200);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::StressSet { on: true, sure: true, problem: None }));
+}
+
+#[test]
 fn a_minute_of_heartbeats_turns_stress_on() {
     let (mut session, mut watch) = connected();
-    let out = session.listen();
+    let out = session.listen(None);
     assert_eq!(out.timeout, Some(25));
     run(&mut session, &mut watch, out);
     let beats = crate::calibration::tests::heart(850.0, 60.0, 4.0);
@@ -763,13 +776,13 @@ fn a_minute_of_heartbeats_turns_stress_on() {
 #[test]
 fn without_clear_heartbeats_nothing_is_turned_on() {
     let (mut session, mut watch) = connected();
-    session.listen();
+    session.listen(None);
     assert!(matches!(session.timed_out().events[..], [Event::StressSet { on: false, problem: Some(_), .. }]));
-    session.listen();
+    session.listen(None);
     let few = crate::calibration::tests::heart(850.0, 60.0, 4.0);
     session.receive(&say_beats(&watch, &few));
     assert!(matches!(session.listen_stop().events[..], [Event::StressSet { on: false, problem: Some(_), .. }]));
-    session.listen();
+    session.listen(None);
     session.receive(&say_beats(&watch, &few[..12]));
     assert!(matches!(session.stress_on(7200).events[..], [Event::StressSet { on: false, problem: Some(_), .. }]));
     let out = session.sync(6000, 9000);

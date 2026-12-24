@@ -9,9 +9,16 @@ const NEXT_BEAT: u64 = 10;
 
 impl Session {
     /// Listen to the heart until `stress_on`. Ends with `StressSet`, like the ones below. Only once `Ready`.
-    pub fn listen(&mut self) -> Output {
+    /// The country goes first, so that the watch has the minute to act on it. What it says to that is only for the log.
+    pub fn listen(&mut self, country: Option<(&str, u8)>) -> Output {
         let stage = Stage::Listening { beats: Vec::new() };
         let mut out = self.begin(stage, calibration::HEART, calibration::MEASURE, calibration::measure_request(true));
+        if out.timeout.is_some()
+            && let Some((country, site)) = country
+            && let Err(failure) = self.send_aside(&mut out, ACCOUNT_SERVICE, COUNTRY, calibration::country_request(country, site))
+        {
+            self.fail(&mut out, failure);
+        }
         out.timeout = out.timeout.map(|_| FIRST_BEAT);
         out
     }

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
+import { countryOf } from './country';
 import { core, keepScreenOn, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
@@ -156,8 +157,11 @@ export const showFace = ({ id, version }: WatchFace, name: string) =>
 export const LISTEN = 60;
 let listening: ReturnType<typeof setInterval> | undefined;
 
-export const startStress = () =>
-  go({ about: 'rest', request: { do: 'listen' }, start: 'Waiting for your heartbeat…', done: 'Your watch measures your stress from now on.' });
+export const startStress = () => {
+  const where = countryOf(Intl.DateTimeFormat().resolvedOptions().locale);
+  log(`Country for the watch: ${where ? `${where.country}, part ${where.site}` : 'not known'}`);
+  return go({ about: 'rest', request: { do: 'listen', ...where }, start: 'Waiting for your heartbeat…', done: 'Your watch measures your stress from now on.' });
+};
 export const stopStress = () =>
   go({ about: 'rest', request: { do: 'stress_off' }, start: 'Telling the watch…', done: 'Your watch does not measure your stress any more.' });
 /** The watch stops measuring, and nothing is turned on */
