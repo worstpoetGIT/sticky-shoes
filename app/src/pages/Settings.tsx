@@ -73,6 +73,7 @@ export function Settings({ open }: { open: Open }) {
         <Row title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Row title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
         <Row title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
+        <Row title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />
         <Row title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
         <Row title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
         <Row title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />

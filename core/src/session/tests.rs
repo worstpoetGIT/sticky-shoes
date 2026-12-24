@@ -247,6 +247,7 @@ impl Watch {
                 let index = request.nested(0x81).unwrap().int(0x03).unwrap();
                 workouts::tests::record(if index == 0 { &[0, 88, 120] } else { &[164, 140] })
             }
+            (0x19, 0x01) | (0x20, 0x09) => ok,
             (0x27, 0x02) => {
                 let face = |id: &str, kind: u8| {
                     let kind = kind | u8::from(self.face == id);
@@ -676,4 +677,51 @@ fn the_music_goes_in_between() {
     assert_eq!(watch.asked.last(), Some(&(0x25, 0x02)));
     assert_eq!(session.receive(&answer), Output::default());
     assert_eq!(run(&mut session, &mut watch, sync).last(), Some(&Event::SyncDone));
+}
+
+fn say_beats(watch: &Watch, beats: &[crate::calibration::Beat]) -> Vec<u8> {
+    let list = beats.iter().fold(Tlv::new(), |list, beat| {
+        list.with(0x83, Tlv::new().with(0x04, beat.gap.to_be_bytes()).with(0x05, [beat.quality]).serialize())
+    });
+    watch.say(0x19, 0x05, Tlv::new().with(0x82, list.serialize()))
+}
+
+#[test]
+fn a_minute_of_heartbeats_turns_stress_on() {
+    let (mut session, mut watch) = connected();
+    let out = session.listen();
+    assert_eq!(out.timeout, Some(25));
+    run(&mut session, &mut watch, out);
+    let beats = crate::calibration::tests::heart(850.0, 60.0, 4.0);
+    for part in beats.chunks(5) {
+        let heard = session.receive(&say_beats(&watch, part));
+        assert!(matches!(heard.events[..], [Event::Beats { rate: Some(60..=80), .. }]), "{:?}", heard.events);
+        assert_eq!(heard.timeout, Some(10));
+    }
+    let out = session.stress_on(7200);
+    let events = run(&mut session, &mut watch, out);
+    assert_eq!(events, [Event::StressSet { on: true, sure: true, problem: None }]);
+    assert_eq!(watch.asked[watch.asked.len() - 3..], [(0x19, 0x01), (0x19, 0x01), (0x20, 0x09)]);
+    // Late beats are no news, and everything else goes on
+    assert_eq!(session.receive(&say_beats(&watch, &beats[..2])), Output::default());
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+    let out = session.stress_off();
+    assert_eq!(run(&mut session, &mut watch, out), [Event::StressSet { on: false, sure: true, problem: None }]);
+}
+
+#[test]
+fn without_clear_heartbeats_nothing_is_turned_on() {
+    let (mut session, mut watch) = connected();
+    session.listen();
+    assert!(matches!(session.timed_out().events[..], [Event::StressSet { on: false, problem: Some(_), .. }]));
+    session.listen();
+    let few = crate::calibration::tests::heart(850.0, 60.0, 4.0);
+    session.receive(&say_beats(&watch, &few));
+    assert!(matches!(session.listen_stop().events[..], [Event::StressSet { on: false, problem: Some(_), .. }]));
+    session.listen();
+    session.receive(&say_beats(&watch, &few[..12]));
+    assert!(matches!(session.stress_on(7200).events[..], [Event::StressSet { on: false, problem: Some(_), .. }]));
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
 }

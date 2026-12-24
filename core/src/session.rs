@@ -9,6 +9,7 @@ use self::apps::Reason;
 use self::extras::Look;
 use crate::apps::{Install, Installed};
 use crate::crypto;
+use crate::calibration::{self, Beat};
 use crate::faces::{self, Face};
 use crate::files::{self, File};
 use crate::goals::{self, Goal};
@@ -125,6 +126,10 @@ pub enum Event {
     /// The music page of the watch wants to know what is playing
     MusicAsked,
     MusicPressed { button: Option<Button>, volume: Option<u8> },
+    /// While the heart is listened to: how many beats so far, and beats a minute lately
+    Beats { count: usize, rate: Option<u32> },
+    /// The watch was told to measure stress by itself, or not to. `sure`: it said yes.
+    StressSet { on: bool, sure: bool, problem: Option<String> },
     /// In percent
     Battery(u64),
     /// Anything else the watch said, decrypted, for the log
@@ -194,6 +199,8 @@ enum Stage {
     Install(Box<Install>),
     Remove(String),
     Faces(Look),
+    Listening { beats: Vec<Beat> },
+    StressSwitch { on: bool },
     Dead,
 }
 
@@ -344,6 +351,11 @@ impl Session {
                 Stage::Faces(look) => self.faces_message(&mut out, look, None),
                 _ => Ok(()),
             },
+            Stage::Listening { .. } => self.listened(&mut out, None),
+            Stage::StressSwitch { on } => {
+                self.settle(&mut out, Event::StressSet { on, sure: false, problem: None });
+                Ok(())
+            }
             Stage::Beats { .. } => self.after_beats(&mut out),
             Stage::FileOpen { .. }
             | Stage::FileInfo { .. }
@@ -420,6 +432,7 @@ impl Session {
             Stage::App { .. } => "watch app",
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
             Stage::Faces(_) => "watch faces",
+            Stage::Listening { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
@@ -448,6 +461,8 @@ impl Session {
             Stage::Workout { .. } => (workouts::SERVICE, workouts::TOTALS),
             Stage::Beats { .. } => (workouts::SERVICE, workouts::RECORDS),
             Stage::Faces(look) => (faces::SERVICE, Self::faces_command(look)),
+            Stage::Listening { .. } => (calibration::HEART, calibration::MEASURE),
+            Stage::StressSwitch { .. } => (calibration::SERVICE, calibration::SWITCH),
             // What is about apps is sorted out before anyone asks what is expected
             Stage::App { .. } | Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) | Stage::Ready | Stage::Dead => return None,
         })
@@ -457,6 +472,10 @@ impl Session {
         match (packet.service, packet.command) {
             (water_app::SERVICE, water_app::MESSAGE) => return self.app_message(packet, out),
             (files::SERVICE, files::BLOCK) => return self.file_piece(packet, out),
+            (calibration::HEART, calibration::BEATS) if self.session_key.is_some() => return self.beats_message(packet, out),
+            (calibration::HEART, calibration::MEASURE) if !matches!(self.stage, Stage::Listening { .. }) => {
+                return self.beats_message(packet, out);
+            }
             (music::SERVICE, _) if self.session_key.is_some() => return self.music_message(packet, out),
             _ => {}
         }
@@ -654,6 +673,8 @@ impl Session {
                     | Stage::Goal { .. }
                     | Stage::Person
                     | Stage::Faces(_)
+                    | Stage::Listening { .. }
+                    | Stage::StressSwitch { .. }
                     | Stage::Workout { .. }
                     | Stage::Beats { .. }
             )
@@ -761,6 +782,20 @@ impl Session {
                 Ok(())
             }
             Stage::Faces(look) => self.faces_message(out, look, Some(&reply)),
+            Stage::Listening { beats } => {
+                if let Some(code) = code {
+                    let problem = Some(format!("The watch did not want to measure (code {code})."));
+                    self.settle(out, Event::StressSet { on: false, sure: true, problem });
+                } else {
+                    self.stage = Stage::Listening { beats };
+                }
+                Ok(())
+            }
+            Stage::StressSwitch { on } => {
+                let problem = code.map(|code| format!("The watch did not take it (code {code})."));
+                self.settle(out, Event::StressSet { on, sure: true, problem });
+                Ok(())
+            }
             Stage::FileOpen { why } => match files::opened(&reply) {
                 Some((id, size)) if size > 0 => {
                     self.stage = Stage::FileInfo { why, id, size };
@@ -988,6 +1023,7 @@ pub fn new_device_id() -> Option<String> {
 
 mod apps;
 mod extras;
+mod rest;
 
 #[cfg(test)]
 mod tests;

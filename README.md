@@ -47,7 +47,7 @@ AGPL-3.0. The Huawei watch protocol in `core` is a Rust port of code from
 [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios), which is itself
 ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). That includes
 installing apps on the watch. Ring goals,
-sleep and workouts are ported from Gadgetbridge directly.
+sleep and workouts are ported from Gadgetbridge directly, and so is how to turn on stress measuring.
 Unofficial: not affiliated with or endorsed by Huawei.
 
 The app icon (`app/assets/icon.png`) was drawn by [worstpoetGIT](https://github.com/worstpoetGIT). All rights reserved:

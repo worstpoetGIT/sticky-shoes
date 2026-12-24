@@ -149,6 +149,10 @@ fn call(request: &[u8]) -> Value {
             None => error("no package"),
         },
         "faces" => output(session.faces()),
+        "listen" => output(session.listen()),
+        "stress_on" => number("now").map_or_else(|| error("no time"), |now| output(session.stress_on(now as u32))),
+        "listen_stop" => output(session.listen_stop()),
+        "stress_off" => output(session.stress_off()),
         "show_face" => match (request["id"].as_str(), request["version"].as_str()) {
             (Some(id), Some(version)) => output(session.show_face(id, version)),
             _ => error("no face"),
@@ -243,6 +247,8 @@ fn event(event: &Event) -> Value {
                 .collect::<Vec<_>>(),
         }),
         Event::FacesDone { problem } => json!({ "is": "faces_done", "problem": problem }),
+        Event::Beats { count, rate } => json!({ "is": "beats", "count": count, "rate": rate }),
+        Event::StressSet { on, sure, problem } => json!({ "is": "stress_set", "on": on, "sure": sure, "problem": problem }),
         Event::MusicAsked => json!({ "is": "music_asked" }),
         Event::MusicPressed { button, volume } => {
             json!({ "is": "music_pressed", "button": button.map(|button| button.name()), "volume": volume })

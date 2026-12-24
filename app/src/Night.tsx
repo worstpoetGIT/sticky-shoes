@@ -29,7 +29,7 @@ const DOT = 26;
 /** What can be touched: the dot and hardly more */
 const REACH = 34;
 
-/** The dot below the times, and a line in the graph above it. Only the dot can be moved: the rest of the page scrolls as always. */
+/** The dot below the times, and a line from its middle up through the graph. Only the dot can be moved: the rest of the page scrolls as always. */
 function Handle({ width, minutes, tint, reading, onMinute, onStep }: {
   width: number;
   /** In the whole night */
@@ -48,6 +48,7 @@ function Handle({ width, minutes, tint, reading, onMinute, onStep }: {
     failOffsetY: [-14, 14],
     onBegin: () => {
       held.value = withSpring(1, LIVELY);
+      scheduleOnRN(feel.press);
     },
     onActivate: () => {
       from.value = x.value;
@@ -105,10 +106,15 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
   const [minute, setMinute] = useState<number | null>(null);
   const chosen = minute === null ? null : partAt(parts, minute);
   const now = useRef(0);
+  const felt = useRef(0);
   const go = (to: number) => {
     const next = partAt(parts, to);
-    if (next !== now.current) feel.tick();
+    const tenth = Math.floor(to / 10);
+    // Another stage is a bump, and every ten minutes a light tick
+    if (next !== now.current) feel.press();
+    else if (tenth !== felt.current) feel.tick();
     now.current = next;
+    felt.current = tenth;
     setMinute(to);
   };
   const step = (by: number) => {
@@ -183,7 +189,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between' },
   graph: { height: STAGES.length * ROW + TIMES + REACH },
   times: { height: TIMES, alignItems: 'flex-end' },
-  line: { position: 'absolute', left: -1, top: 0, width: 2, height: STAGES.length * ROW, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.45)' },
+  line: { position: 'absolute', left: -1, top: 0, width: 2, height: STAGES.length * ROW + TIMES + REACH / 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.45)' },
   reach: { position: 'absolute', left: -REACH / 2, bottom: 0, width: REACH, height: REACH, alignItems: 'center', justifyContent: 'center' },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 3, borderColor: '#ffffff' },
   at: { color: color.text, fontSize: 18, fontWeight: '700' },

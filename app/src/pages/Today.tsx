@@ -5,6 +5,7 @@ import { ACTIVITIES, span } from '../activities';
 import { average, dayId } from '../calc';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { Battery } from '../icons';
+import { readinessOf, SETTLED } from '../readiness';
 import { Rings } from '../Rings';
 import { duration } from '../route';
 import { useSession } from '../session';
@@ -21,7 +22,7 @@ import { StreakCard } from './Streaks';
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 export const clock = (time: number | Date) => new Date(time).toTimeString().slice(0, 5);
-const atMinute = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+export const atMinute = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 export const bpm = ({ low, high }: { low: number; high: number }) => (low === high ? `${low} bpm` : `${low}–${high} bpm`);
 export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
@@ -115,17 +116,73 @@ function TargetCard({ open }: { open: Open }) {
   );
 }
 
-const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.orange, High: color.red };
+export const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.orange, High: color.red };
 
-/** The newest score of the watch, and what the day was like */
-function StressCard() {
+const LEVELS = { good: color.green, fair: color.orange, low: color.red };
+const hours = (minutes: number) => (minutes < 30 ? '0' : String(Math.round(minutes / 60)));
+
+/** How rested the body is this morning. A tap shows how it is worked out. */
+function ReadinessCard() {
   const data = useData();
+  const ready = useMemo(() => readinessOf(data), [data]);
+  const [explained, setExplained] = useState(false);
+  if (ready.is !== 'ready') {
+    return (
+      <Card>
+        <CardTitle shape="bolt" tint={color.green}>Readiness</CardTitle>
+        <Text style={styles.small}>
+          {ready.is === 'no night'
+            ? 'Needs last night’s sleep from the watch.'
+            : `Needs ${ready.missing} more ${ready.missing === 1 ? 'night' : 'nights'} to know what is usual for you.`}
+        </Text>
+      </Card>
+    );
+  }
+  const { score, word, level, parts, nights } = ready;
+  return (
+    <Touch name={`Readiness ${score} of 100. ${word}. How it is worked out`} radius={22} onPress={() => setExplained(!explained)} style={styles.target}>
+      <CardTitle shape="bolt" tint={LEVELS[level]}>Readiness</CardTitle>
+      <View style={styles.ready}>
+        <Text style={[styles.score, { color: LEVELS[level] }]}>{score}</Text>
+        <Text style={[styles.part, styles.word]}>{word}</Text>
+      </View>
+      <View style={styles.pair}>
+        {parts.map(({ name, value, unit, usual }) => (
+          <View key={name}>
+            <Text style={styles.part}>{unit === 'min' ? hours(value) : value}<Text style={styles.small}> {unit === 'min' ? 'h' : unit || 'points'}</Text></Text>
+            <Text style={styles.small}>{name}</Text>
+            <Text style={styles.small}>{usual !== null ? `usually ${usual}` : unit === 'min' ? 'at waking up' : 'last night'}</Text>
+          </View>
+        ))}
+      </View>
+      {explained && (
+        <Animated.View entering={FadeIn.duration(200)} style={styles.steps}>
+          {parts.map(({ name, points, share }) => (
+            <View key={name} style={styles.sum}>
+              <Text style={styles.small}>{name}, counts for {share}%</Text>
+              <Text style={styles.small}>{points} of 100</Text>
+            </View>
+          ))}
+          <Text style={styles.small}>HRV and heart rate are from your sleep, against your last {nights} nights. As usual gives 75. A higher HRV and a lower heart rate give more.</Text>
+          <Text style={styles.small}>Rest left is what your watch said your workouts still needed when you woke up. None gives 100, and every hour takes off 2.5.</Text>
+          <Text style={styles.small}>An estimate made by our app, not by Huawei, and not medical advice.</Text>
+        </Animated.View>
+      )}
+      {nights < SETTLED && <Text style={styles.small}>Still learning what is usual for you: {nights} of {SETTLED} nights.</Text>}
+    </Touch>
+  );
+}
+
+/** The newest score of the watch, and what the day was like. A tap turns the measuring on. */
+function StressCard({ open }: { open: Open }) {
+  const data = useData();
+  const { rest } = useWatch();
   const scores = data.days[data.today]?.stress ?? [];
   const last = scores.at(-1);
   const all = scores.map(([, score]) => score);
   const word = last && stressWord(last[1]);
   return (
-    <Card style={styles.tile}>
+    <Touch name="Stress" radius={22} onPress={() => open('stress')} style={[styles.target, styles.tile]}>
       <CardTitle shape="pulse" tint={color.cyan}>Stress</CardTitle>
       {last && word ? (
         <View>
@@ -136,10 +193,10 @@ function StressCard() {
       ) : (
         <View>
           <Text style={styles.big}>–</Text>
-          <Text style={styles.small}>Not measured today. Automatic stress test must be on in Huawei Health.</Text>
+          <Text style={styles.small}>{rest.on ? 'On. Measured about every half hour while you wear the watch.' : 'Off. Tap to turn it on, it takes a minute.'}</Text>
         </View>
       )}
-    </Card>
+    </Touch>
   );
 }
 
@@ -240,7 +297,8 @@ export function Today({ open }: { open: Open }) {
               </View>
             </>
           ),
-          stress: <StressCard />,
+          readiness: <ReadinessCard />,
+          stress: <StressCard open={open} />,
           training: <TrainingCard />,
           streaks: <StreakCard open={open} />,
           calories: (
@@ -358,6 +416,10 @@ const styles = StyleSheet.create({
   legendNumber: { color: color.text, fontSize: 19, fontWeight: '700' },
   small: { color: color.dim, fontSize: 13, fontWeight: '400' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ready: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  score: { fontSize: 52, lineHeight: 58, fontWeight: '800' },
+  word: { flexShrink: 1 },
+  sum: { flexDirection: 'row', justifyContent: 'space-between' },
   tile: { flexGrow: 1, minHeight: 142, justifyContent: 'space-between' },
   opens: { flexGrow: 1, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },

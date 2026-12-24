@@ -29,6 +29,8 @@ type WatchState = {
   water: string;
   apps: Asked<WatchApp>;
   faces: Asked<WatchFace>;
+  /** Whether the watch measures stress by itself, as far as we know. `left`: seconds of listening to the heart. */
+  rest: { on: boolean; going: boolean; message: string; failed: boolean; left: number | null; rate: number | null };
 };
 
 let state: WatchState = {
@@ -40,6 +42,7 @@ let state: WatchState = {
   water: '',
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
+  rest: { on: noted('stress_on') === '1', going: false, message: '', failed: false, left: null, rate: null },
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<WatchState>) => {
@@ -117,14 +120,15 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces';
+  about: 'apps' | 'faces' | 'rest';
   request:
-    | { do: 'apps' | 'faces' }
+    | { do: 'apps' | 'faces' | 'listen' | 'stress_off' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
     | { do: 'show_face'; id: string; version: string };
   start: string;
   done: string;
+  stopped?: true;
 };
 /** Something to do with the apps or faces on the watch, instead of syncing */
 let errand: Errand | null = null;
@@ -148,11 +152,48 @@ export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, st
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
 
+/** Seconds of heartbeats that the watch wants to know before it measures stress by itself */
+export const LISTEN = 60;
+let listening: ReturnType<typeof setInterval> | undefined;
+
+export const startStress = () =>
+  go({ about: 'rest', request: { do: 'listen' }, start: 'Waiting for your heartbeat…', done: 'Your watch measures your stress from now on.' });
+export const stopStress = () =>
+  go({ about: 'rest', request: { do: 'stress_off' }, start: 'Telling the watch…', done: 'Your watch does not measure your stress any more.' });
+/** The watch stops measuring, and nothing is turned on */
+export const giveUpListening = () => {
+  if (errand?.request.do !== 'listen') return;
+  errand.stopped = true;
+  run(() => core({ do: 'listen_stop' }));
+};
+
+function quietListening() {
+  clearInterval(listening);
+  listening = undefined;
+  set({ rest: { ...state.rest, left: null, rate: null } });
+}
+
+/** Counts from the first beat on: the sensor needs a moment */
+function heard(rate: number | null) {
+  if (errand?.about !== 'rest') return;
+  if (listening !== undefined) return set({ rest: { ...state.rest, rate } });
+  const end = Date.now() + LISTEN * 1000;
+  set({ message: 'Listening to your heart…', rest: { ...state.rest, left: LISTEN, rate } });
+  listening = setInterval(() => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left > 0) return set({ rest: { ...state.rest, left } });
+    quietListening();
+    set({ message: 'Telling the watch…' });
+    run(() => core({ do: 'stress_on', now: seconds() }));
+  }, 500);
+}
+
 /** The end of an errand, good or bad */
 function errandOver(message: string, failed: boolean) {
   if (!errand) return;
   const { about } = errand;
   errand = null;
+  if (listening !== undefined) quietListening();
   set({ [about]: { ...state[about], going: false, message, failed } });
   void keepScreenOn(false).catch(() => {});
 }
@@ -728,7 +769,14 @@ function handle(event: CoreEvent) {
       settled();
       log(`✓ Stress: ${event.scores.length} score(s)${event.scores.length ? `, the last ${event.scores.at(-1)![1]} at ${new Date(event.scores.at(-1)![0] * 1000).toLocaleString('en-GB')}` : ''}`);
       saveStress(event.scores);
-      if (event.scores.length) note('stress_read', String(seconds()));
+      if (event.scores.length) {
+        note('stress_read', String(seconds()));
+        // It does, whoever turned it on
+        if (seconds() - event.scores.at(-1)![0] < 3 * 3600 && !state.rest.on) {
+          note('stress_on', '1');
+          set({ rest: { ...state.rest, on: true } });
+        }
+      }
       return readWorkouts();
     case 'workout': {
       const { route, ...rest } = event.workout;
@@ -802,6 +850,24 @@ function handle(event: CoreEvent) {
         feel.failed();
       }
       return finish(); // and stays connected
+    case 'beats':
+      return heard(event.rate);
+    case 'stress_set': {
+      const { on, sure } = event;
+      const stopped = errand?.stopped ? 'Stopped. Nothing was changed.' : null;
+      const problem = stopped ? null : event.problem;
+      log(`${problem ? '✗' : '✓'} Measuring stress ${on ? 'on' : 'off'}: ${problem ?? (sure ? 'the watch agreed' : 'no answer from the watch')}`);
+      if (problem === null && !stopped) {
+        note('stress_on', on ? '1' : '0');
+        if (on) note('no_stress', '');
+        set({ rest: { ...state.rest, on } });
+      }
+      const unsure = on && !sure ? 'The watch did not answer. If a score shows up within an hour, it worked.' : null;
+      errandOver(problem ?? stopped ?? unsure ?? errand?.done ?? '', problem !== null);
+      if (problem !== null) feel.failed();
+      quiet = quiet || problem !== null;
+      return finish(); // and stays connected
+    }
     case 'music_asked':
       return void tellMusic(true);
     case 'music_pressed':

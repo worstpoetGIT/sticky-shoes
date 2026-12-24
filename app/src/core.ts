@@ -29,6 +29,10 @@ export type CoreEvent =
   | { is: 'apps_done'; problem: string | null }
   | { is: 'faces'; faces: WatchFace[] }
   | { is: 'faces_done'; problem: string | null }
+  /** While the heart is listened to: beats so far, and beats a minute lately */
+  | { is: 'beats'; count: number; rate: number | null }
+  /** The watch was told to measure stress by itself, or not to. `sure`: it said yes. */
+  | { is: 'stress_set'; on: boolean; sure: boolean; problem: string | null }
   /** The music page of the watch: it wants to know what plays, or a button was pressed */
   | { is: 'music_asked' }
   | { is: 'music_pressed'; button: string | null; volume: number | null }
@@ -104,7 +108,8 @@ type Request =
   /** `file` is a signed .bin in base64 */
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }
-  | { do: 'faces' }
+  | { do: 'faces' | 'listen' | 'listen_stop' | 'stress_off' }
+  | { do: 'stress_on'; now: number }
   | { do: 'show_face'; id: string; version: string }
   | ({ do: 'music' } & Omit<Playing, 'source'>)
   | { do: 'tell_app'; message: string }

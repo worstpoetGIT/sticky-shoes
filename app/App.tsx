@@ -21,6 +21,7 @@ import { SignIn } from './src/pages/SignIn';
 import { Arrange, type Arranged } from './src/pages/Arrange';
 import { Stats, type Shown } from './src/pages/Stats';
 import { Streaks } from './src/pages/Streaks';
+import { Stress } from './src/pages/Stress';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
 import { WatchApps } from './src/pages/WatchApps';
@@ -29,7 +30,7 @@ import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'faces' | 'arrange';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'faces' | 'stress' | 'arrange';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -74,6 +75,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'streaks') return <Streaks open={open} close={close} />;
   if (name === 'arrange') return <Arrange page={detail as Arranged} close={close} />;
   if (name === 'apps') return <WatchApps close={close} />;
+  if (name === 'stress') return <Stress close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;
 }
