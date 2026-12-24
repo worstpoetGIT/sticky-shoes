@@ -239,13 +239,14 @@ const KINDS: Record<string, string> = {
   stairs: 'The Climber', swim: 'The Swimmer', stretch: 'The Calm One', racket: 'The Player', skate: 'The Glider',
 };
 
-/** The last day of a wrap, in January */
+/** The first day of a wrap, in December, and its last one, in January */
+export const WRAP_FROM = 30;
 export const WRAP_UNTIL = 14;
 
-/** The year whose wrap can be seen: from its last day, the 31st of December, up to and with the 14th of January. Null on all other days. */
+/** The year whose wrap can be seen: from the 30th of December up to and with the 14th of January. Null on all other days. */
 export function wrapNow(today: string): number | null {
   const [year, month, day] = today.split('-').map(Number);
-  return month === 12 && day === 31 ? year : month === 1 && day <= WRAP_UNTIL ? year - 1 : null;
+  return month === 12 && day >= WRAP_FROM ? year : month === 1 && day <= WRAP_UNTIL ? year - 1 : null;
 }
 
 /** With anything of it to show, the newest first */

@@ -86,10 +86,10 @@ test('without a full week there is still the running one', () => {
   assert.deepEqual(newestOf(make('2026-03-05', 3, () => 1), 'Week'), rangeOf('Week', '2026-03-05'));
 });
 
-test('the wrap is there from the last day of the year to the 14th of January', () => {
+test('the wrap is there from the 30th of December to the 14th of January', () => {
   assert.deepEqual(
-    ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-14', '2027-01-15', '2027-12-30', '2027-12-31'].map(wrapNow),
-    [null, 2026, 2026, 2026, null, null, 2027],
+    ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-14', '2027-01-15', '2027-12-29', '2027-12-30'].map(wrapNow),
+    [null, 2026, 2026, 2026, 2026, null, null, 2027],
   );
 });
 

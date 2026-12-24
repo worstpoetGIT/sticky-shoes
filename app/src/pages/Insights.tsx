@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { span } from '../activities';
 import { dayStart } from '../calc';
 import { useData, type Data } from '../data';
-import { insightOf, newestOf, rangeOf, WRAP_UNTIL, wrapNow, yearsOf, type Part, type Range, type Shown } from '../insights';
+import { insightOf, newestOf, rangeOf, WRAP_FROM, WRAP_UNTIL, wrapNow, yearsOf, type Part, type Range, type Shown } from '../insights';
 import { setText } from '../lifts';
 import { color } from '../theme';
 import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Section, Status, Tile, Touch } from '../ui';
@@ -100,9 +100,9 @@ function Years({ data, open }: { data: Data; open: Open }) {
     <>
       <Grid>
         {there && <WrapCard year={now} open={open} />}
-        {now !== running && <Tile title={`${running} wrap`} value="Ready on 31 December" />}
+        {now !== running && <Tile title={`${running} wrap`} value={`Calculating everything, ready on ${WRAP_FROM} December`} />}
       </Grid>
-      <Note>Your whole year as a show: steps, water, workouts, sleep and more. It comes every year on 31 December and is gone after {WRAP_UNTIL} January. Share its last picture to keep it.</Note>
+      <Note>Your whole year as a show: steps, water, workouts, sleep and more. Our app adds everything up all year long. It comes every year on {WRAP_FROM} December and is gone after {WRAP_UNTIL} January. Share its last picture to keep it.</Note>
       {now === null && yearsOf(data).includes(running) && <Button title="Try it now, with the year so far" onPress={() => open('wrap', String(running))} />}
     </>
   );
