@@ -17,7 +17,7 @@ confirmed on a real iPhone yet. Exercise minutes and standing hours are estimate
 - `core`: the watch protocol in Rust, with no Bluetooth or timers in it. `cd core && cargo test`
 - `app`: the app. `cd app && npm ci && npm run check`
 - `watch-app`: the list of drinks of the water app on the watch, and how it stays equal to the phone's
-- `server`: accounts and storage (axum, SQLite). `cd server && cargo test`
+- `server`: accounts and storage (axum, SQLite). `cd server && cargo test`. With `SIGN_UP=closed` only those who already have an account get a code
 - `app/modules/sticky-core`: the small Swift module between the two
 
 The *iPhone app (unsigned)* workflow builds an IPA and puts it on the Releases page. On a Mac:

@@ -103,7 +103,6 @@ function Years({ data, open }: { data: Data; open: Open }) {
         {now !== running && <Tile title={`${running} wrap`} value={`Calculating everything, ready on ${WRAP_FROM} December`} />}
       </Grid>
       <Note>Your whole year as a show: steps, water, workouts, sleep and more. Our app adds everything up all year long. It comes every year on {WRAP_FROM} December and is gone after {WRAP_UNTIL} January. Share its last picture to keep it.</Note>
-      {now === null && yearsOf(data).includes(running) && <Button title="Try it now, with the year so far" onPress={() => open('wrap', String(running))} />}
     </>
   );
 }

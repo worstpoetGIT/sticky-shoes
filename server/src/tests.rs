@@ -11,6 +11,7 @@ fn app() -> App {
         db: Arc::new(Mutex::new(db::open(":memory:").unwrap())),
         mail: Arc::new(mail::Mail::Kept(Mutex::default())),
         secret: Arc::from(&b"0123456789abcdef0123456789abcdef"[..]),
+        closed: false,
     }
 }
 
@@ -52,6 +53,26 @@ async fn a_code_works_once_and_only_for_its_email() {
     assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "two@example.com", "code": code })).await.0, 400);
     assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "one@example.com", "code": code })).await.0, 200);
     assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "one@example.com", "code": code })).await.0, 400);
+}
+
+#[tokio::test]
+async fn with_sign_up_closed_only_known_people_get_a_code() {
+    let mut app = app();
+    sign_in(&app, "one@example.com").await;
+    app.closed = true;
+    let sent = |app: &App| {
+        let mail::Mail::Kept(codes) = &*app.mail else { unreachable!() };
+        codes.lock().unwrap().len()
+    };
+    assert_eq!(sent(&app), 1);
+    // The answer does not give away who has an account
+    assert_eq!(call(&app, "POST", "/v1/code", "", json!({ "email": "new@example.com" })).await, (200, json!({ "sent": true })));
+    assert_eq!(sent(&app), 1);
+    assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "new@example.com", "code": last_code(&app) })).await.0, 400);
+    sign_in(&app, "One@example.com").await;
+    assert_eq!(sent(&app), 2);
+    let people: i64 = app.db().query_row("SELECT count(*) FROM users", [], |row| row.get(0)).unwrap();
+    assert_eq!(people, 1);
 }
 
 #[tokio::test]

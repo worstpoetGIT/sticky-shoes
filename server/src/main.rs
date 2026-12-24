@@ -28,6 +28,8 @@ pub struct App {
     db: Arc<Mutex<Connection>>,
     mail: Arc<mail::Mail>,
     secret: Arc<[u8]>,
+    /// Only those who already have an account can sign in
+    closed: bool,
 }
 
 impl App {
@@ -98,9 +100,10 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         return Err("CODE_SECRET must be at least 32 characters".into());
     }
     let mail = mail::Mail::new(&env::var("SMTP_URL")?, &env::var("MAIL_FROM")?)?;
-    let app = App { db: Arc::new(Mutex::new(db::open(&path)?)), mail: Arc::new(mail), secret: secret.into_bytes().into() };
+    let closed = env::var("SIGN_UP").is_ok_and(|value| value == "closed");
+    let app = App { db: Arc::new(Mutex::new(db::open(&path)?)), mail: Arc::new(mail), secret: secret.into_bytes().into(), closed };
     let listener = tokio::net::TcpListener::bind(env::var("LISTEN").unwrap_or_else(|_| "127.0.0.1:8091".into())).await?;
-    println!("listening on {}", listener.local_addr()?);
+    println!("listening on {}, sign-up {}", listener.local_addr()?, if closed { "closed" } else { "open" });
     axum::serve(listener, routes(app)).with_graceful_shutdown(stop_signal()).await?;
     Ok(())
 }

@@ -89,6 +89,9 @@ pub async fn send_code(State(app): State<App>, headers: HeaderMap, Json(body): J
         if !allow(&db, &format!("email:{email}"), 3, 15 * MINUTE)? {
             return Err(Problem(StatusCode::TOO_MANY_REQUESTS, "Too many codes. Try again in 15 minutes."));
         }
+        if app.closed && db.query_row("SELECT 1 FROM users WHERE email = ?1", [&email], |_| Ok(())).optional()?.is_none() {
+            return Ok(sent());
+        }
         db.execute(
             "INSERT OR REPLACE INTO codes (email, hash, expires) VALUES (?1, ?2, ?3)",
             params![email, hex(code_mac(&app, &email, &code).finalize().into_bytes()), now() + CODE_LIFE],
@@ -98,8 +101,12 @@ pub async fn send_code(State(app): State<App>, headers: HeaderMap, Json(body): J
         eprintln!("mail failed: {error}");
         Problem(StatusCode::BAD_GATEWAY, "The email could not be sent. Try again.")
     })?;
-    // The answer is the same whether or not the account exists
-    Ok(Json(json!({ "sent": true })))
+    Ok(sent())
+}
+
+/// The same whether or not the account exists, also when no one new can sign up
+fn sent() -> Json<Value> {
+    Json(json!({ "sent": true }))
 }
 
 #[derive(Deserialize)]
