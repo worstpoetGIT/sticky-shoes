@@ -239,13 +239,13 @@ export function Today({ open }: { open: Open }) {
           weight: <WeightCard open={open} />,
           target: <TargetCard open={open} />,
           steps: (
-            <Touch radius={22} onPress={() => open('stats', 'Steps')} style={styles.opens}>
+            <Card style={styles.tile}>
               <CardTitle shape="steps" tint={color.green}>Steps</CardTitle>
               <View>
                 <Text style={styles.big}>{number(day?.steps)}</Text>
                 <Text style={styles.small}>{goals.steps ? `of ${number(goals.steps)}` : day ? 'today' : 'no data yet'}</Text>
               </View>
-            </Touch>
+            </Card>
           ),
           distance: (
             <Card style={styles.tile}>
@@ -277,13 +277,13 @@ export function Today({ open }: { open: Open }) {
             </Card>
           ),
           stand: (
-            <Touch radius={22} onPress={() => open('stats', 'Stand')} style={styles.opens}>
+            <Card style={styles.tile}>
               <CardTitle shape="stand" tint={color.blue}>Stand</CardTitle>
               <View>
                 <Text style={styles.big}>{day?.stand == null ? '–' : `${day.stand} h`}</Text>
                 <Text style={styles.small}>{goals.stand ? `of ${goals.stand} h` : day ? 'today' : 'no data yet'}</Text>
               </View>
-            </Touch>
+            </Card>
           ),
           heart: (
             <Card style={styles.tile}>
