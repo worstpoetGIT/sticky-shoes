@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -104,7 +104,7 @@ function Tiles({ list }: { list: List }) {
   const data = useData();
   const cards = LISTS[list];
   const [width, setWidth] = useState(0);
-  const saved = cardsOf(data, list);
+  const saved = useMemo(() => cardsOf(data, list), [data, list]);
   const [order, setOrder] = useState(saved);
   const [held, setHeld] = useState<string | null>(null);
   const now = useRef(order);
@@ -130,7 +130,7 @@ function Tiles({ list }: { list: List }) {
   const keep = () =>
     saveSettings({ order: { ...data.settings.order, [list]: arranged(now.current, arranged(data.settings.order?.[list], Object.keys(cards))) } });
 
-  const removed = removedOf(data, list);
+  const removed = useMemo(() => removedOf(data, list), [data, list]);
   const hide = (hidden: string[]) => saveSettings({ hidden: { ...data.settings.hidden, [list]: hidden } });
   const before = data.settings.hidden?.[list] ?? [];
 
@@ -173,19 +173,28 @@ function Tiles({ list }: { list: List }) {
   );
 }
 
-/** Where the cards of Today or History go */
-export function Arrange({ page, close }: { page: 'today' | 'history'; close: () => void }) {
+export type Arranged = 'today' | 'history' | 'streaks';
+const PAGES: Record<Arranged, { list: List; title?: string }[]> = {
+  today: [{ list: 'today' }],
+  history: [{ list: 'history' }, { list: 'kinds', title: 'ACTIVITIES' }],
+  streaks: [{ list: 'goalStreaks', title: 'GOALS' }, { list: 'workoutStreaks', title: 'WORKOUTS' }],
+};
+
+/** Where the cards of a page go */
+export function Arrange({ page, close }: { page: Arranged; close: () => void }) {
   const { settings: { order, hidden } } = useData();
-  const lists: List[] = page === 'today' ? ['today'] : ['history', 'kinds'];
-  const changed = lists.some((list) => order?.[list] || hidden?.[list]?.length);
-  const without = Object.fromEntries(lists.map((list) => [list, undefined]));
+  const changed = PAGES[page].some(({ list }) => order?.[list] || hidden?.[list]?.length);
+  const without = Object.fromEntries(PAGES[page].map(({ list }) => [list, undefined]));
   return (
     <>
       <Head over={page} title="Edit cards"><Button small title="Done" onPress={close} /></Head>
       <Note>Hold a card, then drag it to its new place. The minus takes it off the page; its data is kept, and you can add it again below.</Note>
-      <Tiles list={lists[0]} />
-      {page === 'history' && <Section>ACTIVITIES</Section>}
-      {page === 'history' && <Tiles list="kinds" />}
+      {PAGES[page].map(({ list, title }) => (
+        <Fragment key={list}>
+          {title && <Section>{title}</Section>}
+          <Tiles list={list} />
+        </Fragment>
+      ))}
       {changed && (
         <Button
           title="Back to normal"

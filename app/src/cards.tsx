@@ -4,6 +4,7 @@ import { ACTIVITIES, FIRST_EIGHT } from './activities';
 import type { Data } from './data';
 import type { Shape } from './icons';
 import { arranged } from './order';
+import { GOAL_STREAKS, streaksOf, WORKOUT_STREAKS } from './streaks';
 import { color } from './theme';
 import { planOf } from './weight';
 
@@ -33,13 +34,21 @@ export const HISTORY: Record<string, CardOf> = {
 export const KINDS: Record<string, CardOf> = Object.fromEntries(
   Object.entries(ACTIVITIES).map(([id, { name, shape, tint }]) => [id, { name, shape, tint, small: true as const }]),
 );
+const allSmall = (cards: Record<string, Omit<CardOf, 'small'>>): Record<string, CardOf> =>
+  Object.fromEntries(Object.entries(cards).map(([id, card]) => [id, { ...card, small: true as const }]));
 
-export type List = 'today' | 'history' | 'kinds';
-export const LISTS: Record<List, Record<string, CardOf>> = { today: TODAY, history: HISTORY, kinds: KINDS };
+export type List = 'today' | 'history' | 'kinds' | 'goalStreaks' | 'workoutStreaks';
+export const LISTS: Record<List, Record<string, CardOf>> =
+  { today: TODAY, history: HISTORY, kinds: KINDS, goalStreaks: allSmall(GOAL_STREAKS), workoutStreaks: allSmall(WORKOUT_STREAKS) };
 
-/** The cards of a list that there could be now, also those taken off, in their order. `used`: activities to show next to the first eight. */
+/** The cards of a list that there could be now, also those taken off, in their order. `used`: activities to show next to the first eight, or the streaks there are. */
 function possible(data: Data, list: List, used?: string[]): string[] {
   const { settings, activity } = data;
+  if (list === 'goalStreaks' || list === 'workoutStreaks') {
+    // Until they are moved, the longest streaks come first; one without a goal is not there
+    const ids = used ?? streaksOf(data).map(({ id }) => id);
+    return arranged(settings.order?.[list], ids.filter((id) => id in LISTS[list]));
+  }
   const all = arranged(settings.order?.[list], Object.keys(LISTS[list]));
   if (list === 'today') {
     const plan = planOf(data);

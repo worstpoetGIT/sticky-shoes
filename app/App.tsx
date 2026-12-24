@@ -18,7 +18,7 @@ import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
 import { SetUp } from './src/pages/SetUp';
 import { SignIn } from './src/pages/SignIn';
-import { Arrange } from './src/pages/Arrange';
+import { Arrange, type Arranged } from './src/pages/Arrange';
 import { Stats, type Shown } from './src/pages/Stats';
 import { Streaks } from './src/pages/Streaks';
 import { Today } from './src/pages/Today';
@@ -71,8 +71,8 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
     const [metric, from] = detail!.split(' ');
     return <Stats metric={metric as Shown} from={from} open={open} close={close} />;
   }
-  if (name === 'streaks') return <Streaks close={close} />;
-  if (name === 'arrange') return <Arrange page={detail as 'today' | 'history'} close={close} />;
+  if (name === 'streaks') return <Streaks open={open} close={close} />;
+  if (name === 'arrange') return <Arrange page={detail as Arranged} close={close} />;
   if (name === 'apps') return <WatchApps close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;

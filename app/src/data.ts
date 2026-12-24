@@ -4,6 +4,7 @@ import {
   type Minute, type Profile, type RingGoals, type Span,
 } from './calc';
 import { ACTIVITIES, activityFromWatch } from './activities';
+import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
 import { log } from './log';
@@ -64,10 +65,10 @@ export type Settings = {
   bottle: number;
   profile: Profile;
   target: Target;
-  /** The order of the cards on Today and History, and of the activities. Not there: the normal one. */
-  order?: { today?: string[]; history?: string[]; kinds?: string[] };
+  /** The order of the cards on Today, History and Streaks, and of the activities. Not there: the normal one. */
+  order?: Partial<Record<List, string[]>>;
   /** Cards taken off a page. What they show is still kept, and they can be put back. */
-  hidden?: { today?: string[]; history?: string[]; kinds?: string[] };
+  hidden?: Partial<Record<List, string[]>>;
 };
 type With<T> = T & { id: string };
 

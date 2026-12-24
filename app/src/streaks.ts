@@ -19,6 +19,23 @@ export type Streak = {
   week: (boolean | null)[];
 };
 
+type Look = Pick<Streak, 'name' | 'shape' | 'tint'>;
+/** The ids are stored: never rename one */
+export const GOAL_STREAKS: Record<string, Look> = {
+  steps: { name: 'Steps', shape: 'steps', tint: color.green },
+  water: { name: 'Water', shape: 'water', tint: color.blue },
+  move: { name: 'Move', shape: 'flame', tint: color.red },
+  exercise: { name: 'Exercise', shape: 'run', tint: color.leaf },
+  stand: { name: 'Stand', shape: 'stand', tint: color.blue },
+  sleep: { name: 'Sleep', shape: 'sleep', tint: color.purple },
+};
+export const WORKOUT_STREAKS: Record<string, Look> = {
+  workouts: { name: 'Any workout', shape: 'flame', tint: color.red },
+  outdoor: { name: 'Outdoor', shape: 'mountain', tint: color.green },
+  indoor: { name: 'Indoor', shape: 'lift', tint: color.violet },
+  ...Object.fromEntries(Object.entries(ACTIVITIES).map(([type, { name, shape, tint }]) => [type, { name, shape, tint }])),
+};
+
 /** Shorter ones are mostly started by accident */
 const LEAST_MINUTES = 5;
 /** The watch hands over at most this many days it still owes */
@@ -47,8 +64,8 @@ export function streaksOf({ days, sleep, water, activity, settings, today }: Dat
     .reduce((a, b) => (b < a ? b : a), today);
   const waiting = moveDay(today, -WAIT_DAYS);
 
-  const make = (id: string, name: string, shape: Shape, tint: string, kept: Kept): Streak =>
-    ({ id, name, shape, tint, ...countStreak(kept, first, today), week: lastDays(today, 7).map(kept) });
+  const make = (id: string, kept: Kept): Streak =>
+    ({ id, ...(GOAL_STREAKS[id] ?? WORKOUT_STREAKS[id]), ...countStreak(kept, first, today), week: lastDays(today, 7).map(kept) });
   /** A day the watch has not handed over completely can still turn out well */
   const reached = (day: string, value: number | null | undefined, goal: number) => {
     if (goal && (value ?? 0) >= goal) return true;
@@ -64,18 +81,18 @@ export function streaksOf({ days, sleep, water, activity, settings, today }: Dat
   };
   const asked = (goal: 'steps' | 'move' | 'exercise' | 'stand') => settings.goals.normal[goal] || settings.goals.gym[goal];
 
-  const sports = Object.entries(ACTIVITIES).map(([type, { name, shape, tint }]) => make(type, name, shape, tint, did((own) => own === type)));
+  const sports = Object.keys(ACTIVITIES).map((type) => make(type, did((own) => own === type)));
   return [
-    make('workouts', 'Any workout', 'flame', color.red, did()),
-    ...(asked('steps') ? [make('steps', 'Steps', 'steps', color.green, ring('steps', 'steps'))] : []),
+    make('workouts', did()),
+    ...(asked('steps') ? [make('steps', ring('steps', 'steps'))] : []),
     // Without a goal, any glass will do
-    make('water', 'Water', 'water', color.blue, (day) => (drunk.get(day) ?? 0) >= Math.max(1, settings.water)),
-    ...(asked('move') ? [make('move', 'Move', 'flame', color.red, ring('move', 'calories'))] : []),
-    ...(asked('exercise') ? [make('exercise', 'Exercise', 'run', color.leaf, ring('exercise', 'exercise'))] : []),
-    ...(asked('stand') ? [make('stand', 'Stand', 'stand', color.blue, ring('stand', 'stand'))] : []),
-    ...(settings.sleep ? [make('sleep', 'Sleep', 'sleep', color.purple, (day) => reached(day, slept.get(day), settings.sleep * 60))] : []),
-    make('outdoor', 'Outdoor', 'mountain', color.green, did((type) => !!ACTIVITIES[type]?.outdoor)),
-    make('indoor', 'Indoor', 'lift', color.violet, did((type) => !ACTIVITIES[type]?.outdoor)),
+    make('water', (day) => (drunk.get(day) ?? 0) >= Math.max(1, settings.water)),
+    ...(asked('move') ? [make('move', ring('move', 'calories'))] : []),
+    ...(asked('exercise') ? [make('exercise', ring('exercise', 'exercise'))] : []),
+    ...(asked('stand') ? [make('stand', ring('stand', 'stand'))] : []),
+    ...(settings.sleep ? [make('sleep', (day) => reached(day, slept.get(day), settings.sleep * 60))] : []),
+    make('outdoor', did((type) => !!ACTIVITIES[type]?.outdoor)),
+    make('indoor', did((type) => !ACTIVITIES[type]?.outdoor)),
     // The longest first, then those that were done before, then the rest
     ...sports.sort((a, b) => b.now - a.now || b.best - a.best),
   ];

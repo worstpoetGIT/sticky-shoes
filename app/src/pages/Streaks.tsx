@@ -1,13 +1,19 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { dayStart, lastDays } from '../calc';
-import { useData } from '../data';
+import { cardsOf } from '../cards';
+import { useData, type Data } from '../data';
 import { streaksOf, type Streak } from '../streaks';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 
-const GOALS = ['steps', 'water', 'move', 'exercise', 'stand', 'sleep'];
+/** The ones on the page, in their order */
+function chosen(data: Data) {
+  const all = new Map(streaksOf(data).map((streak) => [streak.id, streak]));
+  const [goals, workouts] = (['goalStreaks', 'workoutStreaks'] as const).map((list) => cardsOf(data, list, [...all.keys()]).map((id) => all.get(id)!));
+  return { goals, workouts };
+}
 const inDays = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 
 function One({ streak: { name, shape, tint, now, best, today, week }, letters }: { streak: Streak; letters: string[] }) {
@@ -30,33 +36,49 @@ function One({ streak: { name, shape, tint, now, best, today, week }, letters }:
 }
 
 /** Days in a row, for every goal and every kind of workout */
-export function Streaks({ close }: { close: () => void }) {
+export function Streaks({ open, close }: { open: Open; close: () => void }) {
   const data = useData();
-  const all = useMemo(() => streaksOf(data), [data]);
+  const { goals, workouts } = useMemo(() => chosen(data), [data]);
   const letters = lastDays(data.today, 7).map((id) => dayStart(id).toLocaleDateString('en', { weekday: 'narrow' }));
-  const show = (goal: boolean) =>
-    all.filter(({ id }) => GOALS.includes(id) === goal).map((streak) => <One key={streak.id} streak={streak} letters={letters} />);
+  const show = (title: string, streaks: Streak[]) => streaks.length > 0 && (
+    <>
+      <Section>{title}</Section>
+      <Grid>{streaks.map((streak) => <One key={streak.id} streak={streak} letters={letters} />)}</Grid>
+    </>
+  );
   return (
     <>
-      <Head title="Streaks"><Button small title="Done" onPress={close} /></Head>
-      <Section>GOALS</Section>
-      <Grid>{show(true)}</Grid>
-      <Section>WORKOUTS</Section>
-      <Grid>{show(false)}</Grid>
+      <Head title="Streaks">
+        <View style={styles.buttons}>
+          <Button small title="Edit" onPress={() => open('arrange', 'streaks')} />
+          <Button small title="Done" onPress={close} />
+        </View>
+      </Head>
+      {show('GOALS', goals)}
+      {show('WORKOUTS', workouts)}
+      {!goals.length && !workouts.length && <Card><Text style={styles.small}>No streaks here. Tap Edit to add some again.</Text></Card>}
       <Note>A goal counts on the days you reach it, a workout from 5 minutes. A day the watch has not handed over yet does not break a streak.</Note>
     </>
   );
 }
 
-/** The three on the Today page */
+/** The three on the Today page: these, and when one was taken off, the next one in its place */
+const FIRST = ['workouts', 'steps', 'water'];
+
 export function StreakCard({ open }: { open: Open }) {
   const data = useData();
-  const all = useMemo(() => streaksOf(data), [data]);
+  const three = useMemo(() => {
+    const { goals, workouts } = chosen(data);
+    const all = [...goals, ...workouts];
+    const first = FIRST.flatMap((id) => all.filter((streak) => streak.id === id));
+    return [...first, ...all.filter((streak) => !first.includes(streak))].slice(0, 3);
+  }, [data]);
   return (
     <Touch name="Streaks" radius={22} onPress={() => open('streaks')} style={styles.card}>
       <CardTitle shape="flame" tint={color.orange}>Streaks</CardTitle>
       <View style={styles.row}>
-        {all.filter(({ id }) => ['workouts', 'steps', 'water'].includes(id)).map(({ id, name, tint, now, today }) => (
+        {!three.length && <Text style={styles.small}>None chosen</Text>}
+        {three.map(({ id, name, tint, now, today }) => (
           <View key={id} accessible accessibilityLabel={`${name}: ${inDays(now)} in a row`}>
             <Text style={[styles.big, !now && styles.none]}>{now}<Text style={styles.small}> {now === 1 ? 'day' : 'days'}</Text></Text>
             <Text style={[styles.small, today && { color: tint }]}>{name}</Text>
@@ -68,6 +90,7 @@ export function StreakCard({ open }: { open: Open }) {
 }
 
 const styles = StyleSheet.create({
+  buttons: { flexDirection: 'row', gap: 4 },
   tile: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between' },
   card: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
