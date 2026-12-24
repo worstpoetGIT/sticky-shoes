@@ -46,17 +46,16 @@ function Tile({ card, box, held, onRemove, onHold, onDrag, onDrop, onStep }: {
   /** For VoiceOver: one place up or down */
   onStep: (by: number) => void;
 }) {
-  const [x, y, width] = [useSharedValue(box.x), useSharedValue(box.y), useSharedValue(box.width)];
+  const [x, y] = [useSharedValue(box.x), useSharedValue(box.y)];
   const lifted = useSharedValue(0);
   const from = useSharedValue({ x: 0, y: 0 });
 
   useEffect(() => {
     lifted.value = withSpring(held ? 1 : 0, LIVELY);
-    if (held) return; // the finger decides, and a small card stays small in the hand
-    width.value = withSpring(box.width, LAND);
+    if (held) return; // the finger decides
     x.value = withSpring(box.x, LAND);
     y.value = withSpring(box.y, LAND);
-  }, [box.x, box.y, box.width, held]);
+  }, [box.x, box.y, held]);
 
   const drag = usePanGesture({
     // A short wait, so that a quick slide still scrolls the page
@@ -68,14 +67,13 @@ function Tile({ card, box, held, onRemove, onHold, onDrag, onDrop, onStep }: {
     onUpdate: ({ translationX, translationY }) => {
       x.value = from.value.x + translationX;
       y.value = from.value.y + translationY;
-      scheduleOnRN(onDrag, x.value + width.value / 2, y.value + TALL / 2);
+      scheduleOnRN(onDrag, x.value + box.width / 2, y.value + TALL / 2);
     },
     onDeactivate: () => {
       scheduleOnRN(onDrop);
     },
   });
   const place = useAnimatedStyle(() => ({
-    width: width.value,
     zIndex: lifted.value > 0.01 ? 1 : 0,
     transform: [{ translateX: x.value }, { translateY: y.value }, { scale: 1 + 0.04 * lifted.value }],
   }));
@@ -87,7 +85,7 @@ function Tile({ card, box, held, onRemove, onHold, onDrag, onDrop, onStep }: {
         accessibilityLabel={card.name}
         accessibilityActions={[{ name: 'up', label: 'Move up' }, { name: 'down', label: 'Move down' }, { name: 'remove', label: 'Remove' }]}
         onAccessibilityAction={({ nativeEvent }) => (nativeEvent.actionName === 'remove' ? onRemove() : onStep(nativeEvent.actionName === 'up' ? -1 : 1))}
-        style={[styles.tile, place]}
+        style={[styles.tile, { width: box.width }, place]}
       >
         <Glass on={held} radius={16} />
         <Sign name={`Remove ${card.name}`} onPress={onRemove} />
@@ -108,7 +106,7 @@ function Tiles({ list }: { list: List }) {
   const [order, setOrder] = useState(saved);
   const [held, setHeld] = useState<string | null>(null);
   const now = useRef(order);
-  const { boxes, height } = useMemo(() => placed(order, (id) => cards[id]?.small === true, width, TALL, GAP), [order, width]);
+  const { boxes, height } = useMemo(() => placed(order, width, TALL, GAP), [order, width]);
   const places = useRef(boxes);
   places.current = boxes;
 
@@ -163,12 +161,16 @@ function Tiles({ list }: { list: List }) {
       ))}
     </View>
     {removed.length > 0 && <Section>REMOVED</Section>}
-    {removed.map((id) => (
-      <View key={id} style={[styles.tile, styles.removed]}>
-        <Sign plus name={`Add ${cards[id].name}`} onPress={() => hide(before.filter((other) => other !== id))} />
-        <View style={styles.title}><CardTitle shape={cards[id].shape} tint={cards[id].tint}>{cards[id].name}</CardTitle></View>
+    {removed.length > 0 && (
+      <View style={styles.rows}>
+        {removed.map((id) => (
+          <View key={id} style={[styles.tile, styles.removed, { width: (width - GAP) / 2 }]}>
+            <Sign plus name={`Add ${cards[id].name}`} onPress={() => hide(before.filter((other) => other !== id))} />
+            <View style={styles.title}><CardTitle shape={cards[id].shape} tint={cards[id].tint}>{cards[id].name}</CardTitle></View>
+          </View>
+        ))}
       </View>
-    ))}
+    )}
     </>
   );
 }
@@ -208,6 +210,7 @@ export function Arrange({ page, close }: { page: Arranged; close: () => void }) 
 const styles = StyleSheet.create({
   tile: { position: 'absolute', left: 0, top: 0, height: TALL, borderRadius: 16, backgroundColor: color.card, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { flex: 1 },
+  rows: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   removed: { position: 'relative', opacity: 0.75 },
   sign: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 7 },
   across: { position: 'absolute', width: 10, height: 2, borderRadius: 1, backgroundColor: '#fff' },

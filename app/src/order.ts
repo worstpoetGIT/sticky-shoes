@@ -11,21 +11,13 @@ export function arranged(saved: string[] | undefined, normal: string[]): string[
   return order;
 }
 
-/** A small card shares its row with a small one right after it, and fills the row when there is none */
-export function placed(order: string[], small: (id: string) => boolean, width: number, height: number, gap: number) {
-  const boxes: Record<string, Box> = {};
+/** Two in a row, all the same size, also a last one by itself */
+export function placed(order: string[], width: number, height: number, gap: number) {
   const half = (width - gap) / 2;
-  let row = 0;
-  for (let index = 0; index < order.length; index++, row++) {
-    const y = row * (height + gap);
-    const [id, next] = [order[index], order[index + 1]];
-    if (small(id) && next !== undefined && small(next)) {
-      boxes[id] = { x: 0, y, width: half };
-      boxes[next] = { x: half + gap, y, width: half };
-      index++;
-    } else boxes[id] = { x: 0, y, width };
-  }
-  return { boxes, height: Math.max(0, row * (height + gap) - gap) };
+  const boxes: Record<string, Box> = Object.fromEntries(
+    order.map((id, index) => [id, { x: (index % 2) * (half + gap), y: Math.floor(index / 2) * (height + gap), width: half }]),
+  );
+  return { boxes, height: Math.max(0, Math.ceil(order.length / 2) * (height + gap) - gap) };
 }
 
 /** The order once `id` is held with its middle at this point: it takes the place of the card under it */

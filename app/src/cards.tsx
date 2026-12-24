@@ -34,12 +34,10 @@ export const HISTORY: Record<string, CardOf> = {
 export const KINDS: Record<string, CardOf> = Object.fromEntries(
   Object.entries(ACTIVITIES).map(([id, { name, shape, tint }]) => [id, { name, shape, tint, small: true as const }]),
 );
-const allSmall = (cards: Record<string, Omit<CardOf, 'small'>>): Record<string, CardOf> =>
-  Object.fromEntries(Object.entries(cards).map(([id, card]) => [id, { ...card, small: true as const }]));
 
 export type List = 'today' | 'history' | 'kinds' | 'goalStreaks' | 'workoutStreaks';
 export const LISTS: Record<List, Record<string, CardOf>> =
-  { today: TODAY, history: HISTORY, kinds: KINDS, goalStreaks: allSmall(GOAL_STREAKS), workoutStreaks: allSmall(WORKOUT_STREAKS) };
+  { today: TODAY, history: HISTORY, kinds: KINDS, goalStreaks: GOAL_STREAKS, workoutStreaks: WORKOUT_STREAKS };
 
 /** The cards of a list that there could be now, also those taken off, in their order. `used`: activities to show next to the first eight, or the streaks there are. */
 function possible(data: Data, list: List, used?: string[]): string[] {
