@@ -10,12 +10,12 @@ import { color } from './theme';
 import { Grid } from './ui';
 import { planOf } from './weight';
 
-/** `wide`: more than one card */
+/** `wide`: a row of its own */
 export type CardOf = { name: string; shape: Shape; tint: string; wide?: true };
 /** The ids are stored: never rename one */
 export const TODAY: Record<string, CardOf> = {
   wrap: { name: 'Your wrap', shape: 'star', tint: color.orange },
-  rings: { name: 'Rings', shape: 'flame', tint: color.red },
+  rings: { name: 'Rings', shape: 'flame', tint: color.red, wide: true },
   readiness: { name: 'Readiness', shape: 'bolt', tint: color.green },
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
   training: { name: 'Training load', shape: 'lift', tint: color.violet },
@@ -79,7 +79,7 @@ export const cardsOf = (data: Data, list: List, used?: string[]) =>
 /** The ones that were taken off it */
 export const removedOf = (data: Data, list: List) => possible(data, list).filter((id) => data.settings.hidden?.[list]?.includes(id));
 
-/** Two cards in a row. What is `wide` is no card itself: the row of days, and the cards of all activities. */
+/** Two cards in a row. What is `wide` has a row of its own: the rings, the row of days, and the cards of all activities. */
 export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (
   <Grid>
     {order.map((id) => (of[id].wide ? <View key={id} style={styles.wide}>{children[id]}</View> : <Fragment key={id}>{children[id]}</Fragment>))}

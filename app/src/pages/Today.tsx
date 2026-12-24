@@ -30,8 +30,7 @@ export const atMinute = (minute: number) => `${String(Math.floor(minute / 60)).p
 export const bpm = ({ low, high }: { low: number; high: number }) => (low === high ? `${low} bpm` : `${low}–${high} bpm`);
 export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
-/** As wide as a card is inside */
-const RINGS = 140;
+const RINGS = 284;
 
 function SyncChip({ open }: { open: Open }) {
   const { phase, silent, message, syncedAt, battery } = useWatch();
@@ -211,7 +210,7 @@ export function Today({ open }: { open: Open }) {
       <Cards order={cardsOf(data, 'today')} of={TODAY}>
         {{
           rings: (
-            <Card style={styles.tile}>
+            <Card style={styles.whole}>
               <View style={styles.hero}>
                 <Rings signs size={RINGS} parts={rings.map(({ value, goal }) => fraction(value, goal))} />
                 <View style={styles.middle}>
@@ -220,11 +219,11 @@ export function Today({ open }: { open: Open }) {
                   ))}
                 </View>
               </View>
-              <View>
+              <View style={styles.legend}>
                 {rings.map(({ name, tint, value, goal, unit, about }) => (
-                  <View key={name} style={styles.between}>
-                    <Text style={[styles.small, { color: tint }]}>{name}</Text>
-                    <Text style={[styles.value, styles.shrink]} adjustsFontSizeToFit numberOfLines={1}>
+                  <View key={name} style={styles.ring}>
+                    <Text style={[styles.ringName, { color: tint }]}>{name}</Text>
+                    <Text style={styles.ringNumber} adjustsFontSizeToFit numberOfLines={1}>
                       {value == null ? '' : about}{number(value)}<Text style={styles.small}>{goal ? `/${number(goal)}` : ''} {unit}</Text>
                     </Text>
                   </View>
@@ -278,7 +277,7 @@ export function Today({ open }: { open: Open }) {
             </Touch>
           ),
           sleep: (
-            <Touch radius={22} onPress={() => open('stats', 'Sleep')} style={styles.opens}>
+            <Card style={styles.tile}>
               <CardTitle shape="sleep" tint={color.purple}>Sleep</CardTitle>
               <View>
                 <Text style={styles.big}>{longest ? span(asleep) : '–'}</Text>
@@ -293,7 +292,7 @@ export function Today({ open }: { open: Open }) {
                   <Text style={styles.small}>no night from the watch yet</Text>
                 )}
               </View>
-            </Touch>
+            </Card>
           ),
           stand: (
             <Touch radius={22} onPress={() => open('stats', 'Stand')} style={styles.opens}>
@@ -340,6 +339,11 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   problem: { padding: 6 },
   problemText: { color: color.red, fontSize: 14, lineHeight: 19 },
+  whole: { width: '100%', gap: 14 },
+  legend: { flexDirection: 'row' },
+  ring: { flex: 1, alignItems: 'center' },
+  ringName: { fontSize: 14, fontWeight: '600' },
+  ringNumber: { color: color.text, fontSize: 19, fontWeight: '700' },
   hero: { alignItems: 'center', height: RINGS * 0.89 },
   middle: { position: 'absolute', top: RINGS * 0.59, alignItems: 'center' },
   middleNumber: { fontSize: RINGS * 0.1, lineHeight: RINGS * 0.11, fontWeight: '800' },

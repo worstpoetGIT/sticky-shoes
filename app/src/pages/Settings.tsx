@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { exportText, useData } from '../data';
+import { exportText } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
 import { deleteAccount, signOut, useAccount } from '../server';
@@ -17,7 +17,6 @@ const fail = (error: unknown) => {
 };
 
 export function Settings({ open }: { open: Open }) {
-  const { settings } = useData();
   const { email } = useAccount();
   const watch = useWatch();
   const [added, setAdded] = useState(false);
@@ -77,7 +76,6 @@ export function Settings({ open }: { open: Open }) {
       </Grid>
       <Section>APP</Section>
       <Grid>
-        <Tile title="Water preset" value={`${settings.bottle} ml`} onPress={() => open('water')} />
         <Tile title="Export my data" onPress={() => void save()} />
       </Grid>
       <Section>ACCOUNT</Section>

@@ -85,7 +85,7 @@ function Handle({ width, minutes, tint, reading, onMinute, onStep }: {
           }}
           style={[styles.reach, place]}
         >
-          <Animated.View style={[styles.dot, { backgroundColor: tint }, grown]} />
+          <Animated.View style={[styles.dot, grown]} />
         </Animated.View>
       </GestureDetector>
     </>
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   times: { height: TIMES, alignItems: 'flex-end' },
   line: { position: 'absolute', left: -1, top: 0, width: 2, height: STAGES.length * ROW + TIMES + REACH / 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.45)' },
   reach: { position: 'absolute', left: -REACH / 2, bottom: 0, width: REACH, height: REACH, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 3, borderColor: '#ffffff' },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: '#ffffff' },
   at: { color: color.text, fontSize: 18, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
   small: { height: STAGES.length * SMALL_ROW },
