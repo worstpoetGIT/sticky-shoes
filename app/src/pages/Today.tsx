@@ -4,7 +4,7 @@ import { ACTIVITIES, span } from '../activities';
 import { average, dayId } from '../calc';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { proteinGoal, together } from '../foods';
-import { Battery } from '../icons';
+import { Battery, Drink } from '../icons';
 import { wrapNow } from '../insights';
 import { Rings } from '../Rings';
 import { duration } from '../route';
@@ -265,12 +265,15 @@ export function Today({ open }: { open: Open }) {
               <View>
                 <Text style={styles.big}>{number(drunk.reduce((total, glass) => total + glass.ml, 0))}</Text>
                 <Text style={styles.small}>{water ? `of ${number(water)} ml` : 'ml'}</Text>
+                <Text style={styles.small}>+ adds {number(bottle)} ml</Text>
               </View>
               <View style={styles.between}>
-                <Touch name="Take the last water back" disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.minus}>
-                  <Text style={styles.minusText}>−</Text>
+                <Touch name="Take the last water back" radius={24} disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.drink}>
+                  <Drink minus />
                 </Touch>
-                <Button strong small title={`+ ${bottle}`} onPress={() => addWater(bottle)} style={styles.plus} />
+                <Touch name={`Add ${bottle} ml of water`} radius={24} onPress={() => addWater(bottle)} style={styles.drink}>
+                  <Drink />
+                </Touch>
               </View>
             </Touch>
           ),
@@ -348,9 +351,7 @@ const styles = StyleSheet.create({
   opens: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   part: { color: color.text, fontSize: 21, fontWeight: '700' },
-  minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
-  minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },
-  plus: { minWidth: 92 },
+  drink: { flex: 1, aspectRatio: 168 / 96, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)' },
   now: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   nowNumber: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

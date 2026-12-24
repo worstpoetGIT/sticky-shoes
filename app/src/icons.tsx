@@ -101,6 +101,16 @@ export const Battery = ({ level, tint }: { level: number; tint: string }) => (
   </Svg>
 );
 
+/** A glass with + or -, as on the watch and the widget. The same numbers are in Widgets.swift. */
+export const Drink = ({ minus = false }: { minus?: boolean }) => (
+  <Svg width="100%" height="100%" viewBox="0 0 168 96" fill="none">
+    <Path d="M49 27H83L79 66Q78 70 74 70H58Q54 70 53 66Z" stroke="#fff" strokeWidth={5} strokeLinejoin="round" />
+    <Path d="M51 42Q59 37 66 42Q73 47 81 42L78 68H55Z" fill="#fff" />
+    <Circle cx={114} cy={48} r={16} fill="#fff" />
+    <Path d={minus ? 'M106 48H122' : 'M106 48H122M114 40V56'} stroke="#26262b" strokeWidth={4.5} strokeLinecap="round" />
+  </Svg>
+);
+
 export const Icon = ({ shape, tint, size = 22 }: { shape: Shape; tint: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={tint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
     {shape === 'steps' ? (
