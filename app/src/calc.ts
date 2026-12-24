@@ -168,3 +168,9 @@ export function wokeUp(stages: [number, number][]) {
   const awake = asleep < 0 ? [] : stages.slice(asleep).filter(([kind]) => kind === 4);
   return { count: awake.length, minutes: awake.reduce((total, [, minutes]) => total + minutes, 0) };
 }
+
+/** The part of a night that this minute of it falls in. The very end belongs to the last one. */
+export function partAt(parts: { x: number; minutes: number }[], minute: number) {
+  const index = parts.findIndex(({ x, minutes }) => minute < x + minutes);
+  return index < 0 ? parts.length - 1 : index;
+}

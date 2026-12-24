@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, calorieScale, goalsFor, hoursStood, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute, daysToRead, laps, newest, wearerOf, wokeUp } from './calc.ts';
+import { average, calorieScale, goalsFor, hoursStood, lastDays, mergeMinutes, moveDay, restingCalories, summary, vitals, type Minute, daysToRead, laps, newest, partAt, wearerOf, wokeUp } from './calc.ts';
 
 test('days cross months, years and the change of the clocks', () => {
   assert.equal(moveDay('2026-12-31', 1), '2027-01-01');
@@ -92,4 +92,10 @@ test('a goal reached more than once goes round again', () => {
   assert.deepEqual(laps(2.5), [1, 1, 0.5]);
   assert.equal(laps(0.998).length, 1);
   assert.equal(laps(500).length, 9);
+});
+
+test('every minute of a night belongs to one part', () => {
+  const parts = [{ x: 0, minutes: 5 }, { x: 5, minutes: 25 }, { x: 30, minutes: 1 }];
+  assert.deepEqual([0, 4, 5, 29, 30, 31].map((minute) => partAt(parts, minute)), [0, 0, 1, 1, 2, 2]);
+  assert.equal(partAt([], 0), -1);
 });

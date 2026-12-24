@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
 import { span } from './activities';
+import { partAt } from './calc';
 import type { Night as Slept } from './data';
+import { feel } from './haptics';
+import { LAND, LIVELY } from './motion';
 import { clock } from './pages/Today';
 import { color } from './theme';
-import { useSlide } from './useSlide';
 
 /** From top to bottom, as sleep charts usually are */
 export const STAGES = [
@@ -19,6 +24,72 @@ const ROW = 26;
 export const minutesIn = ({ stages }: Slept, kinds: number[]) =>
   stages.filter(([kind]) => kinds.includes(kind)).reduce((total, [, minutes]) => total + minutes, 0);
 
+const TIMES = 20;
+const DOT = 26;
+/** What can be touched: the dot and hardly more */
+const REACH = 34;
+
+/** The dot below the times, and a line in the graph above it. Only the dot can be moved: the rest of the page scrolls as always. */
+function Handle({ width, minutes, tint, reading, onMinute, onStep }: {
+  width: number;
+  /** In the whole night */
+  minutes: number;
+  tint: string;
+  /** For VoiceOver */
+  reading: string;
+  onMinute: (minute: number) => void;
+  /** For VoiceOver: to the part before or after. Answers with the minute it starts. */
+  onStep: (by: number) => number;
+}) {
+  const [x, from, held, last] = [useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0)];
+  const pan = usePanGesture({
+    // Sooner than the swipe back from the edge of the screen, which starts right next to it
+    activeOffsetX: [-2, 2],
+    failOffsetY: [-14, 14],
+    onBegin: () => {
+      held.value = withSpring(1, LIVELY);
+    },
+    onActivate: () => {
+      from.value = x.value;
+    },
+    onUpdate: ({ translationX }) => {
+      x.value = Math.min(width, Math.max(0, from.value + translationX));
+      const minute = Math.round((x.value / width) * minutes);
+      if (minute === last.value) return;
+      last.value = minute;
+      scheduleOnRN(onMinute, minute);
+    },
+    onFinalize: () => {
+      held.value = withSpring(0, LIVELY);
+    },
+  });
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const grown = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.25 * held.value }] }));
+
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[styles.line, place]} />
+      <GestureDetector gesture={pan}>
+        <Animated.View
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Time of the night"
+          accessibilityValue={{ text: reading }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            const minute = onStep(nativeEvent.actionName === 'increment' ? 1 : -1);
+            last.value = minute;
+            x.value = withSpring((minute / minutes) * width, LAND);
+          }}
+          style={[styles.reach, place]}
+        >
+          <Animated.View style={[styles.dot, { backgroundColor: tint }, grown]} />
+        </Animated.View>
+      </GestureDetector>
+    </>
+  );
+}
+
 /** One night: when it was which stage, and how much of each */
 export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: boolean }) {
   const [width, setWidth] = useState(0);
@@ -30,12 +101,26 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
     at += minutes;
     return { x, minutes, row: STAGES.findIndex(({ kinds }) => kinds.includes(kind)) };
   });
-  const { chosen, slide } = useSlide((x) => {
-    const minute = (x / width) * all;
-    const index = parts.findIndex((part) => minute < part.x + part.minutes);
-    return width ? (index < 0 ? parts.length - 1 : index) : null;
-  });
-  const part = chosen === null ? undefined : parts[chosen];
+  // Null until the dot is moved
+  const [minute, setMinute] = useState<number | null>(null);
+  const chosen = minute === null ? null : partAt(parts, minute);
+  const now = useRef(0);
+  const go = (to: number) => {
+    const next = partAt(parts, to);
+    if (next !== now.current) feel.tick();
+    now.current = next;
+    setMinute(to);
+  };
+  const step = (by: number) => {
+    const to = parts[Math.min(parts.length - 1, Math.max(0, now.current + by))]?.x ?? 0;
+    go(to);
+    return to;
+  };
+  const time = (at: number) => clock((start + at * 60) * 1000);
+  const part = parts[chosen ?? 0];
+  const stage = STAGES[part?.row ?? -1];
+  const tint = stage?.tint ?? color.dim;
+  const name = !stage ? 'Not known' : stage.name === 'Awake' ? 'Awake' : `${stage.name} sleep`;
   const facts = [
     score && `score ${score}`,
     heart && `${heart} bpm`,
@@ -45,36 +130,38 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
   ].filter(Boolean);
   return (
     <View style={styles.night}>
-      <Text style={styles.dim}>
-        {part && part.row >= 0
-          ? `${STAGES[part.row].name} ${span(part.minutes)}, ${clock((start + part.x * 60) * 1000)} – ${clock((start + (part.x + part.minutes) * 60) * 1000)}`
-          : 'Slide over the night to see each part.'}
-      </Text>
-      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: STAGES.length * ROW }} {...slide}>
-        {width > 0 && (
-          <View pointerEvents="none">
-          <Svg width={width} height={STAGES.length * ROW}>
-            {parts.map(({ x, minutes, row }, index) =>
-              row < 0 ? null : (
-                <Rect
-                  key={index}
-                  x={(x / all) * width}
-                  y={row * ROW + 4}
-                  width={Math.max(2, (minutes / all) * width - 1)}
-                  height={ROW - 8}
-                  rx={3}
-                  fill={STAGES[row].tint}
-                  fillOpacity={chosen === null || chosen === index ? 1 : 0.4}
-                />
-              ),
-            )}
-          </Svg>
-          </View>
+      {part && (
+        <View>
+          <Text style={styles.at}>{time(minute ?? 0)}  <Text style={{ color: tint }}>{name}</Text></Text>
+          <Text style={styles.dim}>{time(part.x)} – {time(part.x + part.minutes)}, {span(part.minutes)}</Text>
+        </View>
+      )}
+      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.graph}>
+        {width > 0 && part && (
+          <>
+            <Svg width={width} height={STAGES.length * ROW}>
+              {parts.map(({ x, minutes, row }, index) =>
+                row < 0 ? null : (
+                  <Rect
+                    key={index}
+                    x={(x / all) * width}
+                    y={row * ROW + 4}
+                    width={Math.max(2, (minutes / all) * width - 1)}
+                    height={ROW - 8}
+                    rx={3}
+                    fill={STAGES[row].tint}
+                    fillOpacity={chosen === null || chosen === index ? 1 : 0.4}
+                  />
+                ),
+              )}
+            </Svg>
+            <View style={[styles.between, styles.times]}>
+              <Text style={styles.dim}>{clock(start * 1000)}</Text>
+              <Text style={styles.dim}>{clock(end * 1000)}</Text>
+            </View>
+            <Handle width={width} minutes={all} tint={tint} reading={`${time(minute ?? 0)}, ${name}`} onMinute={go} onStep={step} />
+          </>
         )}
-      </View>
-      <View style={styles.between}>
-        <Text style={styles.dim}>{clock(start * 1000)}</Text>
-        <Text style={styles.dim}>{clock(end * 1000)}</Text>
       </View>
       {!chartOnly && <View style={styles.between}>
         {STAGES.map(({ name, kinds, tint }) => (
@@ -94,6 +181,12 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
 const styles = StyleSheet.create({
   night: { gap: 8, paddingBottom: 6 },
   between: { flexDirection: 'row', justifyContent: 'space-between' },
+  graph: { height: STAGES.length * ROW + TIMES + REACH },
+  times: { height: TIMES, alignItems: 'flex-end' },
+  line: { position: 'absolute', left: -1, top: 0, width: 2, height: STAGES.length * ROW, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.45)' },
+  reach: { position: 'absolute', left: -REACH / 2, bottom: 0, width: REACH, height: REACH, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 3, borderColor: '#ffffff' },
+  at: { color: color.text, fontSize: 18, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
   name: { fontSize: 12, fontWeight: '700' },
   amount: { color: color.text, fontSize: 14, fontWeight: '600' },
