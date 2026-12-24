@@ -54,6 +54,8 @@ struct Watch {
     /// The face it shows, and whether it lets go of it
     face: String,
     stubborn: bool,
+    /// The codes it answers to the switches for emotions and for stress, when it does not agree
+    moods: [Option<u32>; 2],
 }
 
 impl Watch {
@@ -247,7 +249,8 @@ impl Watch {
                 let index = request.nested(0x81).unwrap().int(0x03).unwrap();
                 workouts::tests::record(if index == 0 { &[0, 88, 120] } else { &[164, 140] })
             }
-            (0x19, 0x01) | (0x20, 0x09) => ok,
+            (0x19, 0x01) => ok,
+            (0x20, 0x09) => self.mood(1),
             (0x27, 0x02) => {
                 let face = |id: &str, kind: u8| {
                     let kind = kind | u8::from(self.face == id);
@@ -271,12 +274,20 @@ impl Watch {
                 let code = if request.int(0x01) == Some(1) { 202 } else { 207 };
                 Tlv::new().with(0x01, [3]).with(0x02, request.value(0x02).unwrap()).with(0x08, [code])
             }
+            (0x37, 0x01) if request.value(0x02) == Some(b"hw.watch.health.emotion") => self
+                .mood(0)
+                .with(0x01, *b"hw.watch.health.emotion")
+                .with(0x02, *b"hw.health.emotion"),
             (0x37, 0x01) => {
                 self.goals.extend(goals::read(request));
                 ok.with(0x01, *b"in.huawei.motion").with(0x02, *b"hw.sport.config")
             }
             _ => ok,
         }
+    }
+
+    fn mood(&self, which: usize) -> Tlv {
+        Tlv::new().with(0x7F, self.moods[which].unwrap_or(100_000).to_be_bytes())
     }
 
     fn hichain(&mut self, request: &Tlv) -> Tlv {
@@ -686,6 +697,41 @@ fn say_beats(watch: &Watch, beats: &[crate::calibration::Beat]) -> Vec<u8> {
     watch.say(0x19, 0x05, Tlv::new().with(0x82, list.serialize()))
 }
 
+fn said(part: &'static str, code: u64) -> Event {
+    Event::StressAnswer { part, code: Some(code) }
+}
+
+#[test]
+fn a_newer_watch_only_wants_the_switch_for_emotions() {
+    for (moods, sure, problem) in [
+        ([100_000, 107_001], false, None),
+        ([107_001, 100_000], true, None),
+        ([107_001, 107_001], true, Some("The watch did not take it (code 107001).".to_string())),
+    ] {
+        let (mut session, mut watch) = connected();
+        watch.moods = moods.map(Some);
+        session.listen();
+        session.receive(&say_beats(&watch, &crate::calibration::tests::heart(850.0, 60.0, 4.0)));
+        let out = session.stress_on(7200);
+        let events = run(&mut session, &mut watch, out);
+        let [emotions, stress] = moods.map(u64::from);
+        assert_eq!(events, [said("emotions", emotions), said("stress", stress), Event::StressSet { on: true, sure, problem }]);
+    }
+}
+
+#[test]
+fn a_watch_that_is_silent_about_emotions_still_gets_the_other_switch() {
+    let (mut session, watch) = connected();
+    session.listen();
+    session.receive(&say_beats(&watch, &crate::calibration::tests::heart(850.0, 60.0, 4.0)));
+    session.stress_on(7200);
+    let out = session.timed_out();
+    assert_eq!(out.events, [Event::StressAnswer { part: "emotions", code: None }]);
+    assert!(!out.frames.is_empty());
+    let out = session.timed_out();
+    assert!(matches!(out.events[..], [Event::StressAnswer { code: None, .. }, Event::StressSet { on: true, sure: false, problem: None }]));
+}
+
 #[test]
 fn a_minute_of_heartbeats_turns_stress_on() {
     let (mut session, mut watch) = connected();
@@ -700,14 +746,14 @@ fn a_minute_of_heartbeats_turns_stress_on() {
     }
     let out = session.stress_on(7200);
     let events = run(&mut session, &mut watch, out);
-    assert_eq!(events, [Event::StressSet { on: true, sure: true, problem: None }]);
-    assert_eq!(watch.asked[watch.asked.len() - 3..], [(0x19, 0x01), (0x19, 0x01), (0x20, 0x09)]);
+    assert_eq!(events, [said("emotions", 100_000), said("stress", 100_000), Event::StressSet { on: true, sure: true, problem: None }]);
+    assert_eq!(watch.asked[watch.asked.len() - 4..], [(0x19, 0x01), (0x19, 0x01), (0x37, 0x01), (0x20, 0x09)]);
     // Late beats are no news, and everything else goes on
     assert_eq!(session.receive(&say_beats(&watch, &beats[..2])), Output::default());
     let out = session.sync(6000, 9000);
     assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
     let out = session.stress_off();
-    assert_eq!(run(&mut session, &mut watch, out), [Event::StressSet { on: false, sure: true, problem: None }]);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::StressSet { on: false, sure: true, problem: None }));
 }
 
 #[test]

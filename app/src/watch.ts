@@ -852,17 +852,19 @@ function handle(event: CoreEvent) {
       return finish(); // and stays connected
     case 'beats':
       return heard(event.rate);
+    case 'stress_answer':
+      return log(`${event.code === 100_000 ? '✓' : '✗'} Switch for ${event.part}: ${event.code === null ? 'no answer' : `code ${event.code}`}`);
     case 'stress_set': {
       const { on, sure } = event;
       const stopped = errand?.stopped ? 'Stopped. Nothing was changed.' : null;
       const problem = stopped ? null : event.problem;
-      log(`${problem ? '✗' : '✓'} Measuring stress ${on ? 'on' : 'off'}: ${problem ?? (sure ? 'the watch agreed' : 'no answer from the watch')}`);
+      log(`${problem ? '✗' : '✓'} Measuring stress ${on ? 'on' : 'off'}: ${problem ?? (sure ? 'the watch agreed' : 'not certain')}`);
       if (problem === null && !stopped) {
         note('stress_on', on ? '1' : '0');
         if (on) note('no_stress', '');
         set({ rest: { ...state.rest, on } });
       }
-      const unsure = on && !sure ? 'The watch did not answer. If a score shows up within an hour, it worked.' : null;
+      const unsure = on && !sure ? 'It is on, but your watch did not confirm all of it. If a score shows up within an hour, it worked.' : null;
       errandOver(problem ?? stopped ?? unsure ?? errand?.done ?? '', problem !== null);
       if (problem !== null) feel.failed();
       quiet = quiet || problem !== null;

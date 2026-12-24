@@ -37,8 +37,26 @@ impl Session {
     }
 
     pub fn stress_off(&mut self) -> Output {
-        let stage = Stage::StressSwitch { on: false };
-        self.begin(stage, calibration::SERVICE, calibration::SWITCH, calibration::off_request())
+        let stage = Stage::Emotion { on: false, switch: calibration::off_request() };
+        self.begin(stage, goals::SERVICE, goals::CONFIG, calibration::emotion_request(false))
+    }
+
+    /// `code` is `None` when there was no answer. Older watches do not know emotions, so it goes on either way.
+    pub(super) fn emotion_answered(&mut self, out: &mut Output, code: Option<u64>) -> Result<(), Failure> {
+        let stage = std::mem::replace(&mut self.stage, Stage::Ready);
+        let Stage::Emotion { on, switch } = stage else { return Ok(()) };
+        out.events.push(Event::StressAnswer { part: "emotions", code });
+        self.stage = Stage::StressSwitch { on, agreed: code == Some(SUCCESS) };
+        self.send(out, calibration::SERVICE, calibration::SWITCH, switch, 6)
+    }
+
+    /// One of the two is enough, but only the scores can tell for sure
+    pub(super) fn switch_answered(&mut self, out: &mut Output, code: Option<u64>) {
+        let Stage::StressSwitch { on, agreed } = self.stage else { return };
+        out.events.push(Event::StressAnswer { part: "stress", code });
+        let refused = code.filter(|&code| code != SUCCESS && !agreed);
+        let problem = refused.map(|code| format!("The watch did not take it (code {code})."));
+        self.settle(out, Event::StressSet { on, sure: refused.is_some() || code == Some(SUCCESS), problem });
     }
 
     /// `now` is `None` when the watch fell silent, or when it was stopped
@@ -55,8 +73,8 @@ impl Session {
             self.settle(out, Event::StressSet { on: false, sure: true, problem: Some(problem.into()) });
             return Ok(());
         };
-        self.stage = Stage::StressSwitch { on: true };
-        self.send(out, calibration::SERVICE, calibration::SWITCH, calibration::on_request(&found, now), 6)
+        self.stage = Stage::Emotion { on: true, switch: calibration::on_request(&found, now) };
+        self.send(out, goals::SERVICE, goals::CONFIG, calibration::emotion_request(true), 5)
     }
 
     pub(super) fn beats_message(&mut self, packet: &Packet, out: &mut Output) -> Result<(), Failure> {

@@ -33,6 +33,7 @@ export type CoreEvent =
   | { is: 'beats'; count: number; rate: number | null }
   /** The watch was told to measure stress by itself, or not to. `sure`: it said yes. */
   | { is: 'stress_set'; on: boolean; sure: boolean; problem: string | null }
+  | { is: 'stress_answer'; part: 'emotions' | 'stress'; code: number | null }
   /** The music page of the watch: it wants to know what plays, or a button was pressed */
   | { is: 'music_asked' }
   | { is: 'music_pressed'; button: string | null; volume: number | null }

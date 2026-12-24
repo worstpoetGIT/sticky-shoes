@@ -250,6 +250,7 @@ fn event(event: &Event) -> Value {
         Event::FacesDone { problem } => json!({ "is": "faces_done", "problem": problem }),
         Event::Beats { count, rate } => json!({ "is": "beats", "count": count, "rate": rate }),
         Event::StressSet { on, sure, problem } => json!({ "is": "stress_set", "on": on, "sure": sure, "problem": problem }),
+        Event::StressAnswer { part, code } => json!({ "is": "stress_answer", "part": part, "code": code }),
         Event::MusicAsked => json!({ "is": "music_asked" }),
         Event::MusicPressed { button, volume } => {
             json!({ "is": "music_pressed", "button": button.map(|button| button.name()), "volume": volume })

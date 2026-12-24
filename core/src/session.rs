@@ -130,6 +130,8 @@ pub enum Event {
     Beats { count: usize, rate: Option<u32> },
     /// The watch was told to measure stress by itself, or not to. `sure`: it said yes.
     StressSet { on: bool, sure: bool, problem: Option<String> },
+    /// What the watch said to one of the two switches. Null: nothing.
+    StressAnswer { part: &'static str, code: Option<u64> },
     /// In percent
     Battery(u64),
     /// Anything else the watch said, decrypted, for the log
@@ -200,7 +202,10 @@ enum Stage {
     Remove(String),
     Faces(Look),
     Listening { beats: Vec<Beat> },
-    StressSwitch { on: bool },
+    /// Emotions first, and then `switch`
+    Emotion { on: bool, switch: Tlv },
+    /// `agreed`: to the emotions
+    StressSwitch { on: bool, agreed: bool },
     Dead,
 }
 
@@ -352,8 +357,9 @@ impl Session {
                 _ => Ok(()),
             },
             Stage::Listening { .. } => self.listened(&mut out, None),
-            Stage::StressSwitch { on } => {
-                self.settle(&mut out, Event::StressSet { on, sure: false, problem: None });
+            Stage::Emotion { .. } => self.emotion_answered(&mut out, None),
+            Stage::StressSwitch { .. } => {
+                self.switch_answered(&mut out, None);
                 Ok(())
             }
             Stage::Beats { .. } => self.after_beats(&mut out),
@@ -432,7 +438,7 @@ impl Session {
             Stage::App { .. } => "watch app",
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
             Stage::Faces(_) => "watch faces",
-            Stage::Listening { .. } | Stage::StressSwitch { .. } => "stress",
+            Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
@@ -462,6 +468,7 @@ impl Session {
             Stage::Beats { .. } => (workouts::SERVICE, workouts::RECORDS),
             Stage::Faces(look) => (faces::SERVICE, Self::faces_command(look)),
             Stage::Listening { .. } => (calibration::HEART, calibration::MEASURE),
+            Stage::Emotion { .. } => (goals::SERVICE, goals::CONFIG),
             Stage::StressSwitch { .. } => (calibration::SERVICE, calibration::SWITCH),
             // What is about apps is sorted out before anyone asks what is expected
             Stage::App { .. } | Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) | Stage::Ready | Stage::Dead => return None,
@@ -492,7 +499,9 @@ impl Session {
         if phone_info {
             return self.answer_phone_info(&body, out);
         }
-        if matches!(self.stage, Stage::Goal { .. }) && !goals::is_about_goals(&body) {
+        if matches!(self.stage, Stage::Goal { .. }) && !goals::is_about_goals(&body)
+            || matches!(self.stage, Stage::Emotion { .. }) && !calibration::is_about_emotions(&body)
+        {
             self.overheard(packet, out); // another part of the watch using the same command
             return Ok(());
         }
@@ -674,6 +683,7 @@ impl Session {
                     | Stage::Person
                     | Stage::Faces(_)
                     | Stage::Listening { .. }
+                    | Stage::Emotion { .. }
                     | Stage::StressSwitch { .. }
                     | Stage::Workout { .. }
                     | Stage::Beats { .. }
@@ -791,9 +801,13 @@ impl Session {
                 }
                 Ok(())
             }
-            Stage::StressSwitch { on } => {
-                let problem = code.map(|code| format!("The watch did not take it (code {code})."));
-                self.settle(out, Event::StressSet { on, sure: true, problem });
+            stage @ Stage::Emotion { .. } => {
+                self.stage = stage;
+                self.emotion_answered(out, Some(code.unwrap_or(SUCCESS)))
+            }
+            stage @ Stage::StressSwitch { .. } => {
+                self.stage = stage;
+                self.switch_answered(out, Some(code.unwrap_or(SUCCESS)));
                 Ok(())
             }
             Stage::FileOpen { why } => match files::opened(&reply) {

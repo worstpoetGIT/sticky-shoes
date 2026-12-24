@@ -50,6 +50,25 @@ pub fn on_request(found: &Calibration, now: u32) -> Tlv {
     Tlv::new().with(0x01, [1]).with(0x02, [found.score]).with(0x03, numbers).with(0x04, now.to_be_bytes())
 }
 
+const PHONE_SIDE: &[u8] = b"hw.health.emotion";
+const WATCH_SIDE: &[u8] = b"hw.watch.health.emotion";
+const EMOTION: u32 = 900_500_028;
+
+/// Newer watches made stress a part of emotions, and want those turned on first. Sent like a goal, see goals.rs.
+pub fn emotion_request(on: bool) -> Tlv {
+    let state = Tlv::new().with(0x01, [u8::from(on)]);
+    let config = Tlv::new().with(0x05, EMOTION.to_be_bytes()).with(0x06, [1]).with(0x07, state.serialize());
+    Tlv::new()
+        .with(0x01, PHONE_SIDE)
+        .with(0x02, WATCH_SIDE)
+        .with(0x83, Tlv::new().with(0x84, config.serialize()).serialize())
+}
+
+/// Goals and more share the command
+pub fn is_about_emotions(message: &Tlv) -> bool {
+    message.value(0x01) == Some(WATCH_SIDE)
+}
+
 pub fn off_request() -> Tlv {
     Tlv::new().with(0x01, [2])
 }
