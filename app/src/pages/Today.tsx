@@ -11,6 +11,7 @@ import { duration } from '../route';
 import { useSession } from '../session';
 import { color } from '../theme';
 import { Cards, cardsOf, TODAY } from '../cards';
+import { asleepIn } from '../naps';
 import { stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
@@ -185,7 +186,7 @@ export function Today({ open }: { open: Open }) {
   const goals = todaysGoals();
   const { sleep } = data.settings;
   const nights = sleepOf(data, data.today);
-  const napped = napsOf(data, data.today).reduce((total, nap) => total + nap.asleep, 0);
+  const napped = napsOf(data, data.today).reduce((total, nap) => total + asleepIn(nap), 0);
   const asleep = nights.reduce((total, night) => total + night.asleep, 0);
   const longest = [...nights].sort((a, b) => b.asleep - a.asleep)[0];
   const latest = useMemo(() => {

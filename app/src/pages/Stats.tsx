@@ -2,15 +2,17 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { span } from '../activities';
 import { Bars } from '../Bars';
-import { average, dayStart, moveDay, sum, wokeUp } from '../calc';
+import { average, dayStart, lastDays, moveDay, sum, wokeUp } from '../calc';
 import { napsOf, sleepOf, useData } from '../data';
 import { METRICS, PERIODS, barsOf, goalOf, show, valueOf, type Period } from '../metrics';
+import { asleepIn } from '../naps';
 import { Night, STAGES, minutesIn } from '../Night';
 import { color } from '../theme';
 import { Button, Choice, Fact, Grid, HALF, Head, Label, Note, Touch } from '../ui';
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
-import { clock, longDate, number } from './Today';
+import { Naps } from './Naps';
+import { longDate, number } from './Today';
 
 export type Shown = 'Steps' | 'Stand' | 'Sleep';
 const DAYS: Record<Period, number> = { Day: 1, Week: 7, Month: 30, Year: 365 };
@@ -55,7 +57,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
   const reached = goal && whole ? Math.min(1, whole / goal) : 0;
   const missing = goal - (whole ?? 0);
   const nights = period === 'Day' && metric === 'Sleep' ? sleepOf(data, end) : [];
-  const naps = period === 'Day' && metric === 'Sleep' ? napsOf(data, end) : [];
+  const napped = metric === 'Sleep' && period !== 'Day' ? lastDays(end, DAYS[period]).flatMap((id) => napsOf(data, id)) : [];
   const day = data.days[end];
   const known = bars.filter((item) => item.value !== null);
   const best = known.length ? known.reduce((a, b) => (b.value! > a.value! ? b : a)) : undefined;
@@ -81,6 +83,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
           <Bars bars={bars} metric={metric} marks={period === 'Week'} height={190} chosen={chosen} slide={slide} onWidth={setWidth} />
         )}
       </View>
+      {metric === 'Sleep' && period === 'Day' && <Naps key={end} day={end} night={nights.length > 0} />}
       <Grid>
         <Touch name="Goal, change it" radius={22} onPress={() => open('goals')} style={styles.goal}>
           <Label>{period === 'Day' ? 'Goal' : 'Goal, average day'}</Label>
@@ -114,7 +117,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
             </Fragment>
           );
         })}
-        {naps.map((nap) => <Fact key={nap.id} name="Nap" tint={color.purple} value={span(nap.asleep)} under={`${clock(nap.start * 1000)} – ${clock(nap.end * 1000)}`} />)}
+        {napped.length > 0 && <Fact name="Naps" tint={color.purple} value={times(napped.length)} under={`${span(napped.reduce((all, nap) => all + asleepIn(nap), 0))} together`} />}
         {metric === 'Steps' && known.length > 0 && (
           <>
             {period === 'Day' && day && <Fact name="Distance" value={day.distance == null ? '–' : (day.distance / 1000).toFixed(2)} unit="km" />}
@@ -125,7 +128,6 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
         )}
       </Grid>
       {metric === 'Stand' && <Note>An hour counts when you walked in at least one minute of it.</Note>}
-      {naps.length > 0 && <Note>A nap does not count towards your night, its goal or your averages.</Note>}
       {metric === 'Sleep' && period === 'Day' && !nights.length && <Note>No night from the watch for this day.</Note>}
     </>
   );

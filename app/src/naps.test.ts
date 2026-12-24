@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apart } from './naps.ts';
+import { apart, asleepIn, joined, stagesOf, upIn } from './naps.ts';
 
 /** From and to in hours of the 5th of March, the evening before is negative */
 const slept = (from: number, to: number, day = '2026-03-05') => {
@@ -39,4 +39,30 @@ test('every day by itself', () => {
   const { nights, naps } = apart(all);
   assert.deepEqual([nights.length, naps.length], [2, 1]);
   assert.deepEqual(apart([]), { nights: [], naps: [] });
+});
+
+test('what the watch calls a nap is one, also right after the night', () => {
+  const [night, nap] = [{ ...slept(-1, 6), stages: [[1, 420]] as [number, number][] }, { ...slept(7, 7.5), stages: [[5, 30]] as [number, number][] }];
+  assert.deepEqual(apart([night, nap]), { nights: [night], naps: [nap] });
+  assert.deepEqual(apart([nap]), { nights: [], naps: [nap] });
+});
+
+test('a nap in which you woke up is one nap', () => {
+  const parts = [slept(14.5, 15), slept(14, 14.25), slept(18, 18.5)];
+  const [first, second] = joined(parts);
+  assert.deepEqual([first.start, first.end, asleepIn(first), first.gaps.length, upIn(first)], [parts[1].start, parts[0].end, 45, 1, 15]);
+  assert.deepEqual([asleepIn(second), second.gaps], [30, []]);
+  assert.deepEqual(joined([]), []);
+});
+
+test('corrected by hand: longer, and still woken up in the same place', () => {
+  const [nap] = joined([slept(14, 14.25), slept(14.5, 15)]);
+  const longer = { ...nap, start: nap.start - 1200, end: nap.end + 600 };
+  const stages = stagesOf(longer);
+  assert.deepEqual(stages, [[5, 35], [4, 15], [5, 40]]);
+  const kept = { ...slept(0, 1), start: longer.start, end: longer.end, asleep: 75, stages };
+  assert.deepEqual(joined([kept]), [longer]);
+  assert.deepEqual(apart([kept]).naps, [kept]);
+  // Begins after it had woken up: only what is left counts
+  assert.deepEqual(stagesOf({ ...nap, start: nap.start + 1800 }), [[5, 30]]);
 });

@@ -12,7 +12,7 @@ import type { Eaten, Meal } from './foods';
 import { learned, mondayOf } from './learn';
 import type { Lifts, LiftSet } from './lifts';
 import { log } from './log';
-import { apart } from './naps';
+import { apart, asleepIn, joined, stagesOf, type Nap } from './naps';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
 import type { Drink } from './wrist';
@@ -36,7 +36,7 @@ export type Day = {
   corrected?: true;
 };
 /** Belongs to the day it ended on. `asleep` leaves out the minutes awake. */
-export type Night = WatchNight & { day: string; asleep: number };
+export type Night = WatchNight & { day: string; asleep: number; corrected?: true };
 export type Water = { day: string; time: number; ml: number };
 export type Food = Eaten & { day: string; time: number };
 export type Activity = {
@@ -267,6 +267,9 @@ export function saveDay(
 
 export function saveNights(nights: WatchNight[]) {
   for (const night of nights) {
+    // Corrected by hand: the watch does not know better
+    const half = (night.end - night.start) / 2;
+    if (data.sleep.some((old) => old.corrected && Math.min(old.end, night.end) - Math.max(old.start, night.start) > half)) continue;
     const id = `night-${night.start}`;
     const awake = night.stages.filter(([kind]) => kind === 4).reduce((total, [, minutes]) => total + minutes, 0);
     const text = JSON.stringify({
@@ -281,6 +284,18 @@ export function saveNights(nights: WatchNight[]) {
   }
   reload();
   changed();
+}
+
+/** A nap by one's own times, in the place of what the watch said about it. Without `old` the watch missed it. */
+export function saveNap(start: number, end: number, old?: Nap) {
+  if (end <= start) return;
+  const nap: Nap = { start, end, gaps: old?.gaps ?? [] };
+  const day = dayId(new Date(end * 1000));
+  const inIt = (one: Night) => one.start < Math.max(end, old?.end ?? 0) && one.end > Math.min(start, old?.start ?? Infinity);
+  for (const one of apart(data.sleep.filter((other) => other.day === day)).naps) if (inIt(one)) write('sleep', one.id, null);
+  save('sleep', `nap-${start}`, {
+    start, end, stages: stagesOf(nap), score: null, heart: null, oxygen: null, breaths: null, hrv: null, day, asleep: asleepIn(nap), corrected: true,
+  } satisfies Night);
 }
 
 type Numbers = Pick<Day, 'steps' | 'calories' | 'distance' | 'exercise' | 'stand'>;
@@ -460,7 +475,9 @@ export function saveDrinks(drinks: Drink[]) {
 
 /** Without naps, which are no part of the night */
 export const sleepOf = ({ sleep }: Data, day: string) => apart(sleep.filter((night) => night.day === day)).nights;
-export const napsOf = ({ sleep }: Data, day: string) => apart(sleep.filter((night) => night.day === day)).naps;
+export const napsOf = ({ sleep }: Data, day: string) => joined(apart(sleep.filter((night) => night.day === day)).naps);
+/** The average in these seconds, from the readings of every minute */
+export const heartIn = (day: string, start: number, end: number) => heartBetween(day, start, end)?.average ?? null;
 
 export const todaysGoals = () => goalsFor(data.today, data.settings.goals, data.settings.gymDays);
 

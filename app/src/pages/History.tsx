@@ -4,8 +4,9 @@ import { ACTIVITIES, span } from '../activities';
 import { average, dayStart, lastDays, moveDay } from '../calc';
 import { Bars } from '../Bars';
 import { Cards, cardsOf, HISTORY, KINDS } from '../cards';
-import { sleepOf, useData } from '../data';
+import { napsOf, sleepOf, useData } from '../data';
 import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../metrics';
+import { asleepIn } from '../naps';
 import { Night } from '../Night';
 import { Rings } from '../Rings';
 import { together } from '../route';
@@ -14,7 +15,7 @@ import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } fr
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
 import { InsightsCard } from './Insights';
-import { bpm, fraction, longDate } from './Today';
+import { bpm, clock, fraction, longDate } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -41,6 +42,7 @@ function Chart({ metric, period, day, onChoose, open }: { metric: Metric; period
     </>
   );
   const nights = period === 'Day' && metric === 'Sleep' ? sleepOf(data, day) : [];
+  const naps = period === 'Day' && metric === 'Sleep' ? napsOf(data, day) : [];
   return (
     <Card style={styles.whole}>
       {page ? (
@@ -53,6 +55,11 @@ function Chart({ metric, period, day, onChoose, open }: { metric: Metric; period
       ) : (
         <Bars bars={bars} metric={metric} marks={period === 'Week'} chosen={chosen} slide={slide} onWidth={setWidth} />
       )}
+      {naps.map((nap) => (
+        <Text key={nap.start} style={[styles.dim, { color: color.purple }]}>
+          Nap {clock(nap.start * 1000)} – {clock(nap.end * 1000)}, {span(asleepIn(nap))}{nap.gaps.length > 0 && `, woke up ${nap.gaps.length === 1 ? 'once' : `${nap.gaps.length} times`}`}
+        </Text>
+      ))}
       <Choice<Metric> options={FIRST_ROW} chosen={metric} onChoose={onChoose} />
       <Choice<Metric> options={SECOND_ROW} chosen={metric} onChoose={onChoose} />
     </Card>
