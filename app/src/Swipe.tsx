@@ -6,9 +6,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { feel } from './haptics';
 import { LIVELY } from './motion';
 import { color } from './theme';
-import { Touch } from './ui';
+import { HALF, Touch } from './ui';
 
-const BUTTON = 76;
+/** Two of them fit into a card */
+const BUTTON = 66;
 const OPEN = 2 * BUTTON + 8;
 
 /** A card that slides left to show Edit and Delete. A tap opens it too. */
@@ -50,7 +51,7 @@ export function Swipe({ open, onOpen, onEdit, onDelete, name, children }: {
   const place = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <Animated.View layout={LinearTransition.duration(260)} entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
+    <Animated.View style={HALF} layout={LinearTransition.duration(260)} entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
       <View style={styles.buttons} pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open}>
         <Touch name={`Edit ${name}`} onPress={onEdit} style={styles.button}>
           <Text style={[styles.text, { color: color.blue }]}>Edit</Text>

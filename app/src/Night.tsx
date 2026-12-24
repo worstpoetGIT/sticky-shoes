@@ -20,6 +20,7 @@ export const STAGES = [
   { name: 'Deep', kinds: [3], tint: '#3d2fd6' },
 ];
 const ROW = 26;
+const SMALL_ROW = 20;
 
 export const minutesIn = ({ stages }: Slept, kinds: number[]) =>
   stages.filter(([kind]) => kinds.includes(kind)).reduce((total, [, minutes]) => total + minutes, 0);
@@ -91,17 +92,58 @@ function Handle({ width, minutes, tint, reading, onMinute, onStep }: {
   );
 }
 
-/** One night: when it was which stage, and how much of each */
-export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: boolean }) {
-  const [width, setWidth] = useState(0);
-  const { start, end, stages, score, heart, oxygen, breaths, hrv } = night;
-  const all = Math.max(1, stages.reduce((total, [, minutes]) => total + minutes, 0));
+type Part = { x: number; minutes: number; row: number };
+const partsOf = (stages: Slept['stages']) => {
   let at = 0;
-  const parts = stages.map(([kind, minutes]) => {
+  return stages.map(([kind, minutes]): Part => {
     const x = at;
     at += minutes;
     return { x, minutes, row: STAGES.findIndex(({ kinds }) => kinds.includes(kind)) };
   });
+};
+
+const Graph = ({ parts, all, width, row: tall, chosen = null }: { parts: Part[]; all: number; width: number; row: number; chosen?: number | null }) => (
+  <Svg width={width} height={STAGES.length * tall}>
+    {parts.map(({ x, minutes, row }, index) =>
+      row < 0 ? null : (
+        <Rect
+          key={index}
+          x={(x / all) * width}
+          y={row * tall + tall * 0.15}
+          width={Math.max(2, (minutes / all) * width - 1)}
+          height={tall * 0.7}
+          rx={3}
+          fill={STAGES[row].tint}
+          fillOpacity={chosen === null || chosen === index ? 1 : 0.4}
+        />
+      ),
+    )}
+  </Svg>
+);
+
+/** Only the graph, to look at */
+export function NightSmall({ night: { start, end, stages } }: { night: Slept }) {
+  const [width, setWidth] = useState(0);
+  const all = Math.max(1, stages.reduce((total, [, minutes]) => total + minutes, 0));
+  return (
+    <View>
+      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.small}>
+        {width > 0 && <Graph parts={partsOf(stages)} all={all} width={width} row={SMALL_ROW} />}
+      </View>
+      <View style={styles.between}>
+        <Text style={styles.dim}>{clock(start * 1000)}</Text>
+        <Text style={styles.dim}>{clock(end * 1000)}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** One night: when it was which stage. As wide as the page: a card would leave too little room for the dot. */
+export function Night({ night }: { night: Slept }) {
+  const [width, setWidth] = useState(0);
+  const { start, end, stages } = night;
+  const all = Math.max(1, stages.reduce((total, [, minutes]) => total + minutes, 0));
+  const parts = partsOf(stages);
   // Null until the dot is moved
   const [minute, setMinute] = useState<number | null>(null);
   const chosen = minute === null ? null : partAt(parts, minute);
@@ -127,13 +169,6 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
   const stage = STAGES[part?.row ?? -1];
   const tint = stage?.tint ?? color.dim;
   const name = !stage ? 'Not known' : stage.name === 'Awake' ? 'Awake' : `${stage.name} sleep`;
-  const facts = [
-    score && `score ${score}`,
-    heart && `${heart} bpm`,
-    oxygen && `oxygen ${oxygen}%`,
-    breaths && `${breaths} breaths a minute`,
-    hrv && `HRV ${hrv} ms`,
-  ].filter(Boolean);
   return (
     <View style={styles.night}>
       {part && (
@@ -145,22 +180,7 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
       <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.graph}>
         {width > 0 && part && (
           <>
-            <Svg width={width} height={STAGES.length * ROW}>
-              {parts.map(({ x, minutes, row }, index) =>
-                row < 0 ? null : (
-                  <Rect
-                    key={index}
-                    x={(x / all) * width}
-                    y={row * ROW + 4}
-                    width={Math.max(2, (minutes / all) * width - 1)}
-                    height={ROW - 8}
-                    rx={3}
-                    fill={STAGES[row].tint}
-                    fillOpacity={chosen === null || chosen === index ? 1 : 0.4}
-                  />
-                ),
-              )}
-            </Svg>
+            <Graph parts={parts} all={all} width={width} row={ROW} chosen={chosen} />
             <View style={[styles.between, styles.times]}>
               <Text style={styles.dim}>{clock(start * 1000)}</Text>
               <Text style={styles.dim}>{clock(end * 1000)}</Text>
@@ -169,17 +189,6 @@ export function Night({ night, chartOnly = false }: { night: Slept; chartOnly?: 
           </>
         )}
       </View>
-      {!chartOnly && <View style={styles.between}>
-        {STAGES.map(({ name, kinds, tint }) => (
-          <View key={name}>
-            <Text style={[styles.name, { color: tint }]}>{name}</Text>
-            <Text style={styles.amount}>
-              {span(minutesIn(night, kinds))}
-            </Text>
-          </View>
-        ))}
-      </View>}
-      {!chartOnly && facts.length > 0 && <Text style={styles.dim}>{facts.join(' · ')}</Text>}
     </View>
   );
 }
@@ -194,6 +203,5 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 3, borderColor: '#ffffff' },
   at: { color: color.text, fontSize: 18, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
-  name: { fontSize: 12, fontWeight: '700' },
-  amount: { color: color.text, fontSize: 14, fontWeight: '600' },
+  small: { height: STAGES.length * SMALL_ROW },
 });

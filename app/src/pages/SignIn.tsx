@@ -41,7 +41,8 @@ export function SignIn() {
       <Text style={styles.title}>Sticky Shoes</Text>
       {sentTo === null ? (
         <>
-          <Card>
+          {/* On the page itself: an address does not fit into a card */}
+          <View style={styles.email}>
             <Label>Your email</Label>
             <Field
               value={email}
@@ -54,15 +55,17 @@ export function SignIn() {
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="send"
+              style={styles.address}
             />
-          </Card>
+          </View>
           <Button strong title={busy ? 'Sending…' : 'Send me a code'} onPress={send} disabled={busy || !email.includes('@')} />
           <Note>New here or coming back, it is the same: we send you a code, no password. Your data is kept on the Sticky Shoes server, with a copy on this phone.</Note>
         </>
       ) : (
         <>
-          <Card>
-            <Label>Code from the email to {sentTo}</Label>
+          <Note>We sent a code to {sentTo}</Note>
+          <Card style={styles.middle}>
+            <Label>Code</Label>
             <Field
               autoFocus
               value={code}
@@ -88,6 +91,9 @@ const styles = StyleSheet.create({
   page: { gap: 14, paddingTop: 50 },
   icon: { width: 96, height: 96, borderRadius: 22, alignSelf: 'center' },
   title: { color: color.text, fontSize: 30, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
-  code: { fontSize: 32, fontWeight: '700', letterSpacing: 10 },
+  email: { alignItems: 'center', gap: 4 },
+  address: { alignSelf: 'stretch', fontSize: 22, textAlign: 'center' },
+  middle: { alignSelf: 'center' },
+  code: { fontSize: 25, fontWeight: '700', letterSpacing: 5 },
   problem: { color: color.red, fontSize: 15, textAlign: 'center' },
 });

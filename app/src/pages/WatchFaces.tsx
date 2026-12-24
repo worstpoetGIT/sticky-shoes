@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import type { WatchFace } from '../core';
 import { color } from '../theme';
-import { Button, Card, Head, Label, Note, Section } from '../ui';
+import { Button, Grid, Head, Note, Section, Status, Tile } from '../ui';
 import { listFaces, showFace, useWatch } from '../watch';
 
 /** Not every face tells its name */
@@ -18,34 +17,23 @@ export function WatchFaces({ close }: { close: () => void }) {
   return (
     <>
       <Head title="Watch faces"><Button small title="Done" onPress={close} /></Head>
-      {(faces.going || faces.message !== '') && (
-        <Card>
-          <Text style={[styles.big, faces.failed && { color: color.red }]}>{faces.going ? message : faces.message}</Text>
-        </Card>
-      )}
-      {!free && !faces.going && <Card><Text style={styles.big}>Syncing first, one moment…</Text></Card>}
+      {(faces.going || faces.message !== '') && <Status failed={faces.failed && !faces.going}>{faces.going ? message : faces.message}</Status>}
+      {!free && !faces.going && <Status>Syncing first, one moment…</Status>}
       <Section>ON YOUR WATCH</Section>
-      <Card>
+      <Grid>
         {faces.list?.map((face, at) => (
-          <View key={face.id} style={styles.face}>
-            <View style={styles.name}>
-              <Text style={styles.big}>{nameOf(face, at)}</Text>
-              {face.factory && <Label>Came with the watch</Label>}
-            </View>
-            {face.current ? <Text style={styles.now}>Showing</Text> : <Button small title="Show" disabled={!free} onPress={() => showFace(face, nameOf(face, at))} />}
-          </View>
+          <Tile
+            key={face.id}
+            title={nameOf(face, at)}
+            tint={face.current ? color.leaf : color.text}
+            value={[face.current ? 'Showing' : 'Tap to show', face.factory && 'came with the watch'].filter(Boolean).join(', ')}
+            onPress={free && !face.current ? () => showFace(face, nameOf(face, at)) : undefined}
+          />
         ))}
-        {faces.list?.length === 0 && <Label>No watch faces</Label>}
-        <Button title={faces.list ? 'Look again' : 'See the faces on your watch'} disabled={!free} onPress={listFaces} />
-      </Card>
+      </Grid>
+      {faces.list?.length === 0 && <Note>No watch faces</Note>}
+      <Button title={faces.list ? 'Look again' : 'See the faces on your watch'} disabled={!free} onPress={listFaces} />
       <Note>New faces come from Huawei Health. Once they are on the watch, they show up here.</Note>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  big: { color: color.text, fontSize: 18, fontWeight: '700' },
-  face: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  name: { flex: 1 },
-  now: { color: color.leaf, fontSize: 16, fontWeight: '700' },
-});

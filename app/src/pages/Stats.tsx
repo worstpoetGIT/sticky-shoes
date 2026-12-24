@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { span } from '../activities';
 import { Bars } from '../Bars';
@@ -7,7 +7,7 @@ import { sleepOf, useData } from '../data';
 import { METRICS, PERIODS, barsOf, goalOf, show, valueOf, type Period } from '../metrics';
 import { Night, STAGES, minutesIn } from '../Night';
 import { color } from '../theme';
-import { Button, Card, Choice, Head, Label, Note, Touch } from '../ui';
+import { Button, Choice, Fact, Grid, HALF, Head, Label, Note, Touch } from '../ui';
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
 import { longDate, number } from './Today';
@@ -16,13 +16,6 @@ export type Shown = 'Steps' | 'Stand' | 'Sleep';
 const DAYS: Record<Period, number> = { Day: 1, Week: 7, Month: 30, Year: 365 };
 const times = (count: number) => `${count} ${count === 1 ? 'time' : 'times'}`;
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
-const Fact = ({ name, value, tint = color.soft }: { name: string; value: string; tint?: string }) => (
-  <View style={styles.between}>
-    <Text style={[styles.factName, { color: tint }]}>{name}</Text>
-    <Text style={styles.fact}>{value}</Text>
-  </View>
-);
 
 /** Everything about steps, standing or sleep */
 export function Stats({ metric, from, open, close }: { metric: Shown; from?: string; open: Open; close: () => void }) {
@@ -77,61 +70,58 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
         <Text style={styles.date}>{name}</Text>
         <Touch name="Later" disabled={end >= data.today} onPress={() => move(1)} style={styles.arrow}><Text style={styles.arrowText}>›</Text></Touch>
       </View>
-      <Card>
+      {/* No card: what is slid over needs the whole width */}
+      <View style={styles.open}>
         <Text style={styles.dim}>{read.over}</Text>
         <Text style={styles.big}>{read.value}</Text>
         {period === 'Day' && metric === 'Sleep' ? (
-          nights.map((night) => <Night chartOnly key={night.id} night={night} />)
+          nights.map((night) => <Night key={night.id} night={night} />)
         ) : (
           <Bars bars={bars} metric={metric} marks={period === 'Week'} height={190} chosen={chosen} slide={slide} onWidth={setWidth} />
         )}
-      </Card>
-      <Card>
-        <View style={styles.between}>
+      </View>
+      <Grid>
+        <Touch name="Goal, change it" radius={22} onPress={() => open('goals')} style={styles.goal}>
           <Label>{period === 'Day' ? 'Goal' : 'Goal, average day'}</Label>
-          <Button small title="Edit" onPress={() => open('goals')} style={styles.edit} />
-        </View>
-        {goal > 0 ? (
-          <>
-            <Text style={styles.amount}>{whole === null ? '–' : show(whole, metric)}<Text style={styles.dim}>  of {show(goal, metric)}</Text></Text>
-            <View style={styles.track}><View style={[styles.done, { width: `${reached * 100}%`, backgroundColor: tint }]} /></View>
-            <Text style={styles.dim}>{missing > 0 ? `${show(missing, metric)} to go` : 'Goal reached'}</Text>
-          </>
-        ) : (
-          <Text style={styles.dim}>No goal for this day.</Text>
-        )}
-      </Card>
-      {nights.length > 0 && (
-        <Card>
-          {nights.map((night) => (
-            <View key={night.id} style={styles.facts}>
-              {night.score ? <Fact name="Score" value={`${night.score} points`} /> : null}
+          {goal > 0 ? (
+            <>
+              <View>
+                <Text style={styles.amount} adjustsFontSizeToFit numberOfLines={1}>{whole === null ? '–' : show(whole, metric)}</Text>
+                <Text style={styles.dim}>of {show(goal, metric)}</Text>
+              </View>
+              <View style={styles.track}><View style={[styles.done, { width: `${reached * 100}%`, backgroundColor: tint }]} /></View>
+              <Text style={styles.dim}>{missing > 0 ? `${show(missing, metric)} to go` : 'Goal reached'}</Text>
+            </>
+          ) : (
+            <Text style={styles.dim}>No goal for this day.</Text>
+          )}
+        </Touch>
+        {nights.map((night) => {
+          const awake = wokeUp(night.stages);
+          return (
+            <Fragment key={night.id}>
+              {night.score ? <Fact name="Score" value={String(night.score)} unit="points" /> : null}
               {STAGES.filter(({ name }) => name !== 'Awake').reverse().map(({ name, kinds, tint: own }) => {
                 const minutes = minutesIn(night, kinds);
-                return <Fact key={name} name={`${name} sleep`} tint={own} value={`${span(minutes)} · ${Math.round((100 * minutes) / Math.max(1, night.asleep))}%`} />;
+                return <Fact key={name} name={`${name} sleep`} tint={own} value={span(minutes)} under={`${Math.round((100 * minutes) / Math.max(1, night.asleep))}% of your sleep`} />;
               })}
-              <Fact name="Woke up" tint={color.orange} value={`${times(wokeUp(night.stages).count)} · ${span(wokeUp(night.stages).minutes)}`} />
-              {night.heart ? <Fact name="Heart rate" value={`${night.heart} bpm`} /> : null}
+              <Fact name="Woke up" tint={color.orange} value={times(awake.count)} under={span(awake.minutes)} />
+              {night.heart ? <Fact name="Heart rate" value={String(night.heart)} unit="bpm" /> : null}
               {night.oxygen ? <Fact name="Blood oxygen" value={`${night.oxygen}%`} /> : null}
-              {night.breaths ? <Fact name="Breathing" value={`${night.breaths} a minute`} /> : null}
-              {night.hrv ? <Fact name="Heart rate variability" value={`${night.hrv} ms`} /> : null}
-            </View>
-          ))}
-        </Card>
-      )}
-      {metric === 'Steps' && known.length > 0 && (
-        <Card>
-          {period === 'Day' && day ? (
-            <>
-              <Fact name="Distance" value={day.distance == null ? '–' : `${(day.distance / 1000).toFixed(2)} km`} />
-              <Fact name="Calories from moving" value={`${number(day.calories)} kcal`} />
-            </>
-          ) : period !== 'Year' ? (
-            <Fact name="All together" value={`${number(sum(bars.map((item) => item.value)))} steps`} />
-          ) : null}
-          {best?.value ? <Fact name={period === 'Day' ? 'Busiest hour' : 'Best'} value={`${best.name} · ${number(best.value)}`} /> : null}
-        </Card>
-      )}
+              {night.breaths ? <Fact name="Breathing" value={String(night.breaths)} unit="a minute" /> : null}
+              {night.hrv ? <Fact name="Heart rate variability" value={String(night.hrv)} unit="ms" /> : null}
+            </Fragment>
+          );
+        })}
+        {metric === 'Steps' && known.length > 0 && (
+          <>
+            {period === 'Day' && day && <Fact name="Distance" value={day.distance == null ? '–' : (day.distance / 1000).toFixed(2)} unit="km" />}
+            {period === 'Day' && day && <Fact name="Calories from moving" value={number(day.calories)} unit="kcal" />}
+            {period !== 'Day' && period !== 'Year' && <Fact name="All together" value={number(sum(bars.map((item) => item.value)))} unit="steps" />}
+            {best?.value ? <Fact name={period === 'Day' ? 'Busiest hour' : 'Best'} value={number(best.value)} under={best.name} /> : null}
+          </>
+        )}
+      </Grid>
       {metric === 'Stand' && <Note>An hour counts when you walked in at least one minute of it.</Note>}
       {metric === 'Sleep' && period === 'Day' && !nights.length && <Note>No night from the watch for this day.</Note>}
     </>
@@ -146,10 +136,8 @@ const styles = StyleSheet.create({
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   big: { color: color.text, fontSize: 34, fontWeight: '700' },
   amount: { color: color.text, fontSize: 24, fontWeight: '700' },
-  edit: { marginRight: -10 },
+  open: { gap: 8, paddingHorizontal: 4 },
+  goal: { ...HALF, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   track: { height: 16, borderRadius: 8, backgroundColor: '#1c1c1e', overflow: 'hidden' },
   done: { height: 16, borderRadius: 8 },
-  facts: { gap: 10 },
-  factName: { fontSize: 15, fontWeight: '600' },
-  fact: { color: color.text, fontSize: 15, flexShrink: 1, textAlign: 'right' },
 });

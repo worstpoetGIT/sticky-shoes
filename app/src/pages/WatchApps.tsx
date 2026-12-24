@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { readPackage, type WatchApp } from '../core';
 import { feel } from '../haptics';
 import { color } from '../theme';
-import { Button, Card, Head, Label, Note, Section } from '../ui';
+import { Button, Card, Grid, Head, Label, Note, Section, Status } from '../ui';
 import { installApp, listApps, release, removeApp, useWatch } from '../watch';
 
 type Chosen = { file: string; name: string; package: string; version: string };
@@ -40,47 +40,42 @@ export function WatchApps({ close }: { close: () => void }) {
   return (
     <>
       <Head title="Watch apps"><Button small title="Done" onPress={close} /></Head>
-      {(apps.going || apps.message !== '') && (
-        <Card>
-          <Text style={[styles.big, apps.failed && { color: color.red }]}>{apps.going ? message : apps.message}</Text>
-          {apps.going && <Button title="Stop" onPress={release} />}
-        </Card>
-      )}
-      {!free && !apps.going && <Card><Text style={styles.big}>Syncing first, one moment…</Text></Card>}
+      {(apps.going || apps.message !== '') && <Status failed={apps.failed && !apps.going}>{apps.going ? message : apps.message}</Status>}
+      {apps.going && <Button title="Stop" onPress={release} />}
+      {!free && !apps.going && <Status>Syncing first, one moment…</Status>}
       <Section>INSTALL</Section>
-      <Card>
-        {chosen && (
-          <View>
+      {chosen && (
+        <Grid>
+          <Card>
             <Text style={styles.big}>{chosen.name}</Text>
             <Label>{`${chosen.package}, version ${chosen.version || 'unknown'}`}</Label>
             {before && <Label>{`On your watch now: version ${before.version}`}</Label>}
-          </View>
-        )}
-        {wrong !== '' && <Text style={[styles.big, { color: color.red }]}>{wrong}</Text>}
-        {chosen && <Button strong title="Install on the watch" disabled={!free} onPress={() => installApp(chosen.file, chosen.name)} />}
-        <Button strong={!chosen} title={chosen ? 'Choose another file' : 'Choose a .bin file'} disabled={apps.going} onPress={choose} />
-      </Card>
+          </Card>
+        </Grid>
+      )}
+      {wrong !== '' && <Status failed>{wrong}</Status>}
+      {chosen && <Button strong title="Install on the watch" disabled={!free} onPress={() => installApp(chosen.file, chosen.name)} />}
+      <Button strong={!chosen} title={chosen ? 'Choose another file' : 'Choose a .bin file'} disabled={apps.going} onPress={choose} />
       <Note>The app must be signed for your own watch. Keep Sticky Shoes open and the watch close by: sending takes a few minutes. Watch faces cannot be installed here.</Note>
       <Section>ON YOUR WATCH</Section>
-      <Card>
+      <Grid>
         {apps.list?.map((app) => (
-          <View key={app.package} style={styles.app}>
-            <View style={styles.name}>
+          <Card key={app.package} style={styles.app}>
+            <View>
               <Text style={styles.big}>{app.name || app.package}</Text>
               <Label>{app.version}</Label>
             </View>
             <Button small title="Remove" tint={color.red} disabled={!free} onPress={() => remove(app)} />
-          </View>
+          </Card>
         ))}
-        {apps.list?.length === 0 && <Label>No installed apps</Label>}
-        <Button title={apps.list ? 'Look again' : 'See the apps on your watch'} disabled={!free} onPress={listApps} />
-      </Card>
+      </Grid>
+      {apps.list?.length === 0 && <Note>No installed apps</Note>}
+      <Button title={apps.list ? 'Look again' : 'See the apps on your watch'} disabled={!free} onPress={listApps} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
   big: { color: color.text, fontSize: 18, fontWeight: '700' },
-  app: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { flex: 1 },
+  app: { justifyContent: 'space-between' },
 });

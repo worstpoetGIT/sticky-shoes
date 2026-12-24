@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
-import { Icon } from '../icons';
 import { duration, tempo } from '../route';
 import { RouteMap } from '../RouteMap';
 import { pause, resume, stop, useSession } from '../session';
 import { color } from '../theme';
-import { Button, Card, Head, Note, Touch } from '../ui';
+import { Button, Card, CardTitle, Fact, Grid, Head, Note, Touch } from '../ui';
 import type { Open } from '../../App';
 
 const NOTHING: [number, number][] = [];
@@ -39,12 +38,6 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
   const { name, shape, tint, outdoor, tempo: kind = 'pace' } = ACTIVITIES[type];
   const km = status.metres / 1000;
   const fast = km > 0.05 ? tempo(kind, km, seconds) : null;
-  const fact = (title: string, value: string, unit = '') => (
-    <View key={title} style={styles.fact}>
-      <Text style={styles.value} adjustsFontSizeToFit numberOfLines={1}>{value}<Text style={styles.dim}>{unit && ` ${unit}`}</Text></Text>
-      <Text style={styles.dim}>{title}</Text>
-    </View>
-  );
   const finish = () =>
     Alert.alert('Stop this session?', undefined, [
       {
@@ -65,20 +58,19 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
       {outdoor && <RouteMap planned={planned} done={path} here={here} follow height={380} />}
       {problem && <Text style={styles.problem}>{problem}</Text>}
       {status.off_trail && <Text style={styles.warning}>You are off the planned route. Your real way is still being measured.</Text>}
-      <Card>
-        <View style={styles.title}>
-          <Icon shape={shape} tint={tint} />
-          <Text style={styles.state}>{status.paused ? 'Paused' : outdoor && !here ? 'Waiting for GPS…' : 'Running'}</Text>
-        </View>
-        <Text style={[styles.clock, status.paused && styles.paused]}>{duration(seconds)}</Text>
+      <Grid>
+        <Card>
+          <CardTitle shape={shape} tint={tint}>{status.paused ? 'Paused' : outdoor && !here ? 'Waiting for GPS…' : 'Running'}</CardTitle>
+          <Text style={[styles.clock, status.paused && styles.paused]} adjustsFontSizeToFit numberOfLines={1}>{duration(seconds)}</Text>
+        </Card>
         {outdoor && (
-          <View style={styles.facts}>
-            {fact('Distance', km.toFixed(2), 'km')}
-            {status.to_go !== null ? fact('To go', (status.to_go / 1000).toFixed(2), 'km') : null}
-            {fact(fast?.name ?? 'Pace', fast?.value ?? '–', fast?.unit)}
-          </View>
+          <>
+            <Fact name="Distance" value={km.toFixed(2)} unit="km" />
+            {status.to_go !== null && <Fact name="To go" value={(status.to_go / 1000).toFixed(2)} unit="km" />}
+            <Fact name={fast?.name ?? 'Pace'} value={fast?.value ?? '–'} unit={fast?.unit} />
+          </>
         )}
-      </Card>
+      </Grid>
       <View style={styles.buttons}>
         <Touch radius={30} onPress={() => (status.paused ? resume() : pause())} style={styles.button}>
           <Text style={[styles.buttonText, { color: status.paused ? color.green : color.orange }]}>{status.paused ? 'Resume' : 'Pause'}</Text>
@@ -91,14 +83,8 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  title: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  state: { color: color.soft, fontSize: 15, fontWeight: '600' },
-  clock: { color: color.text, fontSize: 62, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  clock: { color: color.text, fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   paused: { color: color.orange },
-  facts: { flexDirection: 'row' },
-  fact: { flex: 1, paddingRight: 6 },
-  value: { color: color.text, fontSize: 25, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   problem: { color: color.red, fontSize: 14, marginHorizontal: 4 },
   warning: { color: color.orange, fontSize: 14, marginHorizontal: 4 },
   buttons: { flexDirection: 'row', gap: 10 },

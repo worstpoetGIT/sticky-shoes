@@ -8,10 +8,17 @@ import { color } from './theme';
 type Children = { children: ReactNode };
 type Style = { style?: StyleProp<ViewStyle> };
 
+/** Half of the page, for every card: two next to each other, and one alone is not wider */
+export const HALF = { width: '48.5%' } as const;
+
 export const Card = ({ children, style }: Children & Style) => <View style={[styles.card, style]}>{children}</View>;
 export const Grid = ({ children }: Children) => <View style={styles.grid}>{children}</View>;
 export const Label = ({ children }: Children) => <Text style={styles.label}>{children}</Text>;
 export const Note = ({ children }: Children) => <Text style={styles.note}>{children}</Text>;
+/** What is going on, or what went wrong: a line on the page, no card */
+export const Status = ({ failed = false, children }: { failed?: boolean } & Children) => (
+  <Text style={[styles.status, failed && { color: color.red }]}>{children}</Text>
+);
 export const Section = ({ children }: Children) => <Text style={styles.section}>{children}</Text>;
 
 export const Head = ({ over, title, children }: { over?: string; title: string; children?: ReactNode }) => (
@@ -30,6 +37,31 @@ export const CardTitle = ({ shape, tint, children }: { shape: Shape; tint: strin
     <Text style={styles.label}>{children}</Text>
   </View>
 );
+
+/** One number with its name, as a card */
+export function Fact({ name, value, unit = '', under = '', tint = color.soft, onPress }: {
+  name: string;
+  value: string;
+  unit?: string;
+  under?: string;
+  tint?: string;
+  onPress?: () => void;
+}) {
+  const content = (
+    <>
+      <Text style={[styles.label, { color: tint }]}>{name}</Text>
+      <View>
+        <Text style={styles.fact} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={1}>{value}<Text style={styles.unit}>{unit && ` ${unit}`}</Text></Text>
+        {under !== '' && <Text style={styles.unit}>{under}</Text>}
+      </View>
+    </>
+  );
+  return onPress ? (
+    <Touch onPress={onPress} radius={22} style={[styles.card, styles.spread]}>{content}</Touch>
+  ) : (
+    <View style={[styles.card, styles.spread]} accessible>{content}</View>
+  );
+}
 
 /** Anything that can be pressed: a tick on touch, and glass only while the finger is on it */
 export function Touch({ onPress, name, radius = 20, disabled, style, children }: {
@@ -89,17 +121,18 @@ export function Button({ title, onPress, strong = false, small = false, disabled
   );
 }
 
-export const Row = ({ title, value, onPress, tint = color.text }: { title: string; value?: string; onPress?: () => void; tint?: string }) => {
+/** Something that can be opened or done, as a card */
+export const Tile = ({ title, value = '', onPress, tint = color.text }: { title: string; value?: string; onPress?: () => void; tint?: string }) => {
   const content = (
     <>
-      <Text style={[styles.rowTitle, { color: tint }]}>{title}</Text>
-      <Text numberOfLines={1} style={styles.rowValue}>{value}{onPress ? ' ›' : ''}</Text>
+      <Text style={[styles.tileTitle, { color: tint }]}>{title}</Text>
+      {value !== '' && <Text numberOfLines={2} style={styles.unit}>{value}</Text>}
     </>
   );
   return onPress ? (
-    <Touch onPress={onPress} radius={14} style={styles.row}>{content}</Touch>
+    <Touch onPress={onPress} radius={22} style={[styles.card, styles.tile]}>{content}</Touch>
   ) : (
-    <View style={styles.row}>{content}</View>
+    <View style={[styles.card, styles.tile]} accessible>{content}</View>
   );
 };
 
@@ -147,7 +180,10 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, style
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  card: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  spread: { justifyContent: 'space-between' },
+  fact: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  unit: { color: color.dim, fontSize: 13, fontWeight: '400' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 2 },
   over: { color: color.dim, fontSize: 12, fontWeight: '600' },
@@ -155,6 +191,7 @@ const styles = StyleSheet.create({
   section: { color: color.dim, fontSize: 12, fontWeight: '700', marginTop: 8, marginLeft: 4 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   label: { color: color.soft, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  status: { color: color.text, fontSize: 17, fontWeight: '700', marginHorizontal: 4 },
   note: { color: color.dim, fontSize: 13, lineHeight: 18, marginHorizontal: 4 },
   button: { height: 44, borderRadius: 22, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   small: { height: 32, borderRadius: 16, paddingHorizontal: 14 },
@@ -163,9 +200,8 @@ const styles = StyleSheet.create({
   faded: { opacity: 0.35 },
   buttonText: { color: color.text, fontSize: 16, fontWeight: '600' },
   smallText: { fontSize: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12, paddingHorizontal: 4 },
-  rowTitle: { fontSize: 16 },
-  rowValue: { color: color.dim, fontSize: 14, flexShrink: 1 },
+  tile: { minHeight: 64, justifyContent: 'center', gap: 3 },
+  tileTitle: { fontSize: 16, fontWeight: '600' },
   choice: { flexDirection: 'row' },
   option: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center' },
   optionText: { color: color.off, fontSize: 14, fontWeight: '600' },

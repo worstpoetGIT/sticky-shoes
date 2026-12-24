@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { AppState, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, StyleSheet, Text } from 'react-native';
 import { saveSettings, useData, type Settings } from '../data';
 import { feel } from '../haptics';
 import type { Shape } from '../icons';
 import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
 import { sync } from '../server';
 import { color } from '../theme';
-import { Button, Card, CardTitle, Head, Label, Note, Section } from '../ui';
+import { Button, Card, CardTitle, Grid, Head, Label, Note, Section } from '../ui';
 import { AboutYou, BottleSize, EveryDay, GymDays, Rings, TargetWeight, type Edit } from './forms';
 
 const SIGNS: Record<(typeof PERMISSIONS)[number]['id'], { shape: Shape; tint: string }> = {
@@ -26,17 +26,19 @@ function Permissions() {
     const watching = AppState.addEventListener('change', (now) => now === 'active' && look());
     return () => watching.remove();
   }, []);
-  return PERMISSIONS.map(({ id, name, why, ask }) => (
-    <Card key={id}>
-      <View style={styles.between}>
-        <CardTitle {...SIGNS[id]}>{name}</CardTitle>
-        {allowed[id] === 'yes' && <Text style={styles.yes}>Allowed</Text>}
-        {allowed[id] === 'ask' && <Button strong small title="Allow" onPress={() => ask().then((state) => put(id, state), () => put(id, 'no'))} />}
-        {allowed[id] === 'no' && <Button small title="Open settings" onPress={openPhoneSettings} />}
-      </View>
-      <Text style={styles.why}>{why}</Text>
-    </Card>
-  ));
+  return (
+    <Grid>
+      {PERMISSIONS.map(({ id, name, why, ask }) => (
+        <Card key={id} style={styles.permission}>
+          <CardTitle {...SIGNS[id]}>{name}</CardTitle>
+          <Text style={styles.why}>{why}</Text>
+          {allowed[id] === 'yes' && <Text style={styles.yes}>Allowed</Text>}
+          {allowed[id] === 'ask' && <Button strong small title="Allow" onPress={() => ask().then((state) => put(id, state), () => put(id, 'no'))} />}
+          {allowed[id] === 'no' && <Button small title="Open settings" onPress={openPhoneSettings} />}
+        </Card>
+      ))}
+    </Grid>
+  );
 }
 
 const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
@@ -58,13 +60,12 @@ const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
     title: 'Water',
     about: 'How much you want to drink in a day, and the size of your bottle.',
     Fields: (edit) => (
-      <>
-        <EveryDay {...edit} only={['water']} />
+      <EveryDay {...edit} only={['water']}>
         <Card>
           <Label>Bottle size, ml</Label>
           <BottleSize {...edit} />
         </Card>
-      </>
+      </EveryDay>
     ),
   },
   { title: 'Sleep and food', about: 'Hours of sleep and calories to eat. Leave food at 0 to follow your target weight.', Fields: (edit) => <EveryDay {...edit} only={['sleep', 'food']} /> },
@@ -121,7 +122,7 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
 }
 
 const styles = StyleSheet.create({
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
+  permission: { justifyContent: 'space-between' },
   why: { color: color.dim, fontSize: 14, lineHeight: 19 },
-  yes: { color: color.green, fontSize: 14, fontWeight: '600' },
+  yes: { color: color.green, fontSize: 14, lineHeight: 32, fontWeight: '600', textAlign: 'center' },
 });

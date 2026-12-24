@@ -20,7 +20,9 @@ export function Bars({ bars, metric, marks, height: tall = 150, chosen = null, s
   // Standing is yes or no in an hour: a low bar where it was no
   const yesNo = metric === 'Stand' && bars.length === 24;
   const goal = bars.at(-1)?.goal ?? 0;
-  const top = yesNo ? 1.1 : Math.max(1, goal, ...bars.map((bar) => bar.value ?? 0)) * 1.1;
+  // Room for the words above the line of the goal, also in a small chart
+  const room = goal > 0 ? Math.max(1.1, tall / (tall - 17)) : 1.1;
+  const top = yesNo ? 1.1 : Math.max(1, goal, ...bars.map((bar) => bar.value ?? 0)) * room;
   const cell = width / bars.length;
   const wide = Math.min(26, cell * 0.62);
   const line = tall - (tall * goal) / top;

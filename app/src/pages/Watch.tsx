@@ -6,7 +6,7 @@ import { feel } from '../haptics';
 import { clearLog, log, useLog } from '../log';
 import { accountId, forgetWatchKey, isAccountId, saveAccountId } from '../store';
 import { color } from '../theme';
-import { Button, Card, Field, Head, Label, Note, Section } from '../ui';
+import { Button, Card, Field, Grid, Head, Label, Note, Section } from '../ui';
 import { release, syncWatch, useWatch } from '../watch';
 
 /** Pairing, and what to look at when something does not work */
@@ -52,28 +52,33 @@ export function Watch({ close }: { close: () => void }) {
   return (
     <>
       <Head title="Watch"><Button small title="Done" onPress={close} /></Head>
-      <Card>
-        <Text style={styles.status}>{message}</Text>
-        {phase === 'off' ? (
-          <Button strong title="Sync now" onPress={syncWatch} disabled={!saved} />
-        ) : (
-          <Button title="Stop" onPress={release} />
-        )}
-      </Card>
+      <Grid>
+        <Card style={styles.card}>
+          <Label>Connection</Label>
+          <Text style={styles.status}>{message}</Text>
+          {phase === 'off' ? (
+            <Button strong small title="Sync now" onPress={syncWatch} disabled={!saved} />
+          ) : (
+            <Button small title="Stop" onPress={release} />
+          )}
+        </Card>
+        <Card style={styles.card}>
+          <Label>Huawei account ID</Label>
+          {saved && !changing ? (
+            <>
+              <Text style={styles.status}>Saved ✓</Text>
+              <Button small title="Change" onPress={() => setChanging(true)} />
+            </>
+          ) : (
+            <>
+              <Field value={typed} onChangeText={(text) => setTyped(text.trim())} keyboardType="number-pad" secureTextEntry placeholder="Numbers only" />
+              <Button strong small title="Save" onPress={save} disabled={!isAccountId(typed)} />
+            </>
+          )}
+        </Card>
+      </Grid>
       <Note>The phone stays connected to the watch, so that opening the water app there brings your drinks together. For this, Bluetooth has to be off for Huawei Health.</Note>
-      <Section>HUAWEI ACCOUNT ID</Section>
-      {saved && !changing ? (
-        <Card style={styles.between}>
-          <Text style={styles.status}>Saved ✓</Text>
-          <Button small title="Change" onPress={() => setChanging(true)} />
-        </Card>
-      ) : (
-        <Card>
-          <Field value={typed} onChangeText={(text) => setTyped(text.trim())} keyboardType="number-pad" secureTextEntry placeholder="Numbers only" />
-          <Button strong title="Save" onPress={save} disabled={!isAccountId(typed)} />
-        </Card>
-      )}
-      <Note>It must be the account your watch is set up with. A wrong ID can make the watch reset itself. It stays in this iPhone's Keychain and goes only to the watch, never to our server.</Note>
+      <Note>The ID must be the account your watch is set up with. A wrong one can make the watch reset itself. It stays in this iPhone's Keychain and goes only to the watch, never to our server.</Note>
       <Section>LOG</Section>
       <View style={styles.between}>
         <Button strong small title="Copy log" onPress={copy} disabled={!lines.length} />
@@ -81,13 +86,14 @@ export function Watch({ close }: { close: () => void }) {
         <Button small title="Forget the pairing" onPress={forget} />
       </View>
       <Label>{lines.length ? 'It contains health data. Do not post it in public.' : 'Empty'}</Label>
-      {lines.length > 0 && <Card><Text selectable style={styles.log}>{lines.slice(-200).join('\n')}</Text></Card>}
+      {lines.length > 0 && <Text selectable style={styles.log}>{lines.slice(-200).join('\n')}</Text>}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  status: { color: color.text, fontSize: 18, fontWeight: '700' },
+  card: { justifyContent: 'space-between' },
+  status: { color: color.text, fontSize: 17, fontWeight: '700' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  log: { color: color.soft, fontFamily: 'Menlo', fontSize: 11, lineHeight: 16 },
+  log: { color: color.soft, fontFamily: 'Menlo', fontSize: 11, lineHeight: 16, marginHorizontal: 4 },
 });

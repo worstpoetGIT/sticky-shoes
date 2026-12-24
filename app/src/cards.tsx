@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, FIRST_EIGHT } from './activities';
 import type { Data } from './data';
@@ -6,34 +6,41 @@ import type { Shape } from './icons';
 import { arranged } from './order';
 import { GOAL_STREAKS, streaksOf, WORKOUT_STREAKS } from './streaks';
 import { color } from './theme';
+import { Grid } from './ui';
 import { planOf } from './weight';
 
-export type CardOf = { name: string; shape: Shape; tint: string; small?: true };
+/** `wide`: more than one card */
+export type CardOf = { name: string; shape: Shape; tint: string; wide?: true };
 /** The ids are stored: never rename one */
 export const TODAY: Record<string, CardOf> = {
   rings: { name: 'Rings', shape: 'flame', tint: color.red },
   readiness: { name: 'Readiness', shape: 'bolt', tint: color.green },
-  stress: { name: 'Stress', shape: 'pulse', tint: color.cyan, small: true },
-  training: { name: 'Training load', shape: 'lift', tint: color.violet, small: true },
+  stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
+  training: { name: 'Training load', shape: 'lift', tint: color.violet },
   streaks: { name: 'Streaks', shape: 'flame', tint: color.orange },
   calories: { name: 'Calories', shape: 'food', tint: color.orange },
   target: { name: 'Target weight', shape: 'flame', tint: color.green },
-  steps: { name: 'Steps', shape: 'steps', tint: color.green, small: true },
-  distance: { name: 'Distance', shape: 'distance', tint: color.orange, small: true },
-  water: { name: 'Water', shape: 'water', tint: color.blue, small: true },
-  sleep: { name: 'Sleep', shape: 'sleep', tint: color.purple, small: true },
-  stand: { name: 'Stand', shape: 'stand', tint: color.blue, small: true },
-  heart: { name: 'Heart rate', shape: 'heart', tint: color.red, small: true },
-  oxygen: { name: 'Blood oxygen', shape: 'oxygen', tint: color.cyan, small: true },
+  steps: { name: 'Steps', shape: 'steps', tint: color.green },
+  distance: { name: 'Distance', shape: 'distance', tint: color.orange },
+  water: { name: 'Water', shape: 'water', tint: color.blue },
+  sleep: { name: 'Sleep', shape: 'sleep', tint: color.purple },
+  stand: { name: 'Stand', shape: 'stand', tint: color.blue },
+  heart: { name: 'Heart rate', shape: 'heart', tint: color.red },
+  oxygen: { name: 'Blood oxygen', shape: 'oxygen', tint: color.cyan },
 };
 export const HISTORY: Record<string, CardOf> = {
-  week: { name: 'Last 7 days', shape: 'flame', tint: color.red },
-  chart: { name: 'Chart', shape: 'steps', tint: color.green },
+  week: { name: 'Last 7 days', shape: 'flame', tint: color.red, wide: true },
+  steps: { name: 'Steps', shape: 'steps', tint: color.green },
+  calories: { name: 'Calories', shape: 'flame', tint: color.red },
+  distance: { name: 'Distance', shape: 'distance', tint: color.orange },
+  water: { name: 'Water', shape: 'water', tint: color.blue },
+  sleep: { name: 'Sleep', shape: 'sleep', tint: color.purple },
+  heart: { name: 'Heart rate', shape: 'heart', tint: color.red },
   streaks: { name: 'Streaks', shape: 'flame', tint: color.orange },
-  activities: { name: 'Activities', shape: 'run', tint: color.orange },
+  activities: { name: 'Activities', shape: 'run', tint: color.orange, wide: true },
 };
 export const KINDS: Record<string, CardOf> = Object.fromEntries(
-  Object.entries(ACTIVITIES).map(([id, { name, shape, tint }]) => [id, { name, shape, tint, small: true as const }]),
+  Object.entries(ACTIVITIES).map(([id, { name, shape, tint }]) => [id, { name, shape, tint }]),
 );
 
 export type List = 'today' | 'history' | 'kinds' | 'goalStreaks' | 'workoutStreaks';
@@ -64,15 +71,13 @@ export const cardsOf = (data: Data, list: List, used?: string[]) =>
 /** The ones that were taken off it */
 export const removedOf = (data: Data, list: List) => possible(data, list).filter((id) => data.settings.hidden?.[list]?.includes(id));
 
-/** Cards under each other, small ones two in a row */
+/** Two cards in a row. What is `wide` is no card itself: the row of days, and the cards of all activities. */
 export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (
-  <View style={styles.cards}>
-    {order.map((id) => <View key={id} style={of[id].small ? styles.small : styles.whole}>{children[id]}</View>)}
-  </View>
+  <Grid>
+    {order.map((id) => (of[id].wide ? <View key={id} style={styles.wide}>{children[id]}</View> : <Fragment key={id}>{children[id]}</Fragment>))}
+  </Grid>
 );
 
 const styles = StyleSheet.create({
-  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  whole: { width: '100%', gap: 12 },
-  small: { flexGrow: 1, flexBasis: '45%' },
+  wide: { width: '100%', gap: 12 },
 });

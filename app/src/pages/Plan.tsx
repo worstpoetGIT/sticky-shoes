@@ -6,7 +6,7 @@ import { findWay, search, whereIAm, type Place, type Plan as Planned, type Way }
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
 import { color } from '../theme';
-import { Button, Card, Choice, Field, Head, Label, Note, Touch } from '../ui';
+import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Touch } from '../ui';
 import type { Open } from '../../App';
 
 const WAYS = ['One way', 'There and back', 'Loop'] as const;
@@ -55,20 +55,20 @@ function PlaceField({ label, chosen, near, onChoose, hint }: {
         {busy && <ActivityIndicator color={color.dim} />}
       </View>
       {chosen ? (
-        <View style={styles.between}>
-          <View style={styles.wide}>
-            <Text style={styles.chosen} numberOfLines={1}>{chosen.name}</Text>
-            {chosen.area !== '' && <Text style={styles.dim} numberOfLines={1}>{chosen.area}</Text>}
+        <>
+          <View>
+            <Text style={styles.chosen} numberOfLines={2}>{chosen.name}</Text>
+            {chosen.area !== '' && <Text style={styles.dim} numberOfLines={2}>{chosen.area}</Text>}
           </View>
-          <Button small title="Change" onPress={() => { onChoose(undefined); setTyped(''); }} style={styles.change} />
-        </View>
+          <Button small title="Change" onPress={() => { onChoose(undefined); setTyped(''); }} />
+        </>
       ) : (
         <Field value={typed} onChangeText={setTyped} placeholder={hint} autoCorrect={false} autoCapitalize="words" returnKeyType="search" />
       )}
       {!chosen && found?.map((place, index) => (
         <Touch key={`${place.name}${index}`} radius={14} onPress={() => { onChoose(place); setFound(null); }} style={styles.place}>
-          <Text style={styles.placeName} numberOfLines={1}>{place.name}</Text>
-          <Text style={styles.dim} numberOfLines={1}>{[place.what, place.area].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.placeName} numberOfLines={2}>{place.name}</Text>
+          <Text style={styles.dim} numberOfLines={2}>{[place.what, place.area].filter(Boolean).join(' · ')}</Text>
         </Touch>
       ))}
       {!chosen && found?.length === 0 && !busy && <Text style={styles.dim}>Nothing found. Check the spelling or your internet.</Text>}
@@ -112,23 +112,23 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
   return (
     <>
       <Head over={name} title="Where to?"><Button small title="Cancel" onPress={close} /></Head>
-      <PlaceField label="Start" chosen={from} near={to} onChoose={setFrom} hint="Place, address or Eircode" />
+      <Grid>
+        <PlaceField label="Start" chosen={from} near={to} onChoose={setFrom} hint="Place or address" />
+        <PlaceField label="Destination" chosen={to} near={from} onChoose={setTo} hint="Killiney Hill…" />
+      </Grid>
       {!from && <Button small title="Use where I am now" onPress={locate} />}
-      <PlaceField label="Destination" chosen={to} near={from} onChoose={setTo} hint="Killiney Hill, Glendalough…" />
       <Choice options={WAYS} chosen={way} onChoose={setWay} />
       <RouteMap planned={line} here={here} height={330} />
       {busy && <Note>Finding the way…</Note>}
       {problem !== '' && <Text style={styles.problem}>{problem}</Text>}
       {plan && (
-        <Card>
-          <View style={styles.facts}>
-            <View style={styles.fact}><Text style={styles.big}>{plan.km.toFixed(1)}<Text style={styles.dim}> km</Text></Text><Text style={styles.dim}>Distance</Text></View>
-            <View style={styles.fact}><Text style={styles.big}>{plan.climb === null ? '–' : Math.round(plan.climb)}<Text style={styles.dim}> m</Text></Text><Text style={styles.dim}>Climb</Text></View>
-            <View style={styles.fact}><Text style={styles.big}>≈{clockOf(usual(type, plan))}<Text style={styles.dim}> h</Text></Text><Text style={styles.dim}>Usual time</Text></View>
-          </View>
-          {plan.way === 'loop' && plan.same_way_back && <Text style={styles.dim}>There is no other good way back, so it goes back the same way.</Text>}
-        </Card>
+        <Grid>
+          <Fact name="Distance" value={plan.km.toFixed(1)} unit="km" />
+          <Fact name="Climb" value={plan.climb === null ? '–' : String(Math.round(plan.climb))} unit="m" />
+          <Fact name="Usual time" value={`≈${clockOf(usual(type, plan))}`} unit="h" />
+        </Grid>
       )}
+      {plan?.way === 'loop' && plan.same_way_back && <Note>There is no other good way back, so it goes back the same way.</Note>}
       {plan && <Button strong title={`Start ${name.toLowerCase()}`} onPress={() => start(plan)} />}
       <Button title="Start without a route" onPress={() => start()} />
     </>
@@ -137,14 +137,9 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
 
 const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  wide: { flex: 1 },
   chosen: { color: color.text, fontSize: 19, fontWeight: '700' },
-  change: { marginRight: -10 },
   place: { minHeight: 46, justifyContent: 'center', gap: 1 },
   placeName: { color: color.text, fontSize: 16, fontWeight: '600' },
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   problem: { color: color.red, fontSize: 14, marginHorizontal: 4 },
-  facts: { flexDirection: 'row' },
-  fact: { flex: 1, gap: 2 },
-  big: { color: color.text, fontSize: 23, fontWeight: '700' },
 });

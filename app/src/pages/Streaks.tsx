@@ -5,7 +5,7 @@ import { cardsOf } from '../cards';
 import { useData, type Data } from '../data';
 import { streaksOf, type Streak } from '../streaks';
 import { color } from '../theme';
-import { Button, Card, CardTitle, Grid, Head, Note, Section, Touch } from '../ui';
+import { Button, Card, CardTitle, Grid, HALF, Head, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 
 /** The ones on the page, in their order */
@@ -56,7 +56,7 @@ export function Streaks({ open, close }: { open: Open; close: () => void }) {
       </Head>
       {show('GOALS', goals)}
       {show('WORKOUTS', workouts)}
-      {!goals.length && !workouts.length && <Card><Text style={styles.small}>No streaks here. Tap Edit to add some again.</Text></Card>}
+      {!goals.length && !workouts.length && <Note>No streaks here. Tap Edit to add some again.</Note>}
       <Note>A goal counts on the days you reach it, a workout from 5 minutes. A day the watch has not handed over yet does not break a streak.</Note>
     </>
   );
@@ -76,12 +76,12 @@ export function StreakCard({ open }: { open: Open }) {
   return (
     <Touch name="Streaks" radius={22} onPress={() => open('streaks')} style={styles.card}>
       <CardTitle shape="flame" tint={color.orange}>Streaks</CardTitle>
-      <View style={styles.row}>
+      <View style={styles.three}>
         {!three.length && <Text style={styles.small}>None chosen</Text>}
         {three.map(({ id, name, tint, now, today }) => (
-          <View key={id} accessible accessibilityLabel={`${name}: ${inDays(now)} in a row`}>
-            <Text style={[styles.big, !now && styles.none]}>{now}<Text style={styles.small}> {now === 1 ? 'day' : 'days'}</Text></Text>
-            <Text style={[styles.small, today && { color: tint }]}>{name}</Text>
+          <View key={id} style={styles.row} accessible accessibilityLabel={`${name}: ${inDays(now)} in a row`}>
+            <Text numberOfLines={1} style={[styles.small, styles.name, today && { color: tint }]}>{name}</Text>
+            <Text style={[styles.count, !now && styles.none]}>{now}<Text style={styles.small}> {now === 1 ? 'day' : 'days'}</Text></Text>
           </View>
         ))}
       </View>
@@ -91,9 +91,12 @@ export function StreakCard({ open }: { open: Open }) {
 
 const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: 4 },
-  tile: { flexGrow: 1, flexBasis: '45%', minHeight: 142, justifyContent: 'space-between' },
-  card: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  tile: { minHeight: 142, justifyContent: 'space-between' },
+  card: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  three: { gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
+  name: { flexShrink: 1 },
+  count: { color: color.text, fontSize: 21, fontWeight: '700' },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   none: { color: color.off },
   small: { color: color.dim, fontSize: 13, fontWeight: '400' },

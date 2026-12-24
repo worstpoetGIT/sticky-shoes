@@ -9,7 +9,7 @@ import { RouteSmall } from '../Route';
 import { duration } from '../route';
 import { begin, useSession } from '../session';
 import { color } from '../theme';
-import { Button, Card, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
+import { Button, Card, Field, Grid, HALF, Head, Label, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 import { bpm } from './Today';
 
@@ -19,11 +19,11 @@ const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open })
   const time = duration(item.seconds ?? item.minutes * 60);
   return (
     <Touch radius={22} style={styles.entry} onPress={() => open('session', item.id)}>
-      <View style={styles.square}>{path.length > 1 ? <RouteSmall points={path} size={74} tint={tint} /> : <Icon shape={shape} tint={tint} size={34} />}</View>
-      <View style={styles.wide}>
-        <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+      {path.length > 1 ? <RouteSmall points={path} size={74} tint={tint} /> : <Icon shape={shape} tint={tint} size={34} />}
+      <View>
         <Text style={styles.main}>{item.km ? `${item.km.toFixed(2)} km` : time}</Text>
-        <Text style={styles.dim}>{[item.km && time, item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}</Text>
+        <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}{item.km ? ` · ${time}` : ''}</Text>
+        <Text style={styles.dim}>{[item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}</Text>
       </View>
     </Touch>
   );
@@ -53,7 +53,7 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
   const { name, km, outdoor } = ACTIVITIES[chosen];
   const past = activity.filter((item) => item.type === chosen).reverse();
   const field = (key: keyof typeof typed, label: string, decimal = false) => (
-    <Card style={styles.field}>
+    <Card>
       <Label>{label}</Label>
       <Field
         value={typed[key]}
@@ -82,13 +82,13 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
           open('running');
         }}
       />
-      {past.slice(0, 50).map((item) => <Entry key={item.id} item={item} open={open} />)}
+      <Grid>{past.slice(0, 50).map((item) => <Entry key={item.id} item={item} open={open} />)}</Grid>
       <Section>ADD ONE BY HAND</Section>
-      <View style={styles.fields}>
+      <Grid>
         {field('minutes', 'Minutes')}
         {km && field('km', 'Kilometres', true)}
         {field('calories', 'Calories')}
-      </View>
+      </Grid>
       <Button strong title="Save for today" onPress={save} disabled={!Number(typed.minutes)} />
       <Note>Workouts you start on the watch come in by themselves at the next sync.</Note>
     </>
@@ -96,14 +96,10 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
 }
 
 const styles = StyleSheet.create({
-  type: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: color.card, borderRadius: 22, padding: 15 },
+  type: { ...HALF, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: color.card, borderRadius: 22, padding: 15 },
   name: { color: color.text, fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  fields: { flexDirection: 'row', gap: 10 },
-  field: { flex: 1 },
   big: { fontSize: 25, fontWeight: '700', paddingVertical: 2 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.card, borderRadius: 22, padding: 12 },
-  square: { width: 78, height: 78, borderRadius: 16, backgroundColor: '#151517', alignItems: 'center', justifyContent: 'center' },
-  wide: { flex: 1, gap: 2 },
+  entry: { ...HALF, justifyContent: 'space-between', gap: 10, backgroundColor: color.card, borderRadius: 22, padding: 14 },
   main: { color: color.text, fontSize: 21, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
 });

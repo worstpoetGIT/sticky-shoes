@@ -7,7 +7,7 @@ import { music } from '../core';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
-import { Card, Head, Label, Row, Section } from '../ui';
+import { Card, Grid, Head, Label, Section, Tile } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import type { Open } from '../../App';
 import { BottleSize } from './forms';
@@ -69,27 +69,29 @@ export function Settings({ open }: { open: Open }) {
     <>
       <Head title="Settings" />
       <Section>WATCH</Section>
-      <Card>
-        <Row title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
-        <Row title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
-        <Row title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
-        <Row title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />
-        <Row title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
-        <Row title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
-        <Row title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
-      </Card>
+      <Grid>
+        <Tile title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
+        <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
+        <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
+        <Tile title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />
+        <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
+        <Tile title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
+        <Tile title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
+      </Grid>
       <Section>APP</Section>
-      <Card>
-        <Label>Bottle size, ml</Label>
-        <BottleSize {...edit} />
-        <Row title="Export my data" onPress={save} />
-      </Card>
+      <Grid>
+        <Card>
+          <Label>Bottle size, ml</Label>
+          <BottleSize {...edit} />
+        </Card>
+        <Tile title="Export my data" onPress={save} />
+      </Grid>
       <Section>ACCOUNT</Section>
-      <Card>
-        <Row title="Signed in" value={email ?? ''} />
-        <Row title="Sign out" onPress={leave} />
-        <Row title="Delete my account" tint={color.red} onPress={destroy} />
-      </Card>
+      <Grid>
+        <Tile title="Signed in" value={email ?? ''} />
+        <Tile title="Sign out" onPress={leave} />
+        <Tile title="Delete my account" tint={color.red} onPress={destroy} />
+      </Grid>
     </>
   );
 }
