@@ -28,7 +28,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
   const seconds = item.seconds ?? item.minutes * 60;
   const fast = tempo(kind, item.km, seconds);
   const sets = lifts.find((one) => one.day === item.day)?.sets ?? [];
-  const fact = (title: string, value: string, unit = '') => <Fact key={title} name={title} value={value} unit={unit} />;
+  const fact = (title: string, value: string, unit = '', under = '') => <Fact key={title} name={title} value={value} unit={unit} under={under} />;
   // A workout from the watch has the time it began, one added by hand the time it was added
   const when = item.seconds ? `${clock(item.time)} – ${clock(item.end ?? item.time + seconds * 1000)}` : '';
 
@@ -55,9 +55,8 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
             <RouteSmall points={points} size={110} tint={tint} />
           </Touch>
         )}
-        {item.km > 0 && fact('Distance', item.km.toFixed(2), 'km')}
+        {item.km > 0 && fact('Distance', item.km.toFixed(2), 'km', fast ? `${fast.name} ${fast.value} ${fast.unit}` : '')}
         {fact('Time', duration(seconds))}
-        {fast && fact(fast.name, fast.value, fast.unit)}
         {fact(item.spans && !item.watched ? 'Calories, estimate' : 'Calories', item.calories ? number(item.calories) : '–', 'kcal')}
         {fact('Heart rate, low – high', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
         {item.heart?.average ? fact('Heart rate, average', String(item.heart.average), 'bpm') : null}

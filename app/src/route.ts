@@ -96,6 +96,14 @@ export function tempo(kind: Tempo, km: number, seconds: number): { name: string;
   return { name: 'Pace', value: duration(seconds / km), unit: '/km' };
 }
 
+/** Of several together: long ones count for more, and those without a distance not at all. In words, like 5:45 /km. */
+export function tempoOf(kind: Tempo | undefined, all: { km: number; minutes: number; seconds?: number }[]): string {
+  const far = all.filter(({ km }) => km > 0);
+  const total = (of: (one: (typeof far)[number]) => number) => far.reduce((sum, one) => sum + of(one), 0);
+  const found = tempo(kind ?? 'pace', total(({ km }) => km), total(({ seconds, minutes }) => seconds ?? minutes * 60));
+  return found ? `${found.value} ${found.unit}` : '';
+}
+
 export type Heart = { low: number; high: number; average: number | null };
 
 /** The lowest and highest of several */

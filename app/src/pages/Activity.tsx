@@ -6,7 +6,7 @@ import { addActivity, routeOf, useData, type Activity as Done } from '../data';
 import { Icon } from '../icons';
 import { canPlan } from '../places';
 import { RouteSmall } from '../Route';
-import { duration } from '../route';
+import { duration, tempoOf } from '../route';
 import { begin, useSession } from '../session';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, HALF, Head, Label, Note, Section, Touch } from '../ui';
@@ -14,7 +14,8 @@ import type { Open } from '../../App';
 import { bpm } from './Today';
 
 const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open }) => {
-  const { shape, tint } = ACTIVITIES[item.type];
+  const { shape, tint, tempo } = ACTIVITIES[item.type];
+  const pace = tempoOf(tempo, [item]);
   const path = useMemo(() => routeOf(item.id), [item]);
   const time = duration(item.seconds ?? item.minutes * 60);
   return (
@@ -22,6 +23,7 @@ const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open })
       {path.length > 1 ? <RouteSmall points={path} size={74} tint={tint} /> : <Icon shape={shape} tint={tint} size={34} />}
       <View>
         <Text style={styles.main}>{item.km ? `${item.km.toFixed(2)} km` : time}</Text>
+        {pace !== '' && <Text style={styles.pace}>{pace}</Text>}
         <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}{item.km ? ` · ${time}` : ''}</Text>
         <Text style={styles.dim}>{[item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}</Text>
       </View>
@@ -102,5 +104,6 @@ const styles = StyleSheet.create({
   big: { fontSize: 25, fontWeight: '700', paddingVertical: 2 },
   entry: { ...HALF, justifyContent: 'space-between', gap: 10, backgroundColor: color.card, borderRadius: 22, padding: 14 },
   main: { color: color.text, fontSize: 21, fontWeight: '700' },
+  pace: { color: color.soft, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   dim: { color: color.dim, fontSize: 13 },
 });

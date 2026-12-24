@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { duration, heights, look, shapeOf, tempo, tidy, together, type RoutePoint } from './route.ts';
+import { duration, heights, look, shapeOf, tempo, tempoOf, tidy, together, type RoutePoint } from './route.ts';
 
 /** A square of 1 km, a point every 10 m */
 const square: RoutePoint[] = Array.from({ length: 401 }, (_, index) => {
@@ -46,4 +46,12 @@ test('time, pace and heart rate', () => {
   assert.equal(tempo('pace', 0, 600), null);
   assert.deepEqual(together([{ low: 90, high: 150, average: 120 }, null, { low: 80, high: 140, average: null }]), { low: 80, high: 150 });
   assert.equal(together([undefined]), null);
+});
+
+test('the pace of several together', () => {
+  // 5 km in 25 minutes and 1 km in 8: 33 minutes for 6 km. Without a distance it does not count.
+  const all = [{ km: 5, minutes: 25 }, { km: 1, minutes: 9, seconds: 480 }, { km: 0, minutes: 60 }];
+  assert.equal(tempoOf(undefined, all), '5:30 /km');
+  assert.equal(tempoOf('speed', [{ km: 20, minutes: 60 }]), '20.0 km/h');
+  assert.equal(tempoOf('pace', [{ km: 0, minutes: 30 }]), '');
 });

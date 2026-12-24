@@ -9,7 +9,7 @@ import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../met
 import { asleepIn } from '../naps';
 import { Night } from '../Night';
 import { Rings } from '../Rings';
-import { together } from '../route';
+import { tempoOf, together } from '../route';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';
@@ -136,10 +136,11 @@ export function History({ open }: { open: Open }) {
               </View>
               <Cards order={types} of={KINDS}>
                 {Object.fromEntries(types.map((type) => {
-                  const { name, shape, tint, km } = ACTIVITIES[type];
+                  const { name, shape, tint, km, tempo } = ACTIVITIES[type];
                   const own = done.filter((item) => item.type === type);
                   const minutes = own.reduce((total, item) => total + item.minutes, 0);
                   const far = own.reduce((total, item) => total + item.km, 0);
+                  const pace = km ? tempoOf(tempo, own) : '';
                   const times = `${own.length} ${own.length === 1 ? 'time' : 'times'}`;
                   const calories = own.reduce((total, item) => total + item.calories, 0);
                   const heart = together(own.map((item) => item.heart));
@@ -149,6 +150,7 @@ export function History({ open }: { open: Open }) {
                       <Text style={[styles.amount, !own.length && styles.none]}>
                         {!own.length ? 'None' : km && far ? `${far.toFixed(1)} km` : span(minutes)}
                       </Text>
+                      {pace !== '' && <Text style={styles.pace}>{own.length > 1 ? 'avg ' : ''}{pace}</Text>}
                       <Text style={styles.dim}>
                         {!own.length ? period === 'Day' ? 'on this day' : `this ${period.toLowerCase()}` : km && far ? `${times} · ${span(minutes)}` : times}
                       </Text>
@@ -181,5 +183,6 @@ const styles = StyleSheet.create({
   dim: { color: color.dim, fontSize: 13 },
   activity: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 13, gap: 3 },
   amount: { color: color.text, fontSize: 19, fontWeight: '700' },
+  pace: { color: color.soft, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   none: { color: color.off },
 });
