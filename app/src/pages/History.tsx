@@ -14,6 +14,7 @@ import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
+import { InsightsCard } from './Insights';
 import { StreakCard } from './Streaks';
 import { bpm, fraction, longDate } from './Today';
 
@@ -115,6 +116,7 @@ export function History({ open }: { open: Open }) {
               })}
             </View>
           ),
+          insights: <InsightsCard open={open} />,
           steps: chart('Steps'),
           calories: chart('Calories'),
           distance: chart('Distance'),

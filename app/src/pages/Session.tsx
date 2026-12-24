@@ -7,13 +7,15 @@ import { Route, RouteSmall } from '../Route';
 import { duration, tempo } from '../route';
 import { color } from '../theme';
 import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Touch } from '../ui';
+import type { Open } from '../../App';
+import { volumeOf } from '../lifts';
 import { clock, longDate, number } from './Today';
 
 const VIEWS = ['3D', 'From above', 'Small'] as const;
 
 /** One workout: the path when it was outside, and all its numbers */
-export function Session({ id, close }: { id: string; close: () => void }) {
-  const { activity } = useData();
+export function Session({ id, open, close }: { id: string; open: Open; close: () => void }) {
+  const { activity, lifts } = useData();
   const [view, setView] = useState<Exclude<(typeof VIEWS)[number], 'Small'>>('3D');
   const [big, setBig] = useState(false);
   const [width, setWidth] = useState(0);
@@ -25,6 +27,7 @@ export function Session({ id, close }: { id: string; close: () => void }) {
   const { name, shape, tint, outdoor, tempo: kind = 'pace' } = ACTIVITIES[item.type];
   const seconds = item.seconds ?? item.minutes * 60;
   const fast = tempo(kind, item.km, seconds);
+  const sets = lifts.find((one) => one.day === item.day)?.sets ?? [];
   const fact = (title: string, value: string, unit = '') => <Fact key={title} name={title} value={value} unit={unit} />;
   // A workout from the watch has the time it began, one added by hand the time it was added
   const when = item.seconds ? `${clock(item.time)} – ${clock(item.end ?? item.time + seconds * 1000)}` : '';
@@ -59,6 +62,9 @@ export function Session({ id, close }: { id: string; close: () => void }) {
         {fact('Heart rate, low – high', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
         {item.heart?.average ? fact('Heart rate, average', String(item.heart.average), 'bpm') : null}
         {item.steps ? fact('Steps', number(item.steps)) : null}
+        {item.type === 'strength' && (
+          <Fact name="Your sets" tint={color.violet} value={sets.length ? String(sets.length) : 'Add'} under={sets.length ? `${number(volumeOf(sets))} kg together` : 'none logged that day'} onPress={() => open('lifts', item.day)} />
+        )}
       </Grid>
       <Button
         small

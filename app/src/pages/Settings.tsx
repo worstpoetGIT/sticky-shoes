@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Alert, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { exportText, saveSettings, useData } from '../data';
+import { exportText, useData } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
-import { Card, Grid, Head, Label, Section, Tile } from '../ui';
+import { Grid, Head, Section, Tile } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import type { Open } from '../../App';
-import { BottleSize } from './forms';
 
 const fail = (error: unknown) => {
   feel.failed();
@@ -32,8 +31,6 @@ export function Settings({ open }: { open: Open }) {
     if (!yes) Alert.alert('Not allowed', 'You can allow it in the iPhone Settings, under Apps, Sticky Shoes, Media & Apple Music.');
   };
 
-  const edit = { settings, change: saveSettings };
-
   const leave = () =>
     Alert.alert('Sign out?', 'Your data stays on the server. The copy on this phone is removed.', [
       { text: 'Cancel', style: 'cancel' },
@@ -54,12 +51,12 @@ export function Settings({ open }: { open: Open }) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete everything', style: 'destructive', onPress: () => void deleteAccount().catch(fail) },
     ]);
-  const save = () => {
+  const save = async () => {
     try {
       const file = new File(Paths.cache, 'sticky-shoes.json');
       file.create({ overwrite: true });
-      file.write(exportText());
-      Share.share({ url: file.uri }).catch(fail);
+      await file.write(exportText());
+      await Share.share({ url: file.uri });
     } catch (error) {
       fail(error);
     }
@@ -80,11 +77,8 @@ export function Settings({ open }: { open: Open }) {
       </Grid>
       <Section>APP</Section>
       <Grid>
-        <Card>
-          <Label>Bottle size, ml</Label>
-          <BottleSize {...edit} />
-        </Card>
-        <Tile title="Export my data" onPress={save} />
+        <Tile title="Water preset" value={`${settings.bottle} ml`} onPress={() => open('water')} />
+        <Tile title="Export my data" onPress={() => void save()} />
       </Grid>
       <Section>ACCOUNT</Section>
       <Grid>

@@ -39,12 +39,13 @@ export const CardTitle = ({ shape, tint, children }: { shape: Shape; tint: strin
 );
 
 /** One number with its name, as a card */
-export function Fact({ name, value, unit = '', under = '', tint = color.soft, onPress }: {
+export function Fact({ name, value, unit = '', under = '', tint = color.soft, underTint, onPress }: {
   name: string;
   value: string;
   unit?: string;
   under?: string;
   tint?: string;
+  underTint?: string;
   onPress?: () => void;
 }) {
   const content = (
@@ -52,7 +53,7 @@ export function Fact({ name, value, unit = '', under = '', tint = color.soft, on
       <Text style={[styles.label, { color: tint }]}>{name}</Text>
       <View>
         <Text style={styles.fact} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={1}>{value}<Text style={styles.unit}>{unit && ` ${unit}`}</Text></Text>
-        {under !== '' && <Text style={styles.unit}>{under}</Text>}
+        {under !== '' && <Text style={[styles.unit, underTint !== undefined && { color: underTint }]}>{under}</Text>}
       </View>
     </>
   );

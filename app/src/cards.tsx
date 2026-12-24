@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, FIRST_EIGHT } from './activities';
 import type { Data } from './data';
 import type { Shape } from './icons';
+import { wrapNow, yearsOf } from './insights';
 import { arranged } from './order';
 import { GOAL_STREAKS, streaksOf, WORKOUT_STREAKS } from './streaks';
 import { color } from './theme';
@@ -13,10 +14,12 @@ import { planOf } from './weight';
 export type CardOf = { name: string; shape: Shape; tint: string; wide?: true };
 /** The ids are stored: never rename one */
 export const TODAY: Record<string, CardOf> = {
+  wrap: { name: 'Your wrap', shape: 'star', tint: color.orange },
   rings: { name: 'Rings', shape: 'flame', tint: color.red },
   readiness: { name: 'Readiness', shape: 'bolt', tint: color.green },
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
   training: { name: 'Training load', shape: 'lift', tint: color.violet },
+  lifts: { name: 'Strength log', shape: 'lift', tint: color.violet },
   streaks: { name: 'Streaks', shape: 'flame', tint: color.orange },
   calories: { name: 'Calories', shape: 'food', tint: color.orange },
   weight: { name: 'Weight', shape: 'scale', tint: color.cyan },
@@ -31,6 +34,7 @@ export const TODAY: Record<string, CardOf> = {
 };
 export const HISTORY: Record<string, CardOf> = {
   week: { name: 'Last 7 days', shape: 'flame', tint: color.red, wide: true },
+  insights: { name: 'Insights', shape: 'bulb', tint: color.orange },
   steps: { name: 'Steps', shape: 'steps', tint: color.green },
   calories: { name: 'Calories', shape: 'flame', tint: color.red },
   distance: { name: 'Distance', shape: 'distance', tint: color.orange },
@@ -59,7 +63,10 @@ function possible(data: Data, list: List, used?: string[]): string[] {
   const all = arranged(settings.order?.[list], Object.keys(LISTS[list]));
   if (list === 'today') {
     const plan = planOf(data);
-    return plan && typeof plan !== 'string' ? all : all.filter((id) => id !== 'target');
+    const year = wrapNow(data.today);
+    // The wrap is only there around the new year
+    const not = [...(plan && typeof plan !== 'string' ? [] : ['target']), ...(year && yearsOf(data).includes(year) ? [] : ['wrap'])];
+    return all.filter((id) => !not.includes(id));
   }
   if (list === 'history') return all;
   const types = new Set([...FIRST_EIGHT, ...(used ?? activity.map((item) => item.type))]);

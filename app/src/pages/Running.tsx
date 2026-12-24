@@ -71,6 +71,7 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
           </>
         )}
       </Grid>
+      {type === 'strength' && <Button strong title="Log your sets" onPress={() => open('lifts')} />}
       <View style={styles.buttons}>
         <Touch radius={30} onPress={() => (status.paused ? resume() : pause())} style={styles.button}>
           <Text style={[styles.buttonText, { color: status.paused ? color.green : color.orange }]}>{status.paused ? 'Resume' : 'Pause'}</Text>

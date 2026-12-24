@@ -1,0 +1,147 @@
+import { useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { span } from '../activities';
+import { dayStart } from '../calc';
+import { useData, type Data } from '../data';
+import { insightOf, newestOf, rangeOf, WRAP_UNTIL, wrapNow, yearsOf, type Part, type Range, type Shown } from '../insights';
+import { setText } from '../lifts';
+import { color } from '../theme';
+import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Section, Status, Tile, Touch } from '../ui';
+import type { Open } from '../../App';
+import { number } from './Today';
+
+const VIEWS = ['Week', 'Month', 'Year'] as const;
+const date = (id: string) => dayStart(id).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const weekday = (index: number) => ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][index];
+const titleOf = (part: Part, { from, to }: Range) =>
+  part === 'Month' ? dayStart(from).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : `${short(from)} – ${short(to)}`;
+const TONES = { good: color.green, bad: color.orange, same: color.dim };
+
+const amount = ({ unit }: Shown, value: number) => (unit === 'time' ? span(value) : number(value));
+const unitOf = ({ unit }: Shown) => (unit === 'time' ? '' : unit);
+
+function against(one: Shown, part: Part) {
+  const { change, days } = one;
+  if (change === null) return days === null ? 'all together' : `a day, over ${days} ${days === 1 ? 'day' : 'days'}`;
+  return change === 0 ? `as the ${part.toLowerCase()} before` : `${amount(one, Math.abs(change))} ${change > 0 ? 'more' : 'less'}`;
+}
+
+/** What a week or a month was like, against the one before it, and the wrap of the year */
+export function Insights({ open, close }: { open: Open; close: () => void }) {
+  const data = useData();
+  const [view, setView] = useState<(typeof VIEWS)[number]>('Week');
+  const [moved, setMoved] = useState<Range>();
+  const choose = (next: (typeof VIEWS)[number]) => {
+    setView(next);
+    setMoved(undefined);
+  };
+  return (
+    <>
+      <Head title="Insights"><Button small title="Done" onPress={close} /></Head>
+      <Choice options={VIEWS} chosen={view} onChoose={choose} />
+      {view === 'Year' ? <Years data={data} open={open} /> : <Period data={data} part={view} range={moved ?? newestOf(data, view)} onMove={setMoved} />}
+    </>
+  );
+}
+
+function Period({ data, part, range, onMove }: { data: Data; part: Part; range: Range; onMove: (range: Range) => void }) {
+  const found = useMemo(() => insightOf(data, part, range), [data, part, range.from]);
+  const { headline, numbers, best, rings, nights, weekdays, records, over } = found;
+  const first = useMemo(() => Object.keys(data.days).reduce((a, b) => (b < a ? b : a), data.today), [data]);
+  const step = (sign: string, name: string, by: number, disabled: boolean) => (
+    <Touch name={name} disabled={disabled} onPress={() => onMove(rangeOf(part, range.from, by))} style={styles.arrow}>
+      <Text style={styles.sign}>{sign}</Text>
+    </Touch>
+  );
+  return (
+    <>
+      <View style={styles.between}>
+        {step('‹', `The ${part.toLowerCase()} before`, -1, range.from <= first)}
+        <View style={styles.middle}>
+          <Text style={styles.title}>{titleOf(part, range)}</Text>
+          {!over && <Text style={styles.dim}>still going on, up to yesterday</Text>}
+        </View>
+        {step('›', `The ${part.toLowerCase()} after`, 1, range.to >= data.today)}
+      </View>
+      {headline !== '' && <Status>{headline}</Status>}
+      {!numbers.length ? (
+        <Note>Nothing here yet.</Note>
+      ) : (
+        <Grid>
+          {numbers.map((one) => (
+            <Fact key={one.id} name={one.name} tint={one.tint} value={amount(one, one.value)} unit={unitOf(one)} under={against(one, part)} underTint={TONES[one.tone]} />
+          ))}
+        </Grid>
+      )}
+      {(best || rings || nights || records.length > 0) && <Section>WORTH KNOWING</Section>}
+      <Grid>
+        {best && <Fact name="Most steps" tint={color.green} value={number(best.steps)} under={date(best.day)} />}
+        {rings && <Fact name="All rings closed" tint={color.red} value={String(rings.closed)} unit={`of ${rings.of} days`} />}
+        {nights && <Fact name="Longest night" tint={color.purple} value={span(nights.longest.asleep)} under={`to ${date(nights.longest.day)}`} />}
+        {nights && <Fact name="Shortest night" tint={color.purple} value={span(nights.shortest.asleep)} under={`to ${date(nights.shortest.day)}`} />}
+        {weekdays && <Fact name="You walk most on" tint={color.green} value={weekday(weekdays.most[0])} under={`${number(weekdays.most[1])} steps`} />}
+        {weekdays && <Fact name="And least on" tint={color.orange} value={weekday(weekdays.least[0])} under={`${number(weekdays.least[1])} steps`} />}
+        {records.map((set) => <Fact key={set.exercise} name={`New best: ${set.exercise}`} tint={color.violet} value={setText(set)} />)}
+      </Grid>
+      <Note>
+        {found.known} {found.known === 1 ? 'day' : 'days'} from your watch. The numbers are of a day, on average, over the days that are known. Workouts, training and lifted are all of it together.
+        {headline === '' ? ` The next ${part.toLowerCase()} is compared with this one.` : ''}
+      </Note>
+    </>
+  );
+}
+
+function Years({ data, open }: { data: Data; open: Open }) {
+  const running = Number(data.today.slice(0, 4));
+  const now = wrapNow(data.today);
+  const there = now !== null && yearsOf(data).includes(now);
+  return (
+    <>
+      <Grid>
+        {there && <WrapCard year={now} open={open} />}
+        {now !== running && <Tile title={`${running} wrap`} value="Ready on 31 December" />}
+      </Grid>
+      <Note>Your whole year as a show: steps, water, workouts, sleep and more. It comes every year on 31 December and is gone after {WRAP_UNTIL} January. Share its last picture to keep it.</Note>
+      {now === null && yearsOf(data).includes(running) && <Button title="Try it now, with the year so far" onPress={() => open('wrap', String(running))} />}
+    </>
+  );
+}
+
+export const WrapCard = ({ year, open }: { year: number; open: Open }) => (
+  <Touch name={`Your ${year}`} radius={22} onPress={() => open('wrap', String(year))} style={styles.wrap}>
+    <CardTitle shape="star" tint={color.orange}>Your wrap</CardTitle>
+    <View>
+      <Text style={styles.year}>{year}</Text>
+      <Text style={styles.dim}>Tap to play, until {WRAP_UNTIL} January</Text>
+    </View>
+  </Touch>
+);
+
+export function InsightsCard({ open }: { open: Open }) {
+  const data = useData();
+  const range = newestOf(data, 'Week');
+  const { headline, over } = useMemo(() => insightOf(data, 'Week', range), [data]);
+  return (
+    <Touch name={`Insights. ${headline}`} radius={22} onPress={() => open('insights')} style={styles.wrap}>
+      <CardTitle shape="bulb" tint={color.orange}>Insights</CardTitle>
+      <View style={styles.words}>
+        <Text style={styles.line}>{headline || (over ? 'Your last week' : 'Your week so far')}</Text>
+        <Text style={styles.dim}>{titleOf('Week', range)}</Text>
+      </View>
+    </Touch>
+  );
+}
+
+const styles = StyleSheet.create({
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  middle: { alignItems: 'center' },
+  arrow: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center' },
+  sign: { color: color.text, fontSize: 30, lineHeight: 34, fontWeight: '600' },
+  title: { color: color.text, fontSize: 17, fontWeight: '700' },
+  dim: { color: color.dim, fontSize: 13 },
+  wrap: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
+  words: { gap: 4 },
+  line: { color: color.text, fontSize: 15, lineHeight: 19, fontWeight: '700' },
+  year: { color: color.text, fontSize: 38, fontWeight: '800', letterSpacing: -1 },
+});

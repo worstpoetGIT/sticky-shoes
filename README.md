@@ -27,7 +27,7 @@ The *iPhone app (unsigned)* workflow builds an IPA and puts it on the Releases p
 
 ## Privacy
 
-You sign in with a code sent by email. Health data, food, water, activities and goals are stored on the Sticky Shoes
+You sign in with a code sent by email. Health data, food, water, activities, strength sets and goals are stored on the Sticky Shoes
 server, with a copy on the phone; you can export it, or delete the account with everything in it from Settings.
 The Huawei account ID and the pairing key stay in the iPhone's Keychain and never go to the server.
 

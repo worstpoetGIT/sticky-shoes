@@ -82,6 +82,7 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
           open('running');
         }}
       />
+      {chosen === 'strength' && <Button title="Log your sets" onPress={() => open('lifts')} />}
       <Grid>{past.slice(0, 50).map((item) => <Entry key={item.id} item={item} open={open} />)}</Grid>
       <Section>ADD ONE BY HAND</Section>
       <Grid>

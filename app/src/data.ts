@@ -8,7 +8,9 @@ import { restOf } from './burn';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
+import type { Eaten, Meal } from './foods';
 import { learned, mondayOf } from './learn';
+import type { Lifts, LiftSet } from './lifts';
 import { log } from './log';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
@@ -33,7 +35,7 @@ export type Day = {
 /** Belongs to the day it ended on. `asleep` leaves out the minutes awake. */
 export type Night = WatchNight & { day: string; asleep: number };
 export type Water = { day: string; time: number; ml: number };
-export type Food = { day: string; time: number; name: string; calories: number };
+export type Food = Eaten & { day: string; time: number };
 export type Activity = {
   day: string;
   time: number;
@@ -69,6 +71,7 @@ export type Settings = {
   target: Target;
   /** Kilos by day, as weighed */
   weights?: Record<string, number>;
+  meals?: Meal[];
   /** The goals come from one's own days. `week`: the Monday of the week they were last worked out. */
   learn?: { off?: true; week?: string };
   /** The order of the cards on Today, History and Streaks, and of the activities. Not there: the normal one. */
@@ -90,6 +93,9 @@ const START: Settings = {
   target: { weight: 0, pace: 0.5 },
 };
 
+/** The sets of a day are kept among the activities, which the server knows, under an id of their own */
+const LIFTS = 'lifts-';
+
 export type Data = {
   today: string;
   days: Record<string, Day>;
@@ -97,13 +103,14 @@ export type Data = {
   water: With<Water>[];
   food: With<Food>[];
   activity: With<Activity>[];
+  lifts: Lifts[];
   settings: Settings;
   /** Someone new has none yet. Unknown until the server has sent everything. */
   setUp: 'yes' | 'no' | 'unknown';
 };
 
 function load(): Data {
-  const all: Data = { today: dayId(new Date()), days: {}, sleep: [], water: [], food: [], activity: [], settings: START, setUp: noted('all_here') ? 'no' : 'unknown' };
+  const all: Data = { today: dayId(new Date()), days: {}, sleep: [], water: [], food: [], activity: [], lifts: [], settings: START, setUp: noted('all_here') ? 'no' : 'unknown' };
   for (const { kind, id, data } of readAll()) {
     const value = JSON.parse(data!);
     if (kind === 'day') all.days[id] = value;
@@ -111,6 +118,7 @@ function load(): Data {
       all.settings = { ...START, ...value };
       all.setUp = 'yes';
     }
+    else if (kind === 'activity' && id.startsWith(LIFTS)) all.lifts.push(value);
     else if (kind === 'sleep' || kind === 'water' || kind === 'food' || kind === 'activity') all[kind].push({ ...value, id });
   }
   for (const list of [all.water, all.food, all.activity]) list.sort((a, b) => a.time - b.time);
@@ -163,9 +171,26 @@ export function addWater(ml: number) {
   save('water', newId(), { ...stamp(), ml });
   poured();
 }
+/** As a new drink at the same time: the watch and the widget know a drink by its id, and do not look at it again */
+export function changeWater(id: string, ml: number) {
+  const old = data.water.find((drink) => drink.id === id);
+  if (!old || old.ml === ml) return;
+  write('water', id, null);
+  save('water', newId(), { day: old.day, time: old.time, ml });
+  poured();
+}
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
-export const saveFood = (name: string, calories: number, old?: With<Food>) =>
-  save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name, calories });
+export const saveFood = ({ name, calories, protein }: Eaten, old?: With<Food>) =>
+  save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name, calories, protein });
+export const saveLifts = (day: string, sets: LiftSet[]) =>
+  save('activity', LIFTS + day, sets.length ? ({ day, sets } satisfies Lifts) : null);
+/** Without items it is taken off */
+export function saveMeal(meal: Omit<Meal, 'id'> & { id?: string }) {
+  const { meals = [] } = data.settings;
+  const next = { ...meal, id: meal.id ?? newId() };
+  const known = meals.some(({ id }) => id === next.id);
+  saveSettings({ meals: !meal.items.length ? meals.filter(({ id }) => id !== next.id) : known ? meals.map((old) => (old.id === next.id ? next : old)) : [...meals, next] });
+}
 export function remove(kind: 'water' | 'food' | 'activity', id: string) {
   if (kind === 'activity') dropHere('route', id);
   save(kind, id, null);

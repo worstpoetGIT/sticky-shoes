@@ -12,6 +12,9 @@ import { Activity } from './src/pages/Activity';
 import { Food } from './src/pages/Food';
 import { Goals } from './src/pages/Goals';
 import { History, leftHistory } from './src/pages/History';
+import { Insights } from './src/pages/Insights';
+import { Lifts } from './src/pages/Lifts';
+import { Meal } from './src/pages/Meal';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
 import { Running } from './src/pages/Running';
@@ -25,14 +28,16 @@ import { Streaks } from './src/pages/Streaks';
 import { Stress } from './src/pages/Stress';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
+import { Water } from './src/pages/Water';
 import { WatchApps } from './src/pages/WatchApps';
 import { Weight } from './src/pages/Weight';
 import { WatchFaces } from './src/pages/WatchFaces';
+import { Wrap } from './src/pages/Wrap';
 import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'water' | 'meal' | 'lifts' | 'insights' | 'wrap';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -65,11 +70,11 @@ function Scroll({ children }: { children: ReactNode }) {
 const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; open: Open }) => <Scroll><Screen open={open} /></Scroll>);
 
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
-  if (name === 'food') return <Food close={close} />;
+  if (name === 'food') return <Food open={open} close={close} />;
   if (name === 'activity') return <Activity type={detail} open={open} close={close} />;
   if (name === 'plan') return <Plan type={detail!} open={open} close={close} />;
   if (name === 'running') return <Running open={open} close={close} />;
-  if (name === 'session') return <Session id={detail!} close={close} />;
+  if (name === 'session') return <Session id={detail!} open={open} close={close} />;
   if (name === 'stats') {
     const [metric, from] = detail!.split(' ');
     return <Stats metric={metric as Shown} from={from} open={open} close={close} />;
@@ -80,6 +85,10 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'weight') return <Weight open={open} close={close} />;
   if (name === 'readiness') return <Readiness close={close} />;
   if (name === 'stress') return <Stress close={close} />;
+  if (name === 'water') return <Water close={close} />;
+  if (name === 'meal') return <Meal id={detail} close={close} />;
+  if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
+  if (name === 'insights') return <Insights open={open} close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;
 }
@@ -147,17 +156,23 @@ function Pages() {
   if (!ready) return <View style={styles.page} />;
   if (!signedIn) return <View style={styles.page}><Scroll><SignIn /></Scroll></View>;
   if (setUp !== 'yes') return <View style={styles.page}><SetUp waiting={setUp === 'unknown'} frame={Scroll} /></View>;
+  const layer = ({ id, name, detail, leaving }: OpenPage) => {
+    const close = () => leave((page) => page.id === id);
+    return (
+      <Layer key={id} leaving={!!leaving} onGone={() => setPages((all) => all.filter((page) => page.id !== id))}>
+        {name === 'wrap' ? <Wrap year={Number(detail)} close={close} /> : <Scroll><Detail name={name} detail={detail} open={open} close={close} /></Scroll>}
+      </Layer>
+    );
+  };
   return (
     <View style={styles.page}>
       <Pager at={at} scroller={scroller}>
         {TABS.map(({ name, Screen }) => <Tab key={name} Screen={Screen} open={open} />)}
       </Pager>
-      {pages.map(({ id, name, detail, leaving = false }) => (
-        <Layer key={id} leaving={leaving} onGone={() => setPages((all) => all.filter((page) => page.id !== id))}>
-          <Scroll><Detail name={name} detail={detail} open={open} close={() => leave((page) => page.id === id)} /></Scroll>
-        </Layer>
-      ))}
+      {pages.filter(({ name }) => name !== 'wrap').map(layer)}
       <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />
+      {/* The only one that takes the whole screen */}
+      {pages.filter(({ name }) => name === 'wrap').map(layer)}
     </View>
   );
 }

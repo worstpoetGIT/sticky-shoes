@@ -3,7 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayId } from '../calc';
 import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
+import { proteinGoal, together } from '../foods';
 import { Battery } from '../icons';
+import { wrapNow } from '../insights';
 import { Rings } from '../Rings';
 import { duration } from '../route';
 import { useSession } from '../session';
@@ -16,6 +18,8 @@ import { planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
 import { useClock } from './Running';
+import { WrapCard } from './Insights';
+import { LiftsCard } from './Lifts';
 import { StreakCard } from './Streaks';
 import { WeightCard } from './Weight';
 
@@ -50,7 +54,10 @@ function SyncChip({ open }: { open: Open }) {
 
 /** What you burned, and the balance once there is food to weigh against it. How it is worked out is on the page of food. */
 function CaloriesCard({ open }: { open: Open }) {
-  const { eaten, burned, resting, moving, measured } = balance(useData());
+  const data = useData();
+  const { eaten, burned, resting, moving, measured } = balance(data);
+  const { protein } = together(data.food.filter((item) => item.day === data.today));
+  const wanted = proteinGoal(data.settings.profile.weight);
   const left = burned === null ? null : eaten - burned;
   const line = (name: string, value: string, tint: string = color.dim) => (
     <View style={styles.between}>
@@ -69,6 +76,7 @@ function CaloriesCard({ open }: { open: Open }) {
         {resting !== null && line('At rest', `${measured ? '' : '≈'}${number(resting)}`)}
         {burned !== null && line('All together', `${measured ? '' : '≈'}${number(burned)}`)}
         {eaten > 0 && line('Eaten', number(eaten), color.orange)}
+        {protein !== undefined && line('Protein', `${protein}${wanted ? `/${wanted}` : ''} g`)}
         {eaten > 0 && left !== null && line(left <= 0 ? 'Burned more' : 'Eaten more', number(Math.abs(left)), left <= 0 ? color.green : color.dim)}
       </View>
       <Button strong small title="+ Log food" onPress={() => open('food')} />
@@ -227,6 +235,8 @@ export function Today({ open }: { open: Open }) {
           readiness: <ReadinessCard open={open} />,
           stress: <StressCard open={open} />,
           training: <TrainingCard />,
+          wrap: <WrapCard year={wrapNow(data.today) ?? 0} open={open} />,
+          lifts: <LiftsCard open={open} />,
           streaks: <StreakCard open={open} />,
           calories: <CaloriesCard open={open} />,
           weight: <WeightCard open={open} />,
@@ -250,7 +260,7 @@ export function Today({ open }: { open: Open }) {
             </Card>
           ),
           water: (
-            <Card style={styles.tile}>
+            <Touch name="Water" radius={22} onPress={() => open('water')} style={styles.opens}>
               <CardTitle shape="water" tint={color.blue}>Water</CardTitle>
               <View>
                 <Text style={styles.big}>{number(drunk.reduce((total, glass) => total + glass.ml, 0))}</Text>
@@ -262,7 +272,7 @@ export function Today({ open }: { open: Open }) {
                 </Touch>
                 <Button strong small title={`+ ${bottle}`} onPress={() => addWater(bottle)} style={styles.plus} />
               </View>
-            </Card>
+            </Touch>
           ),
           sleep: (
             <Touch radius={22} onPress={() => open('stats', 'Sleep')} style={styles.opens}>
@@ -340,7 +350,7 @@ const styles = StyleSheet.create({
   part: { color: color.text, fontSize: 21, fontWeight: '700' },
   minus: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
   minusText: { color: color.text, fontSize: 23, lineHeight: 27, fontWeight: '600' },
-  plus: { width: 92 },
+  plus: { minWidth: 92 },
   now: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   nowNumber: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

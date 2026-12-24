@@ -35,7 +35,7 @@ export function read(text: string): Told | null {
     if (told?.t !== 'log' || !Array.isArray(told.e)) return null;
     const good = (drink: unknown) =>
       Array.isArray(drink) && typeof drink[0] === 'string' && drink[0].length > 0 && drink[0].length <= 40 &&
-      drink[1] > 0 && drink[1] <= 5000 && drink[2] > 1_700_000_000 && drink[2] < 4_000_000_000;
+      drink[1] > 0 && drink[1] <= 99_999 && drink[2] > 1_700_000_000 && drink[2] < 4_000_000_000;
     return { t: 'log', e: told.e.filter(good), left: Number(told.left) || 0, shows: String(told.h), opened: told.o === 1 };
   } catch {
     return null;
