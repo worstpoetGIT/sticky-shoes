@@ -1,7 +1,8 @@
 //! The door between the app and the core: one C function, JSON in, JSON out.
 //!
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "stress" | "workouts" |
-//! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app", ...}`, and `trip_...` for a session that the phone records.
+//! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app" |
+//! "faces" | "show_face" | "music", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -14,6 +15,7 @@ use serde_json::{Value, json};
 use crate::apps::Package;
 use crate::goals::Goal;
 use crate::health::{Person, Sample};
+use crate::music::Playing;
 use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
 use crate::sleep::Night;
 use crate::trip::{Fix, Trip};
@@ -146,6 +148,23 @@ fn call(request: &[u8]) -> Value {
             Some(package) => output(session.remove_app(package)),
             None => error("no package"),
         },
+        "faces" => output(session.faces()),
+        "show_face" => match (request["id"].as_str(), request["version"].as_str()) {
+            (Some(id), Some(version)) => output(session.show_face(id, version)),
+            _ => error("no face"),
+        },
+        "music" => {
+            // The watch shows only a line of each
+            let text = |name: &str| request[name].as_str().unwrap_or_default().chars().take(60).collect();
+            let byte = |name: &str| u8::try_from(number(name).unwrap_or_default()).unwrap_or(u8::MAX);
+            output(session.tell_music(&Playing {
+                artist: text("artist"),
+                title: text("title"),
+                playing: request["playing"].as_bool(),
+                volume: byte("volume"),
+                loudest: byte("loudest"),
+            }))
+        }
         "goals" => {
             let wanted = |goal: Goal| Some((goal, u32::try_from(request["goals"][goal.name()].as_u64()?).ok()?));
             let goals: Vec<_> = Goal::ALL.into_iter().filter_map(wanted).collect();
@@ -215,6 +234,19 @@ fn event(event: &Event) -> Value {
                 .map(|app| json!({ "package": app.package, "name": app.name, "version": app.version })).collect::<Vec<_>>(),
         }),
         Event::AppsDone { problem } => json!({ "is": "apps_done", "problem": problem }),
+        Event::Faces(faces) => json!({
+            "is": "faces",
+            "faces": faces.iter()
+                .map(|face| json!({
+                    "id": face.id, "version": face.version, "name": face.name, "current": face.current, "factory": face.factory,
+                }))
+                .collect::<Vec<_>>(),
+        }),
+        Event::FacesDone { problem } => json!({ "is": "faces_done", "problem": problem }),
+        Event::MusicAsked => json!({ "is": "music_asked" }),
+        Event::MusicPressed { button, volume } => {
+            json!({ "is": "music_pressed", "button": button.map(|button| button.name()), "volume": volume })
+        }
         Event::Other { service, command, body } => {
             json!({ "is": "other", "service": service, "command": command, "body": hex(body) })
         }

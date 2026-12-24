@@ -24,11 +24,12 @@ import { Streaks } from './src/pages/Streaks';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
 import { WatchApps } from './src/pages/WatchApps';
+import { WatchFaces } from './src/pages/WatchFaces';
 import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'arrange';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'faces' | 'arrange';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -73,6 +74,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'streaks') return <Streaks close={close} />;
   if (name === 'arrange') return <Arrange page={detail as 'today' | 'history'} close={close} />;
   if (name === 'apps') return <WatchApps close={close} />;
+  if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;
 }
 

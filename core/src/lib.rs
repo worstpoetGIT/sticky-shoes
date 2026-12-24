@@ -4,12 +4,14 @@
 
 pub mod apps;
 pub mod crypto;
+pub mod faces;
 pub mod ffi;
 pub mod files;
 pub mod goals;
 pub mod health;
 pub mod hichain;
 pub mod link;
+pub mod music;
 pub mod packet;
 pub mod session;
 pub mod sleep;

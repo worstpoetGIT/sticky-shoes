@@ -3,6 +3,8 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::faces::Face;
+use crate::music::Playing;
 use crate::apps::Package;
 use crate::workouts::Heart;
 
@@ -49,6 +51,9 @@ struct Watch {
     upload_size: usize,
     installer: Installer,
     apps: Vec<(String, String)>,
+    /// The face it shows, and whether it lets go of it
+    face: String,
+    stubborn: bool,
 }
 
 impl Watch {
@@ -241,6 +246,24 @@ impl Watch {
             (0x17, 0x0A) => {
                 let index = request.nested(0x81).unwrap().int(0x03).unwrap();
                 workouts::tests::record(if index == 0 { &[0, 88, 120] } else { &[164, 140] })
+            }
+            (0x27, 0x02) => {
+                let face = |id: &str, kind: u8| {
+                    let kind = kind | u8::from(self.face == id);
+                    Tlv::new().with(0x03, id.as_bytes()).with(0x04, *b"1.0.1").with(0x05, [kind]).serialize()
+                };
+                Tlv::new().with(0x81, Tlv::new().with(0x82, face("111", 2)).with(0x82, face("222", 0)).serialize())
+            }
+            (0x27, 0x03) => {
+                if !self.stubborn {
+                    self.face = String::from_utf8(request.value(0x01).unwrap().to_vec()).unwrap();
+                }
+                ok
+            }
+            (0x27, 0x06) => {
+                assert_eq!(request.nested(0x82).unwrap().items.len(), 2);
+                let name = Tlv::new().with(0x04, *b"222").with(0x05, *b"Maximum Modules").serialize();
+                Tlv::new().with(0x82, Tlv::new().with(0x83, name).serialize())
             }
             (0x34, 0x01) => {
                 self.told.push(request.clone());
@@ -595,4 +618,62 @@ fn a_watch_silent_about_an_app_is_asked_for_its_list() {
     let (mut session, _) = connected();
     session.apps();
     assert!(matches!(session.timed_out().events[..], [Event::AppsDone { problem: Some(_) }]));
+}
+
+fn two_faces(current: &str) -> Event {
+    let face = |id: &str, name: &str, factory| Face {
+        id: id.into(),
+        version: "1.0.1".into(),
+        name: name.into(),
+        current: current == id,
+        factory,
+    };
+    Event::Faces(vec![face("111", "", true), face("222", "Maximum Modules", false)])
+}
+
+#[test]
+fn lists_the_faces_and_shows_another() {
+    let (mut session, mut watch) = connected();
+    watch.face = "111".into();
+    let out = session.faces();
+    assert_eq!(run(&mut session, &mut watch, out), [two_faces("111"), Event::FacesDone { problem: None }]);
+    let out = session.show_face("222", "1.0.1");
+    assert_eq!(run(&mut session, &mut watch, out), [two_faces("222"), Event::FacesDone { problem: None }]);
+
+    watch.stubborn = true;
+    let out = session.show_face("111", "1.0.1");
+    let events = run(&mut session, &mut watch, out);
+    assert!(matches!(&events[..], [_, Event::FacesDone { problem: Some(_) }]), "{events:?}");
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn a_watch_silent_about_its_faces_can_still_sync() {
+    let (mut session, mut watch) = connected();
+    session.faces();
+    assert!(matches!(session.timed_out().events[..], [Event::FacesDone { problem: Some(_) }]));
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn the_music_goes_in_between() {
+    let (mut session, mut watch) = connected();
+    let sync = session.sync(6000, 9000);
+    let asked = session.receive(&watch.say(0x25, 0x01, Tlv::new()));
+    assert_eq!((asked.events, asked.timeout, asked.frames.len()), (vec![Event::MusicAsked], None, 1));
+    let pressed = session.receive(&watch.say(0x25, 0x03, Tlv::new().with(0x01, [4])));
+    assert_eq!(pressed.events, [Event::MusicPressed { button: Some(Button::Next), volume: None }]);
+    let louder = session.receive(&watch.say(0x25, 0x03, Tlv::new().with(0x02, [9])));
+    assert_eq!(louder.events, [Event::MusicPressed { button: None, volume: Some(9) }]);
+
+    let now = Playing { artist: "A".into(), title: "B".into(), playing: Some(true), volume: 8, loudest: 16 };
+    let told = session.tell_music(&now);
+    assert_eq!((told.events.len(), told.timeout), (0, None));
+    // Its answer is no news
+    let answer = watch.reply(&told.frames);
+    assert_eq!(watch.asked.last(), Some(&(0x25, 0x02)));
+    assert_eq!(session.receive(&answer), Output::default());
+    assert_eq!(run(&mut session, &mut watch, sync).last(), Some(&Event::SyncDone));
 }

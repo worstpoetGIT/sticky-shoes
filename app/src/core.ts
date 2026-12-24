@@ -27,6 +27,11 @@ export type CoreEvent =
   | { is: 'app_progress'; sending: boolean; percent: number }
   | { is: 'apps'; apps: WatchApp[] }
   | { is: 'apps_done'; problem: string | null }
+  | { is: 'faces'; faces: WatchFace[] }
+  | { is: 'faces_done'; problem: string | null }
+  /** The music page of the watch: it wants to know what plays, or a button was pressed */
+  | { is: 'music_asked' }
+  | { is: 'music_pressed'; button: string | null; volume: number | null }
   | { is: 'other'; service: number; command: number; body: string }
   | { is: 'failed'; why: string };
 
@@ -71,6 +76,10 @@ export type WatchWorkout = {
 /** In centimetres, kilos and years. The watch needs them for metres and calories. */
 export type Wearer = { height: number; weight: number; age: number; female: boolean };
 
+export type WatchFace = { id: string; version: string; name: string; current: boolean; factory: boolean };
+/** Volume from 0 to `loudest`. `source` is who told it. */
+export type Playing = { title: string; artist: string; playing: boolean; volume: number; loudest: number; source: string };
+
 export type WatchApp = { package: string; name: string; version: string };
 
 export type Output = { frames: string[]; events: CoreEvent[]; timeout: number | null };
@@ -95,6 +104,9 @@ type Request =
   /** `file` is a signed .bin in base64 */
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }
+  | { do: 'faces' }
+  | { do: 'show_face'; id: string; version: string }
+  | ({ do: 'music' } & Omit<Playing, 'source'>)
   | { do: 'tell_app'; message: string }
   | ({ do: 'person' } & Wearer)
   | { do: 'goals'; goals: Partial<Record<GoalName, number>>; now: number };
@@ -122,7 +134,7 @@ type Card = { paused: boolean; clockFrom: number; seconds: number; metres: numbe
 export type Tap = { do: 'pause' | 'resume' | 'stop'; at: number };
 type Address = { name: string; area: string; lat: number; lon: number };
 
-declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void }> {
+declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
@@ -138,6 +150,11 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   widgetDrawn(): number | null;
   widgetTaps(): { key: string; id: string; ml: number; time: number; gone: boolean }[];
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
+  musicNow(): Promise<Playing>;
+  musicPress(button: string): Promise<string>;
+  musicVolume(level: number): Promise<string>;
+  musicAllowed(): boolean;
+  musicAllow(): Promise<boolean>;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
 export const NativeDock = requireNativeView<ViewProps & { selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }>('StickyCore');
@@ -187,3 +204,15 @@ export const widgets = {
 export const onWidgetDrink = (tell: () => void) => native.addListener('drink', tell);
 
 export const findAddresses = (typed: string, near: [number, number] | null) => native.findPlaces(typed, near);
+
+/** What plays on the iPhone, see Music.swift */
+export const music = {
+  now: () => native.musicNow(),
+  /** Both answer with who was asked, for the log */
+  press: (button: string) => native.musicPress(button),
+  volume: (level: number) => native.musicVolume(level),
+  /** Only Apple Music needs it */
+  allowed: () => native.musicAllowed(),
+  allow: () => native.musicAllow(),
+};
+export const onMusic = (tell: () => void) => native.addListener('music', tell);

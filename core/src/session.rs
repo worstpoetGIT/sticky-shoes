@@ -6,13 +6,16 @@
 use std::collections::VecDeque;
 
 use self::apps::Reason;
+use self::extras::Look;
 use crate::apps::{Install, Installed};
 use crate::crypto;
+use crate::faces::{self, Face};
 use crate::files::{self, File};
 use crate::goals::{self, Goal};
 use crate::health::{self, Sample, Totals};
 use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_from_pin};
 use crate::link::{self, Link, SUCCESS};
+use crate::music::{self, Button};
 use crate::packet::{Packet, Reassembler};
 use crate::sleep::{self, Night};
 use crate::stress::{self, Stress};
@@ -115,6 +118,13 @@ pub enum Event {
     Apps(Vec<Installed>),
     /// Listing, installing or removing has ended, well when there is no problem
     AppsDone { problem: Option<String> },
+    /// The faces on the watch
+    Faces(Vec<Face>),
+    /// Listing or showing one has ended, well when there is no problem
+    FacesDone { problem: Option<String> },
+    /// The music page of the watch wants to know what is playing
+    MusicAsked,
+    MusicPressed { button: Option<Button>, volume: Option<u8> },
     /// In percent
     Battery(u64),
     /// Anything else the watch said, decrypted, for the log
@@ -183,6 +193,7 @@ enum Stage {
     Apps(Reason),
     Install(Box<Install>),
     Remove(String),
+    Faces(Look),
     Dead,
 }
 
@@ -329,6 +340,10 @@ impl Session {
                 Ok(())
             }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
+            Stage::Faces(_) => match std::mem::replace(&mut self.stage, Stage::Ready) {
+                Stage::Faces(look) => self.faces_message(&mut out, look, None),
+                _ => Ok(()),
+            },
             Stage::Beats { .. } => self.after_beats(&mut out),
             Stage::FileOpen { .. }
             | Stage::FileInfo { .. }
@@ -404,12 +419,13 @@ impl Session {
             Stage::WorkoutList | Stage::Workout { .. } | Stage::Beats { .. } => "workouts",
             Stage::App { .. } => "watch app",
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
+            Stage::Faces(_) => "watch faces",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
 
     fn expected(&self) -> Option<(u8, u8)> {
-        Some(match self.stage {
+        Some(match &self.stage {
             Stage::Link => (link::SERVICE, link::LINK_PARAMS),
             Stage::Negotiate => (link::SERVICE, link::NEGOTIATION),
             Stage::Pin => (link::SERVICE, link::PIN),
@@ -431,6 +447,7 @@ impl Session {
             Stage::WorkoutList => (workouts::SERVICE, workouts::LIST),
             Stage::Workout { .. } => (workouts::SERVICE, workouts::TOTALS),
             Stage::Beats { .. } => (workouts::SERVICE, workouts::RECORDS),
+            Stage::Faces(look) => (faces::SERVICE, Self::faces_command(look)),
             // What is about apps is sorted out before anyone asks what is expected
             Stage::App { .. } | Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) | Stage::Ready | Stage::Dead => return None,
         })
@@ -440,6 +457,7 @@ impl Session {
         match (packet.service, packet.command) {
             (water_app::SERVICE, water_app::MESSAGE) => return self.app_message(packet, out),
             (files::SERVICE, files::BLOCK) => return self.file_piece(packet, out),
+            (music::SERVICE, _) if self.session_key.is_some() => return self.music_message(packet, out),
             _ => {}
         }
         if self.is_about_apps(packet) {
@@ -635,6 +653,7 @@ impl Session {
                     | Stage::Negotiate
                     | Stage::Goal { .. }
                     | Stage::Person
+                    | Stage::Faces(_)
                     | Stage::Workout { .. }
                     | Stage::Beats { .. }
             )
@@ -741,6 +760,7 @@ impl Session {
                 self.settle(out, Event::PersonAnswered(reply.int(0x7F).or(Some(SUCCESS))));
                 Ok(())
             }
+            Stage::Faces(look) => self.faces_message(out, look, Some(&reply)),
             Stage::FileOpen { why } => match files::opened(&reply) {
                 Some((id, size)) if size > 0 => {
                     self.stage = Stage::FileInfo { why, id, size };
@@ -967,6 +987,7 @@ pub fn new_device_id() -> Option<String> {
 }
 
 mod apps;
+mod extras;
 
 #[cfg(test)]
 mod tests;

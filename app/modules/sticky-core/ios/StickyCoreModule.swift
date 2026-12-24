@@ -22,11 +22,12 @@ public class StickyCoreModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("StickyCore")
-    Events("wake", "live", "drink")
+    Events("wake", "live", "drink", "music")
 
     OnCreate {
       DispatchQueue.main.async { [weak self] in
         Alarm.shared.onWake = { why in self?.sendEvent("wake", ["why": why]) }
+        Music.shared.onChange = { self?.sendEvent("music") }
       }
       self.taps = [(LiveCommand.posted, "live"), (Drinks.heard, "drink")].map { name, event in
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sendEvent(event) }
@@ -69,6 +70,15 @@ public class StickyCoreModule: Module {
     Function("widgetTaps") { () -> [[String: Any]] in
       WidgetStore.taps().map { ["key": $0.key, "id": $0.drink.id, "ml": $0.drink.ml, "time": $0.drink.time, "gone": $0.gone] }
     }
+    AsyncFunction("musicNow") { (promise: Promise) in
+      Music.shared.now { promise.resolve($0) }
+    }.runOnQueue(.main)
+    AsyncFunction("musicPress") { (button: String) -> String in Music.shared.press(button) }.runOnQueue(.main)
+    AsyncFunction("musicVolume") { (level: Int) -> String in Music.shared.volume(level) }.runOnQueue(.main)
+    Function("musicAllowed") { () -> Bool in Music.allowed }
+    AsyncFunction("musicAllow") { (promise: Promise) in
+      Music.allow { promise.resolve($0) }
+    }.runOnQueue(.main)
     View(DockView.self) {
       Events("onChoose")
       Prop("selected") { (view: DockView, index: Int) in view.choose(index) }

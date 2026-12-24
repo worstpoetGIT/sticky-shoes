@@ -3,6 +3,7 @@ import { Alert, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { exportText, saveSettings, useData } from '../data';
 import { feel } from '../haptics';
+import { music } from '../core';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
@@ -22,6 +23,14 @@ export function Settings({ open }: { open: Open }) {
   const watch = useWatch();
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
+
+  const [hears, setHears] = useState(music.allowed);
+
+  // iOS asks only once
+  const allowMusic = (yes: boolean) => {
+    setHears(yes);
+    if (!yes) Alert.alert('Not allowed', 'You can allow it in the iPhone Settings, under Apps, Sticky Shoes, Media & Apple Music.');
+  };
 
   const edit = { settings, change: saveSettings };
 
@@ -63,7 +72,9 @@ export function Settings({ open }: { open: Open }) {
       <Card>
         <Row title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Row title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
+        <Row title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
         <Row title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
+        <Row title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
         <Row title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
       </Card>
       <Section>APP</Section>

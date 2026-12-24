@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
-import { core, keepScreenOn, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp } from './core';
+import { core, keepScreenOn, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
@@ -16,6 +16,8 @@ const NOTIFY = 'FE02';
 const SEARCH_SECONDS = 15;
 
 type Phase = 'off' | 'connecting' | 'busy';
+/** As last seen, and how what was asked last has ended. While `going`, see `message` of the state. */
+type Asked<T> = { list: T[] | null; going: boolean; message: string; failed: boolean };
 type WatchState = {
   phase: Phase;
   /** Only connecting again or passing on water, by itself: nothing to show as a sync */
@@ -25,8 +27,8 @@ type WatchState = {
   syncedAt: Date | null;
   /** Why the water on the watch and here may differ, or empty */
   water: string;
-  /** Apps on the watch as last seen, and how listing, installing or removing one ended. While `going`, see `message` above. */
-  apps: { list: WatchApp[] | null; going: boolean; message: string; failed: boolean };
+  apps: Asked<WatchApp>;
+  faces: Asked<WatchFace>;
 };
 
 let state: WatchState = {
@@ -37,6 +39,7 @@ let state: WatchState = {
   syncedAt: noted('synced_at') ? new Date(Number(noted('synced_at'))) : null,
   water: '',
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
+  faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<WatchState>) => {
@@ -114,33 +117,43 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  request: { do: 'apps' } | { do: 'install'; file: string } | { do: 'remove_app'; package: string };
+  about: 'apps' | 'faces';
+  request:
+    | { do: 'apps' | 'faces' }
+    | { do: 'install'; file: string }
+    | { do: 'remove_app'; package: string }
+    | { do: 'show_face'; id: string; version: string };
   start: string;
   done: string;
 };
-/** Something to do with the apps on the watch, instead of syncing */
+/** Something to do with the apps or faces on the watch, instead of syncing */
 let errand: Errand | null = null;
 export const isErrand = () => errand !== null;
 
 function go(next: Errand) {
   if (state.phase !== 'off') return;
   errand = next;
-  set({ apps: { ...state.apps, going: true, message: '', failed: false } });
+  set({ [next.about]: { ...state[next.about], going: true, message: '', failed: false } });
   void keepScreenOn(true).catch(() => {});
   onlyWater = false;
   void connectAndSync(false);
 }
-export const listApps = () => go({ request: { do: 'apps' }, start: 'Looking which apps are on your watch…', done: '' });
+export const listApps = () => go({ about: 'apps', request: { do: 'apps' }, start: 'Looking which apps are on your watch…', done: '' });
 export const installApp = (file: string, name: string) =>
-  go({ request: { do: 'install', file }, start: `Getting ready to send ${name}…`, done: `${name} is on your watch.` });
+  go({ about: 'apps', request: { do: 'install', file }, start: `Getting ready to send ${name}…`, done: `${name} is on your watch.` });
 export const removeApp = (app: WatchApp) =>
-  go({ request: { do: 'remove_app', package: app.package }, start: `Removing ${app.name || app.package}…`, done: `${app.name || app.package} is gone from your watch.` });
+  go({ about: 'apps', request: { do: 'remove_app', package: app.package }, start: `Removing ${app.name || app.package}…`, done: `${app.name || app.package} is gone from your watch.` });
+
+export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
+export const showFace = ({ id, version }: WatchFace, name: string) =>
+  go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
 
 /** The end of an errand, good or bad */
 function errandOver(message: string, failed: boolean) {
   if (!errand) return;
+  const { about } = errand;
   errand = null;
-  set({ apps: { ...state.apps, going: false, message, failed } });
+  set({ [about]: { ...state[about], going: false, message, failed } });
   void keepScreenOn(false).catch(() => {});
 }
 
@@ -440,6 +453,43 @@ function tellProgress(sending: boolean, percent: number) {
   if (step !== told) log(message);
   told = step;
 }
+
+/** When the music page of the watch last asked or was used. It does not say when it closes. */
+let musicAt = 0;
+let toldMusic = '';
+const MUSIC_PAGE = 10 * 60_000;
+
+/** `answer`: the watch waits for it, so also when nothing has changed */
+async function tellMusic(answer: boolean) {
+  const mine = attempt;
+  if (answer) musicAt = Date.now();
+  try {
+    const { source, ...now } = await music.now();
+    if (mine !== attempt || !device) return;
+    const told = JSON.stringify(now);
+    if (!answer && told === toldMusic) return;
+    toldMusic = told;
+    // Not the title: the log may be sent to someone
+    log(`♪ ${now.playing ? 'Playing' : 'Paused'}, volume ${now.volume}, from: ${source}`);
+    run(() => core({ do: 'music', ...now }));
+  } catch (error) {
+    log(`✗ Music: ${reason(error)}`);
+  }
+}
+
+async function pressMusic(button: string | null, volume: number | null) {
+  musicAt = Date.now();
+  try {
+    if (button) log(`♪ ${button}: ${await music.press(button)}`);
+    if (volume !== null) log(`♪ volume ${volume}: ${await music.volume(volume)}`);
+  } catch (error) {
+    log(`✗ Music: ${reason(error)}`);
+  }
+  // The player needs a moment, and the next song sometimes a longer one
+  setTimeout(() => void tellMusic(true), 300);
+  setTimeout(() => void tellMusic(false), 1500);
+}
+onMusic(() => Date.now() - musicAt < MUSIC_PAGE && void tellMusic(false));
 
 /** Let go of the watch. */
 export const release = () => stop('Not connected', false);
@@ -741,6 +791,21 @@ function handle(event: CoreEvent) {
       }
       return;
     }
+    case 'faces':
+      log(`⌚ Faces: ${event.faces.map((face) => `${face.name || face.id}${face.current ? ' (showing)' : ''}`).join(', ') || 'none'}`);
+      note('watch_faces', JSON.stringify(event.faces));
+      return set({ faces: { ...state.faces, list: event.faces } });
+    case 'faces_done':
+      errandOver(event.problem ?? errand?.done ?? '', event.problem !== null);
+      if (event.problem !== null) {
+        quiet = true;
+        feel.failed();
+      }
+      return finish(); // and stays connected
+    case 'music_asked':
+      return void tellMusic(true);
+    case 'music_pressed':
+      return void pressMusic(event.button, event.volume);
     case 'battery':
       log(`⌚ Battery ${event.level}%`);
       return setBattery(event.level);
