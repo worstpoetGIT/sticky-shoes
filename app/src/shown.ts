@@ -1,13 +1,14 @@
 // What the widgets show. Sums only, so that it can be tested without a phone. The other side is WidgetStore.swift.
 import { goalsFor } from './calc.ts';
 import type { Data } from './data';
+import { apart } from './naps.ts';
 
 const part = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
 export function shownOf({ today, days, sleep, water, settings }: Data) {
   const day = days[today];
   const goals = goalsFor(today, settings.goals, settings.gymDays);
-  const nights = sleep.filter((night) => night.day === today);
+  const nights = apart(sleep.filter((night) => night.day === today)).nights;
   const longest = nights.reduce<(typeof nights)[number] | null>((a, b) => (a && a.asleep >= b.asleep ? a : b), null);
   return {
     day: today,

@@ -271,8 +271,8 @@ function Heart({ width, height }: Size) {
   );
 }
 
-/** A dot for every day of it */
-const Chain = ({ width, height, days }: Size & { days: number }) => {
+/** A dot for every one of the days */
+const Dots = ({ width, height, days }: Size & { days: number }) => {
   const shown = Math.min(days, 60);
   const across = shown > 30 ? 10 : 6;
   const cell = (width - 40) / across;
@@ -318,7 +318,7 @@ function Burst({ width, height, shape }: Size & { shape: Shape }) {
 const heavy = (kg: number) => (kg >= 12_000 ? `${one(kg / 6000)} elephants` : kg >= 2800 ? `${one(kg / 1400)} cars` : kg >= 500 ? `${one(kg / 250)} pianos` : '');
 
 function scenesOf(year: Year): Scene[] {
-  const { workouts, water, sleep, lifted, heart, streak, weight } = year;
+  const { workouts, water, sleep, lifted, heart, weight } = year;
   const [black, white] = ['#000', '#fff'];
   const all: (Scene | false | null | 0)[] = [
     {
@@ -419,11 +419,11 @@ function scenesOf(year: Year): Scene[] {
         </Words>
       ),
     },
-    streak && {
-      id: 'streak', back: color.cyan, ink: black, art: (size) => <Chain {...size} days={streak.days} />,
+    year.rings > 0 && {
+      id: 'rings', back: color.cyan, ink: black, art: (size) => <Dots {...size} days={year.rings} />,
       words: (
-        <Words ink={black} over={`${streak.name}, without a break`} to={streak.days} unit="days in a row">
-          {year.rings > 0 && <Line ink={black}>And all three rings closed on {plural(year.rings, 'day')}.</Line>}
+        <Words ink={black} over="All three rings closed" to={year.rings} unit={year.rings === 1 ? 'day' : 'days'}>
+          <Line ink={black}>Of {plural(year.days, 'day')} with the watch.</Line>
         </Words>
       ),
     },
@@ -452,7 +452,7 @@ function scenesOf(year: Year): Scene[] {
 
 /** All of it on one picture, to keep or to send */
 function Poster({ year }: { year: Year }) {
-  const { workouts, water, sleep, lifted, streak } = year;
+  const { workouts, water, sleep, lifted } = year;
   const facts: [string, string, string][] = [
     ['Steps', whole(year.steps), color.green],
     ['Walked', `${one(year.km)} km`, color.green],
@@ -461,7 +461,6 @@ function Poster({ year }: { year: Year }) {
     ...(lifted?.kg ? [['Lifted', `${whole(lifted.kg)} kg`, color.violet] as [string, string, string]] : []),
     ...(sleep ? [['A night', span(sleep.average), color.purple] as [string, string, string]] : []),
     ['Burned', `${whole(year.calories)} kcal`, color.red],
-    ...(streak ? [['Best streak', plural(streak.days, 'day'), color.cyan] as [string, string, string]] : []),
     ...(year.rings ? [['Rings closed', plural(year.rings, 'day'), color.red] as [string, string, string]] : []),
   ];
   return (

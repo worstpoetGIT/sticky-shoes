@@ -113,7 +113,6 @@ test('a year has only its own days', () => {
   assert.deepEqual([year.workouts?.count, year.workouts?.minutes, year.workouts?.top.map(({ type }) => type)], [3, 150, ['strength', 'outdoor_walk']]);
   assert.deepEqual([year.lifted?.kg, year.lifted?.best.map(({ kg }) => kg)], [950, [70]]);
   assert.deepEqual([year.rings, year.kind, year.heart?.beats], [17, 'The Lifter', 17 * 70 * 1440]);
-  assert.equal(year.streak?.days, 17);
 });
 
 test('a year with next to nothing does not break', () => {

@@ -78,7 +78,7 @@ export type WatchWorkout = {
 };
 
 /** In centimetres, kilos and years. The watch needs them for metres and calories. */
-export type Wearer = { height: number; weight: number; age: number; female: boolean };
+export type Wearer = { height: number; weight: number; age: number; born: number; female: boolean };
 
 export type WatchFace = { id: string; version: string; name: string; current: boolean; factory: boolean };
 /** Volume from 0 to `loudest`. `source` is who told it. */

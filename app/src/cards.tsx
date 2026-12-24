@@ -5,7 +5,6 @@ import type { Data } from './data';
 import type { Shape } from './icons';
 import { wrapNow, yearsOf } from './insights';
 import { arranged } from './order';
-import { GOAL_STREAKS, streaksOf, WORKOUT_STREAKS } from './streaks';
 import { color } from './theme';
 import { Grid } from './ui';
 import { planOf } from './weight';
@@ -20,7 +19,6 @@ export const TODAY: Record<string, CardOf> = {
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
   training: { name: 'Training load', shape: 'lift', tint: color.violet },
   lifts: { name: 'Strength log', shape: 'lift', tint: color.violet },
-  streaks: { name: 'Streaks', shape: 'flame', tint: color.orange, wide: true },
   calories: { name: 'Calories', shape: 'food', tint: color.orange },
   weight: { name: 'Weight', shape: 'scale', tint: color.cyan },
   target: { name: 'Target weight', shape: 'flame', tint: color.green },
@@ -42,18 +40,12 @@ export const KINDS: Record<string, CardOf> = Object.fromEntries(
   Object.entries(ACTIVITIES).map(([id, { name, shape, tint }]) => [id, { name, shape, tint }]),
 );
 
-export type List = 'today' | 'history' | 'kinds' | 'goalStreaks' | 'workoutStreaks';
-export const LISTS: Record<List, Record<string, CardOf>> =
-  { today: TODAY, history: HISTORY, kinds: KINDS, goalStreaks: GOAL_STREAKS, workoutStreaks: WORKOUT_STREAKS };
+export type List = 'today' | 'history' | 'kinds';
+export const LISTS: Record<List, Record<string, CardOf>> = { today: TODAY, history: HISTORY, kinds: KINDS };
 
-/** The cards of a list that there could be now, also those taken off, in their order. `used`: activities to show next to the first eight, or the streaks there are. */
+/** The cards of a list that there could be now, also those taken off, in their order. `used`: activities to show next to the first eight. */
 function possible(data: Data, list: List, used?: string[]): string[] {
   const { settings, activity } = data;
-  if (list === 'goalStreaks' || list === 'workoutStreaks') {
-    // Until they are moved, the longest streaks come first; one without a goal is not there
-    const ids = used ?? streaksOf(data).map(({ id }) => id);
-    return arranged(settings.order?.[list], ids.filter((id) => id in LISTS[list]));
-  }
   const all = arranged(settings.order?.[list], Object.keys(LISTS[list]));
   if (list === 'today') {
     const plan = planOf(data);
@@ -73,7 +65,7 @@ export const cardsOf = (data: Data, list: List, used?: string[]) =>
 /** The ones that were taken off it */
 export const removedOf = (data: Data, list: List) => possible(data, list).filter((id) => data.settings.hidden?.[list]?.includes(id));
 
-/** Two cards in a row. What is `wide` has a row of its own: the rings, the streaks, the chart, the row of days, and the cards of all activities. */
+/** Two cards in a row. What is `wide` has a row of its own: the rings, the chart, the row of days, and the cards of all activities. */
 export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (
   <Grid>
     {order.map((id) => (of[id].wide ? <View key={id} style={styles.wide}>{children[id]}</View> : <Fragment key={id}>{children[id]}</Fragment>))}

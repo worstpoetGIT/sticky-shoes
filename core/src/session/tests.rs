@@ -423,7 +423,7 @@ fn a_watch_silent_about_a_goal_can_still_sync() {
 
 #[test]
 fn the_watch_is_told_who_wears_it_and_may_stay_silent() {
-    let person = health::Person { height: 180, weight: 80, age: 40, female: false };
+    let person = health::Person { height: 180, weight: 80, age: 40, born: 1986, female: false };
     let (mut session, mut watch) = connected();
     let out = session.tell_person(person);
     assert_eq!(run(&mut session, &mut watch, out), [Event::PersonAnswered(Some(SUCCESS))]);

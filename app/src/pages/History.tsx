@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayStart, lastDays, moveDay } from '../calc';
@@ -9,7 +9,6 @@ import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../met
 import { Night } from '../Night';
 import { Rings } from '../Rings';
 import { together } from '../route';
-import { streaksOf } from '../streaks';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';
@@ -75,7 +74,6 @@ export function History({ open }: { open: Open }) {
       setPicked(undefined);
     };
   }, []);
-  const streaks = useMemo(() => new Map(streaksOf(data).map((streak) => [streak.id, streak])), [data]);
   const day = picked ?? data.today;
   const week = lastDays(data.today, 7);
   const first = { Day: day, Week: week[0], Month: moveDay(data.today, -29), Year: moveDay(data.today, -364) }[period];
@@ -137,7 +135,6 @@ export function History({ open }: { open: Open }) {
                   const far = own.reduce((total, item) => total + item.km, 0);
                   const times = `${own.length} ${own.length === 1 ? 'time' : 'times'}`;
                   const calories = own.reduce((total, item) => total + item.calories, 0);
-                  const { now = 0, best = 0 } = streaks.get(type) ?? {};
                   const heart = together(own.map((item) => item.heart));
                   return [type, (
                     <Touch key={type} radius={22} onPress={() => open('activity', type)} style={styles.activity}>
@@ -149,7 +146,6 @@ export function History({ open }: { open: Open }) {
                         {!own.length ? period === 'Day' ? 'on this day' : `this ${period.toLowerCase()}` : km && far ? `${times} · ${span(minutes)}` : times}
                       </Text>
                       {own.length > 0 && <Text style={styles.dim}>{[calories && `${calories.toLocaleString('en')} kcal`, heart && bpm(heart)].filter(Boolean).join(' · ')}</Text>}
-                      {best > 0 && <Text style={[styles.dim, now > 0 && { color: color.orange }]}>{now} {now === 1 ? 'day' : 'days'} in a row · best {best}</Text>}
                     </Touch>
                   )];
                 }))}
@@ -158,6 +154,7 @@ export function History({ open }: { open: Open }) {
           ),
         }}
       </Cards>
+      {period === 'Day' && <Button title="Correct a day" onPress={() => open('correct', day)} />}
       <Button title="Edit cards" onPress={() => open('arrange', 'history')} />
     </>
   );

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayId } from '../calc';
-import { balance, addWater, minutesOf, remove, sleepOf, todaysGoals, useData } from '../data';
+import { balance, addWater, minutesOf, napsOf, remove, sleepOf, todaysGoals, useData } from '../data';
 import { proteinGoal, together } from '../foods';
 import { Battery, Drink } from '../icons';
 import { wrapNow } from '../insights';
@@ -20,7 +20,6 @@ import { ReadinessCard } from './Readiness';
 import { useClock } from './Running';
 import { WrapCard } from './Insights';
 import { LiftsCard } from './Lifts';
-import { StreakCard } from './Streaks';
 import { WeightCard } from './Weight';
 
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
@@ -187,6 +186,7 @@ export function Today({ open }: { open: Open }) {
   const last = drunk.at(-1);
   const { water, bottle, sleep } = data.settings;
   const nights = sleepOf(data, data.today);
+  const napped = napsOf(data, data.today).reduce((total, nap) => total + nap.asleep, 0);
   const asleep = nights.reduce((total, night) => total + night.asleep, 0);
   const longest = [...nights].sort((a, b) => b.asleep - a.asleep)[0];
   const latest = useMemo(() => {
@@ -236,7 +236,6 @@ export function Today({ open }: { open: Open }) {
           training: <TrainingCard />,
           wrap: <WrapCard year={wrapNow(data.today) ?? 0} open={open} />,
           lifts: <LiftsCard open={open} />,
-          streaks: <StreakCard open={open} />,
           calories: <CaloriesCard open={open} />,
           weight: <WeightCard open={open} />,
           target: <TargetCard open={open} />,
@@ -291,6 +290,7 @@ export function Today({ open }: { open: Open }) {
                 ) : (
                   <Text style={styles.small}>no night from the watch yet</Text>
                 )}
+                {napped > 0 && <Text style={[styles.small, { color: color.purple }]}>and a nap, {span(napped)}</Text>}
               </View>
             </Card>
           ),

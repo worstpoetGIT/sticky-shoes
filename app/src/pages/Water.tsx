@@ -57,7 +57,7 @@ export function Water({ close }: { close: () => void }) {
           <NumberField value={ml} onDone={setMl} />
         </Card>
       </Grid>
-      <Note>Drag the wheel to the right for more and to the left for less. There is no limit. Your preset is what one tap on + adds: on Today, on the widget and on the watch.</Note>
+      <Note>Drag the wheel to the left for more and to the right for less. There is no limit. Your preset is what one tap on + adds: on Today, on the widget and on the watch.</Note>
       {drinks.length > 0 && (
         <>
           <Section>TODAY</Section>

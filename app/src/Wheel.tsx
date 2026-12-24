@@ -14,7 +14,7 @@ const ROUND = 10;
 const LINES = Array.from({ length: 80 }, (_, index) => index);
 const MIDDLE = 40;
 
-/** A wheel to turn with a finger: to the right is more, without an end. It runs on after a quick turn. */
+/** A wheel to turn with a finger: like a ruler under the needle, so to the left is more, without an end. It runs on after a quick turn. */
 export function Wheel({ value, step, tint, onChange }: { value: number; step: number; tint: string; onChange: (value: number) => void }) {
   const at = useSharedValue(value / step);
   const from = useSharedValue(0);
@@ -52,17 +52,17 @@ export function Wheel({ value, step, tint, onChange }: { value: number; step: nu
       from.value = at.value;
     },
     onUpdate: ({ translationX }) => {
-      at.value = Math.max(0, from.value + translationX / WIDE);
+      at.value = Math.max(0, from.value - translationX / WIDE);
     },
     onDeactivate: ({ velocityX }) => {
-      at.value = withDecay({ velocity: velocityX / WIDE, deceleration: 0.994, clamp: [0, Number.MAX_SAFE_INTEGER] }, (finished) => {
+      at.value = withDecay({ velocity: -velocityX / WIDE, deceleration: 0.994, clamp: [0, Number.MAX_SAFE_INTEGER] }, (finished) => {
         if (!finished) return;
         held.value = false;
         at.value = withSpring(Math.round(at.value), LAND);
       });
     },
   });
-  const place = useAnimatedStyle(() => ({ transform: [{ translateX: (at.value % ROUND) * WIDE }] }));
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: -(at.value % ROUND) * WIDE }] }));
 
   return (
     <GestureDetector gesture={pan}>

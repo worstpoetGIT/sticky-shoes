@@ -1,6 +1,7 @@
 // Goals out of one's own days. Sums only, so that it can be tested without a phone.
 import { dayStart, lastDays, moveDay, type RingGoals } from './calc.ts';
 import type { Data } from './data';
+import { apart } from './naps.ts';
 
 /** Days with the watch on before the first goals */
 export const DAYS = 14;
@@ -54,7 +55,7 @@ export function learned({ today, days, sleep, settings }: Data): Learned {
 
   const from = moveDay(today, -LOOK_BACK);
   const nights: Record<string, number> = {};
-  for (const { day, asleep } of sleep) if (day >= from) nights[day] = (nights[day] ?? 0) + asleep;
+  for (const { day, asleep } of apart(sleep).nights) if (day >= from) nights[day] = (nights[day] ?? 0) + asleep;
   const slept = Object.values(nights);
   // What a grown body needs is 7 to 9 hours: someone who sleeps too little does not get that as a goal
   const hours = slept.length >= DAYS / 2 ? Math.min(9, Math.max(7, Math.round(median(slept) / 60 + 0.25))) : settings.sleep;

@@ -1,5 +1,6 @@
 import { moveDay } from './calc.ts';
 import type { Activity, Night } from './data';
+import { apart } from './naps.ts';
 
 /** Nights before the last one that are needed to know what is usual */
 export const NEEDED = 3;
@@ -40,7 +41,7 @@ export const restLeft = (activity: Activity[], at: number) =>
 export function readinessOf({ sleep, activity, today }: { sleep: Night[]; activity: Activity[]; today: string }): Readiness {
   // A nap does not stand for the night
   const longest = new Map<string, Night>();
-  for (const night of sleep) if (night.asleep > (longest.get(night.day)?.asleep ?? 0)) longest.set(night.day, night);
+  for (const night of apart(sleep).nights) if (night.asleep > (longest.get(night.day)?.asleep ?? 0)) longest.set(night.day, night);
   const last = longest.get(today);
   if (!last || last.asleep < 120) return { is: 'no night' };
   const from = moveDay(today, -LOOK_BACK);

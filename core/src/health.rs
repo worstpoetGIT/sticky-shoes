@@ -38,6 +38,8 @@ pub struct Person {
     /// Kilos
     pub weight: u8,
     pub age: u8,
+    /// The year. The day is not asked for, so the watch gets the first of January.
+    pub born: u16,
     pub female: bool,
 }
 
@@ -48,6 +50,7 @@ pub fn person_request(person: Person) -> Tlv {
         .with(0x01, [person.height])
         .with(0x02, [person.weight])
         .with(0x03, [person.age])
+        .with(0x04, (u32::from(person.born) << 16 | 0x0101).to_be_bytes())
         .with(0x05, [if person.female { 2 } else { 1 }])
         .with(0x06, [step(0.42)])
         .with(0x07, [step(0.83)])
@@ -139,8 +142,8 @@ mod tests {
 
     #[test]
     fn says_who_wears_the_watch() {
-        let person = Person { height: 180, weight: 80, age: 40, female: false };
-        assert_eq!(person_request(person).serialize(), [1, 1, 180, 2, 1, 80, 3, 1, 40, 5, 1, 1, 6, 1, 76, 7, 1, 149]);
+        let person = Person { height: 180, weight: 80, age: 40, born: 1986, female: false };
+        assert_eq!(person_request(person).serialize(), [1, 1, 180, 2, 1, 80, 3, 1, 40, 4, 4, 0x07, 0xC2, 1, 1, 5, 1, 1, 6, 1, 76, 7, 1, 149]);
     }
 
     #[test]

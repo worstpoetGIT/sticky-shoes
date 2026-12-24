@@ -175,11 +175,10 @@ function Tiles({ list }: { list: List }) {
   );
 }
 
-export type Arranged = 'today' | 'history' | 'streaks';
+export type Arranged = 'today' | 'history';
 const PAGES: Record<Arranged, { list: List; title?: string }[]> = {
   today: [{ list: 'today' }],
   history: [{ list: 'history' }, { list: 'kinds', title: 'ACTIVITIES' }],
-  streaks: [{ list: 'goalStreaks', title: 'GOALS' }, { list: 'workoutStreaks', title: 'WORKOUTS' }],
 };
 
 /** Where the cards of a page go */

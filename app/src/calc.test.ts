@@ -73,7 +73,7 @@ test('falling asleep is no waking up', () => {
 
 test('the watch only hears of a complete person', () => {
   const person = { born: 1986, height: 180, weight: 80.4, sex: 'male' as const };
-  assert.deepEqual(wearerOf(person, 2026), { height: 180, weight: 80, age: 40, female: false });
+  assert.deepEqual(wearerOf(person, 2026), { height: 180, weight: 80, age: 40, born: 1986, female: false });
   assert.equal(wearerOf({ ...person, sex: '' }, 2026), null);
   assert.equal(wearerOf({ ...person, height: 0 }, 2026), null);
 });

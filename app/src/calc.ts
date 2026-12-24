@@ -84,7 +84,7 @@ export function calorieScale(minuteSum: number | null, total: number): number | 
 
 /** What the watch must know to turn steps into metres and calories. Null until the profile is filled in. */
 export function wearerOf({ born, height, weight, sex }: Profile, year: number) {
-  const wearer = { height: Math.round(height), weight: Math.round(weight), age: year - born, female: sex === 'female' };
+  const wearer = { height: Math.round(height), weight: Math.round(weight), age: year - born, born, female: sex === 'female' };
   const known = born && sex && [wearer.height, wearer.weight, wearer.age].every((value) => value > 0 && value < 256);
   return known ? wearer : null;
 }

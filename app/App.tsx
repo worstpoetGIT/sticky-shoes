@@ -9,6 +9,7 @@ import { Footer } from './src/Footer';
 import { ChartIcon, GearIcon, RingsIcon, TargetIcon } from './src/icons';
 import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
+import { Correct } from './src/pages/Correct';
 import { Food } from './src/pages/Food';
 import { Goals } from './src/pages/Goals';
 import { History, leftHistory } from './src/pages/History';
@@ -24,7 +25,6 @@ import { SetUp } from './src/pages/SetUp';
 import { SignIn } from './src/pages/SignIn';
 import { Arrange, type Arranged } from './src/pages/Arrange';
 import { Stats, type Shown } from './src/pages/Stats';
-import { Streaks } from './src/pages/Streaks';
 import { Stress } from './src/pages/Stress';
 import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
@@ -37,7 +37,7 @@ import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'streaks' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'water' | 'meal' | 'lifts' | 'insights' | 'wrap';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'water' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -79,7 +79,6 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
     const [metric, from] = detail!.split(' ');
     return <Stats metric={metric as Shown} from={from} open={open} close={close} />;
   }
-  if (name === 'streaks') return <Streaks open={open} close={close} />;
   if (name === 'arrange') return <Arrange page={detail as Arranged} close={close} />;
   if (name === 'apps') return <WatchApps close={close} />;
   if (name === 'weight') return <Weight open={open} close={close} />;
@@ -88,6 +87,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'water') return <Water close={close} />;
   if (name === 'meal') return <Meal id={detail} close={close} />;
   if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
+  if (name === 'correct') return <Correct day={detail} close={close} />;
   if (name === 'insights') return <Insights open={open} close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;

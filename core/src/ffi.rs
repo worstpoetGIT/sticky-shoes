@@ -133,7 +133,8 @@ fn call(request: &[u8]) -> Value {
             let byte = |name: &str| u8::try_from(number(name)?).ok().filter(|&value| value > 0);
             let person = || {
                 let (height, weight, age) = (byte("height")?, byte("weight")?, byte("age")?);
-                Some(Person { height, weight, age, female: request["female"].as_bool()? })
+                let born = u16::try_from(number("born")?).ok()?;
+                Some(Person { height, weight, age, born, female: request["female"].as_bool()? })
             };
             person().map_or_else(|| error("incomplete person"), |person| output(session.tell_person(person)))
         }

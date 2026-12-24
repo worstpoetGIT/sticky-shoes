@@ -3,7 +3,7 @@ import { ACTIVITIES } from './activities.ts';
 import { average, dayId, dayStart, moveDay, sum } from './calc.ts';
 import type { Data } from './data';
 import { records, volumeOf, type LiftSet } from './lifts.ts';
-import { streaksOf } from './streaks.ts';
+import { apart } from './naps.ts';
 import { color } from './theme.ts';
 
 export type Part = 'Week' | 'Month';
@@ -48,9 +48,9 @@ function dailyOf(data: Data): Daily {
     if (protein !== undefined) add(all.protein, day, protein);
   }
   const longest = new Map<string, number>();
-  for (const { day, asleep, heart, hrv } of data.sleep) {
+  for (const { day, asleep, heart, hrv } of apart(data.sleep).nights) {
     add(all.sleep, day, asleep);
-    // A nap does not stand for the night
+    // Of a night in two parts the longer one
     if (asleep <= (longest.get(day) ?? 0)) continue;
     longest.set(day, asleep);
     if (heart) all.heart.set(day, heart);
@@ -227,7 +227,7 @@ export type Year = {
   sleep: { nights: number; average: number; minutes: number; longest: { day: string; asleep: number } } | null;
   /** Beats of the whole year are worked out from the average of every day, so about */
   heart: { average: number; beats: number } | null;
-  streak: { name: string; days: number } | null;
+  /** Days on which all three were closed */
   rings: number;
   weight: { first: number; last: number } | null;
   /** What was done the most */
@@ -280,7 +280,6 @@ export function yearOf(data: Data, year: number): Year {
 
   const nights = [...slept].map(([day, asleep]) => ({ day, asleep }));
   const beats = ids.flatMap((day) => days[day].heart || []);
-  const streak = streaksOf(mine).reduce((best, one) => (one.best > best.best ? one : best));
   const weights = Object.entries(data.settings.weights ?? {}).filter(([day, kilos]) => day.startsWith(`${year}-`) && day <= today && kilos > 0).sort(([a], [b]) => (a < b ? -1 : 1));
 
   return {
@@ -307,7 +306,6 @@ export function yearOf(data: Data, year: number): Year {
         }
       : null,
     heart: beats.length ? { average: average(beats)!, beats: beats.reduce((all, rate) => all + rate * 1440, 0) } : null,
-    streak: streak.best > 1 ? { name: streak.name, days: streak.best } : null,
     rings: ids.filter((day) => asked(mine, day) && closed(mine, day)).length,
     weight: weights.length > 1 && weights[0][0] <= moveDay(weights[weights.length - 1][0], -14) ? { first: weights[0][1], last: weights[weights.length - 1][1] } : null,
     kind: types.length ? KINDS[ACTIVITIES[types[0].type].shape] ?? 'The All-Rounder' : 'The Mover',

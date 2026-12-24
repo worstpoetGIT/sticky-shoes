@@ -12,6 +12,7 @@ import type { Eaten, Meal } from './foods';
 import { learned, mondayOf } from './learn';
 import type { Lifts, LiftSet } from './lifts';
 import { log } from './log';
+import { apart } from './naps';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
 import type { Drink } from './wrist';
@@ -31,6 +32,8 @@ export type Day = {
   goals: RingGoals;
   /** Read after the day had ended, so there is nothing more to get */
   full: boolean;
+  /** Entered by hand, so the watch does not replace it */
+  corrected?: true;
 };
 /** Belongs to the day it ended on. `asleep` leaves out the minutes awake. */
 export type Night = WatchNight & { day: string; asleep: number };
@@ -73,8 +76,8 @@ export type Settings = {
   weights?: Record<string, number>;
   meals?: Meal[];
   /** The goals come from one's own days. `week`: the Monday of the week they were last worked out. */
-  learn?: { off?: true; week?: string };
-  /** The order of the cards on Today, History and Streaks, and of the activities. Not there: the normal one. */
+  learn?: { week?: string };
+  /** The order of the cards on Today and History, and of the activities. Not there: the normal one. */
   order?: Partial<Record<List, string[]>>;
   /** Cards taken off a page. What they show is still kept, and they can be put back. */
   hidden?: Partial<Record<List, string[]>>;
@@ -225,7 +228,7 @@ export function saveWeight(kilos: number, day = data.today) {
 function learnGoals() {
   const { today, settings, setUp } = data;
   const week = mondayOf(today);
-  if (setUp !== 'yes' || settings.learn?.off || settings.learn?.week === week) return;
+  if (setUp !== 'yes' || settings.learn?.week === week) return;
   const found = learned(data);
   if (found.is !== 'ready') return;
   log(`New goals: ${JSON.stringify(found.goals)}, sleep ${found.sleep} h`);
@@ -263,8 +266,9 @@ export function saveDay(
   const own = data.days[day]?.goals;
   const goals = own && hasGoals(own) ? own : goalsFor(day, settings.goals, settings.gymDays);
   const stress = data.days[day]?.stress;
+  const kept = data.days[day]?.corrected && byHand(data.days[day]);
   write('minutes', day, JSON.stringify(minutes));
-  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...(totals && newest(totals, counted)), goals, full, ...(stress && { stress }) } satisfies Day));
+  write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...(totals && newest(totals, counted)), goals, full, ...(stress && { stress }), ...kept } satisfies Day));
   reload();
   changed();
 }
@@ -285,6 +289,21 @@ export function saveNights(nights: WatchNight[]) {
   }
   reload();
   changed();
+}
+
+type Numbers = Pick<Day, 'steps' | 'calories' | 'distance' | 'exercise' | 'stand'>;
+const byHand = ({ steps, calories, distance, exercise, stand }: Day) => ({ steps, calories, distance, exercise, stand, full: true, corrected: true as const });
+
+/** A day before today that the watch did not hand over, or not all of it */
+export function correctDay(day: string, numbers: Partial<Numbers>, goals: Partial<RingGoals> = {}) {
+  const { settings, today } = data;
+  if (day >= today) return;
+  const old: Day = data.days[day] ?? {
+    steps: null, calories: null, distance: null, exercise: null, stand: null,
+    goals: goalsFor(day, settings.goals, settings.gymDays), full: true,
+  };
+  const next = { ...old, ...numbers, goals: { ...old.goals, ...goals } };
+  save('day', day, { ...next, ...byHand(next) } satisfies Day);
 }
 
 /** Kept with the day it was measured on */
@@ -447,7 +466,9 @@ export function saveDrinks(drinks: Drink[]) {
   changed();
 }
 
-export const sleepOf = ({ sleep }: Data, day: string) => sleep.filter((night) => night.day === day);
+/** Without naps, which are no part of the night */
+export const sleepOf = ({ sleep }: Data, day: string) => apart(sleep.filter((night) => night.day === day)).nights;
+export const napsOf = ({ sleep }: Data, day: string) => apart(sleep.filter((night) => night.day === day)).naps;
 
 export const todaysGoals = () => goalsFor(data.today, data.settings.goals, data.settings.gymDays);
 
