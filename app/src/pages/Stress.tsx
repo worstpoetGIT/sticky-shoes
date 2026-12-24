@@ -65,7 +65,7 @@ export function Stress({ close }: { close: () => void }) {
               );
             })}
           </Card>
-          <Note>Your watch measures this by itself while you are at rest, and never while you sleep.</Note>
+          <Note>From the Emotional wellbeing app on your watch. This is your mood, not a stress score.</Note>
         </>
       )}
       <Section>{moods.length > 0 ? 'STRESS TODAY' : 'TODAY'}</Section>
