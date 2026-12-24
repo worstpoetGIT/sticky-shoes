@@ -2,7 +2,7 @@
 //!
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "stress" | "workouts" |
 //! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app" |
-//! "faces" | "show_face" | "music", ...}`, and `trip_...` for a session that the phone records.
+//! "faces" | "show_face" | "music" | "course", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -13,6 +13,7 @@ use base64::{Engine, prelude::BASE64_STANDARD as BASE64};
 use serde_json::{Value, json};
 
 use crate::apps::Package;
+use crate::course::Course;
 use crate::goals::Goal;
 use crate::health::{Person, Sample};
 use crate::music::Playing;
@@ -150,6 +151,11 @@ fn call(request: &[u8]) -> Value {
             Some(package) => output(session.remove_app(package)),
             None => error("no package"),
         },
+        "course" => {
+            let pairs = |name: &str| serde_json::from_value::<Vec<[f64; 2]>>(request[name].clone()).unwrap_or_default();
+            let course = Course::new(request["name"].as_str().unwrap_or_default(), &pairs("line"), &pairs("heights"));
+            course.map_or_else(|| error("not a route"), |course| output(session.send_course(course)))
+        }
         "faces" => output(session.faces()),
         "listen" => {
             let site = number("site").and_then(|site| u8::try_from(site).ok());
@@ -244,6 +250,7 @@ fn event(event: &Event) -> Value {
                 .map(|app| json!({ "package": app.package, "name": app.name, "version": app.version })).collect::<Vec<_>>(),
         }),
         Event::AppsDone { problem } => json!({ "is": "apps_done", "problem": problem }),
+        Event::CourseDone { sure, problem } => json!({ "is": "course_done", "sure": sure, "problem": problem }),
         Event::Faces(faces) => json!({
             "is": "faces",
             "faces": faces.iter()

@@ -1,0 +1,44 @@
+// Sums for the map that is saved around a route
+
+/** West, south, east, north */
+export type Area = [number, number, number, number];
+
+/** The map has no more detail than this: closer up the same pieces are drawn larger */
+const CLOSEST = 14;
+const FURTHEST = 9;
+/** Pieces of map, up to about 100 kB each in a city, and far less outside */
+const MOST = 700;
+/** Metres around it */
+const AROUND = 700;
+
+const rounded = (degrees: number) => Number(degrees.toFixed(4));
+
+/** `line` is latitude, longitude */
+export function areaOf(line: [number, number][]): Area {
+  let [west, south, east, north] = [180, 90, -180, -90];
+  for (const [lat, lon] of line) {
+    [west, south, east, north] = [Math.min(west, lon), Math.min(south, lat), Math.max(east, lon), Math.max(north, lat)];
+  }
+  const up = AROUND / 111_320;
+  const across = up / Math.cos((((south + north) / 2) * Math.PI) / 180);
+  return [rounded(west - across), rounded(south - up), rounded(east + across), rounded(north + up)];
+}
+
+/** Pieces that cover the area at one zoom */
+export function pieces([west, south, east, north]: Area, zoom: number): number {
+  const all = 2 ** zoom;
+  const across = (lon: number) => Math.floor(((lon + 180) / 360) * all);
+  const down = (lat: number) => {
+    const angle = (lat * Math.PI) / 180;
+    return Math.floor(((1 - Math.asinh(Math.tan(angle)) / Math.PI) / 2) * all);
+  };
+  return (across(east) - across(west) + 1) * (down(south) - down(north) + 1);
+}
+
+/** As much detail as fits: a very long ride gets a coarser map, instead of hundreds of megabytes */
+export function zoomFor(area: Area): { minZoom: number; maxZoom: number } {
+  let maxZoom = CLOSEST;
+  const total = (to: number) => Array.from({ length: to - FURTHEST + 1 }, (_, at) => pieces(area, FURTHEST + at)).reduce((sum, one) => sum + one, 0);
+  while (maxZoom > FURTHEST && total(maxZoom) > MOST) maxZoom--;
+  return { minZoom: FURTHEST, maxZoom };
+}

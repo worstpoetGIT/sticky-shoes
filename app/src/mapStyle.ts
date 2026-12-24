@@ -1,8 +1,9 @@
 import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 import { useEffect, useState } from 'react';
+import { noted } from './db';
 
 /** Free, without a key or a limit: openfreemap.org. The data is from OpenStreetMap, which has to be named on the map. */
-const DARK = 'https://tiles.openfreemap.org/styles/dark';
+export const DARK = 'https://tiles.openfreemap.org/styles/dark';
 
 /** The dark map is nearly black, with paths that cannot be seen. These are what matters on a walk. */
 const BRIGHTER: Record<string, Record<string, string | number>> = {
@@ -24,21 +25,52 @@ const BRIGHTER: Record<string, Record<string, string | number>> = {
 
 let ready: StyleSpecification | null = null;
 
+const get = async <T,>(address: string): Promise<T> => {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error(`The map server answered ${answer.status}`);
+  return answer.json();
+};
+
+/** The style of today, and where its pieces of map are. They move every week, so that address is written into the style. */
+export async function freshStyle(): Promise<{ style: StyleSpecification; tiles: string }> {
+  const plain = await get<StyleSpecification>(DARK);
+  const layers = plain.layers.map((layer) => ({ ...layer, paint: { ...layer.paint, ...BRIGHTER[layer.id] } }) as typeof layer);
+  const sources = { ...plain.sources };
+  let tiles = '';
+  for (const [name, source] of Object.entries(sources)) {
+    if (source.type !== 'vector' || !source.url) continue;
+    const { tiles: where, minzoom, maxzoom, attribution } = await get<{ tiles: string[]; minzoom?: number; maxzoom?: number; attribution?: string }>(source.url);
+    tiles = where[0];
+    sources[name] = { type: 'vector', tiles: where, minzoom: minzoom ?? 0, maxzoom: maxzoom ?? 14, ...(attribution && { attribution }) };
+  }
+  ready = { ...plain, sources, layers };
+  return { style: ready, tiles };
+}
+
+/** Without internet: the one of the last map that was saved */
+const kept = (): StyleSpecification | null => {
+  try {
+    return JSON.parse(noted('map_style') ?? 'null');
+  } catch {
+    return null;
+  }
+};
+
 export function useMapStyle(): StyleSpecification | string | null {
   const [style, setStyle] = useState<StyleSpecification | string | null>(ready);
   useEffect(() => {
     if (ready) return;
     let current = true;
-    fetch(DARK)
-      .then((answer) => answer.json())
-      .then((plain: StyleSpecification) => {
-        const layers = plain.layers.map((layer) => ({ ...layer, paint: { ...layer.paint, ...BRIGHTER[layer.id] } }) as typeof layer);
-        ready = { ...plain, layers };
-        if (current) setStyle(ready);
-      })
-      // The map may still have it from last time
-      .catch(() => current && setStyle(DARK));
-    return () => void (current = false);
+    // On a hill with one bar the answer may take minutes
+    const late = setTimeout(() => current && setStyle((now) => now ?? kept()), 4000);
+    freshStyle()
+      .then(({ style: fresh }) => current && setStyle(fresh))
+      .catch(() => current && setStyle(kept() ?? DARK))
+      .finally(() => clearTimeout(late));
+    return () => {
+      current = false;
+      clearTimeout(late);
+    };
   }, []);
   return style;
 }

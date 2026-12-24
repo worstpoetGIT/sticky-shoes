@@ -31,6 +31,8 @@ type WatchState = {
   water: string;
   apps: Asked<WatchApp>;
   faces: Asked<WatchFace>;
+  /** Bringing a planned route to the watch. `name`: which one. */
+  route: { going: boolean; message: string; failed: boolean; name: string };
   /** Whether the watch measures stress by itself, as far as we know. `left`: seconds of listening to the heart. */
   rest: { on: boolean; going: boolean; message: string; failed: boolean; left: number | null; rate: number | null };
 };
@@ -44,6 +46,7 @@ let state: WatchState = {
   water: '',
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
+  route: { going: false, message: '', failed: false, name: '' },
   rest: { on: noted('stress_on') === '1', going: false, message: '', failed: false, left: null, rate: null },
 };
 const listeners = new Set<() => void>();
@@ -122,12 +125,13 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest';
+  about: 'apps' | 'faces' | 'rest' | 'route';
   request:
     | { do: 'apps' | 'faces' | 'listen' | 'stress_off' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
-    | { do: 'show_face'; id: string; version: string };
+    | { do: 'show_face'; id: string; version: string }
+    | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] };
   start: string;
   done: string;
   /** Only the score of this minute is wanted */
@@ -155,6 +159,13 @@ export const removeApp = (app: WatchApp) =>
 export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
+
+/** The watch keeps it under Routes, and shows the way during a workout */
+export function sendRoute(name: string, { line, heights = [] }: { line: [number, number][]; heights?: [number, number][] }) {
+  if (state.phase !== 'off') return;
+  set({ route: { ...state.route, name } });
+  go({ about: 'route', request: { do: 'course', name, line, heights }, start: 'Offering the route to your watch…', done: 'The route is on your watch.' });
+}
 
 /** Seconds of heartbeats that the watch wants to know before it measures stress by itself */
 export const LISTEN = 60;
@@ -876,6 +887,14 @@ function handle(event: CoreEvent) {
         feel.failed();
       }
       return finish(); // and stays connected
+    case 'course_done': {
+      const { sure, problem } = event;
+      log(`${problem ? '✗' : '✓'} Route for the watch: ${problem ?? (sure ? 'the watch has it' : 'sent, but not confirmed')}`);
+      errandOver(problem ?? (sure ? errand?.done : null) ?? 'Sent, but your watch did not confirm it. Look whether it is there.', problem !== null);
+      if (problem !== null) feel.failed();
+      quiet = quiet || problem !== null;
+      return finish(); // and stays connected
+    }
     case 'beats':
       return heard(event.rate);
     case 'stress_answer':

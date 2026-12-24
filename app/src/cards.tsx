@@ -55,15 +55,18 @@ function possible(data: Data, list: List, used?: string[]): string[] {
     return all.filter((id) => !not.includes(id));
   }
   if (list === 'history') return all;
-  const types = new Set([...FIRST_EIGHT, ...(used ?? activity.map((item) => item.type))]);
+  const types = new Set([...FIRST_EIGHT, ...(settings.added ?? []), ...(used ?? activity.map((item) => item.type))]);
   return all.filter((id) => types.has(id));
 }
 
 /** The ones on the page */
 export const cardsOf = (data: Data, list: List, used?: string[]) =>
   possible(data, list, used).filter((id) => !data.settings.hidden?.[list]?.includes(id));
-/** The ones that were taken off it */
-export const removedOf = (data: Data, list: List) => possible(data, list).filter((id) => data.settings.hidden?.[list]?.includes(id));
+/** The ones that can be put on it: taken off before, or an activity that was never done */
+export const removedOf = (data: Data, list: List) => {
+  const shown = new Set(cardsOf(data, list));
+  return list === 'kinds' ? Object.keys(KINDS).filter((id) => !shown.has(id)) : possible(data, list).filter((id) => !shown.has(id));
+};
 
 /** Two cards in a row. What is `wide` has a row of its own: the rings, the chart, the row of days, and the cards of all activities. */
 export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (

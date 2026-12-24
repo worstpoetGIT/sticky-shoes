@@ -50,6 +50,8 @@ struct Watch {
     upload: Vec<u8>,
     upload_size: usize,
     installer: Installer,
+    /// Its words on a route: when it is offered, and once it is there. `None`: silence.
+    courses: [Option<u32>; 2],
     apps: Vec<(String, String)>,
     /// The face it shows, and whether it lets go of it
     face: String,
@@ -90,6 +92,13 @@ impl Watch {
             return Vec::new();
         }
         let answer = self.answer(packet.service, packet.command, &request);
+        if request.value(0x04) == Some(b"in.huawei.fitness") && request.int(0x01) == Some(3) {
+            return Vec::new(); // our word that something has arrived
+        }
+        if request.value(0x04) == Some(b"in.huawei.fitness") && request.int(0x01) == Some(2) {
+            let word = self.courses[0].map(|word| self.say(0x34, 0x01, crate::course::tests::answer(5, &[word, 300])));
+            return [self.say(packet.service, packet.command, answer), word.unwrap_or_default()].concat();
+        }
         let answer = match &self.session_key {
             Some(key) if encrypted => link::seal(&answer, key, &Self::link()).unwrap(),
             _ => answer,
@@ -127,6 +136,15 @@ impl Watch {
             (0x28, 0x02) if self.installer == Installer::Full => {
                 self.say(0x28, 0x02, Tlv::new().with(0x7F, 140_009u32.to_be_bytes()))
             }
+            (0x28, 0x02) if request.value(0x01) == Some(b"byte.bin") => {
+                assert_eq!((request.value(0x03), request.value(0x09)), (Some(&[7][..]), Some(&b"in.huawei.fitness"[..])));
+                self.upload_size = request.int(0x02).unwrap() as usize;
+                [self.say(0x28, 0x02, ok), self.say(0x28, 0x03, Tlv::new().with(0x01, [4]))].concat()
+            }
+            (0x28, 0x07) if self.upload.starts_with(&[6, 0, 0, 0]) => match self.courses[1] {
+                Some(word) => self.say(0x34, 0x01, crate::course::tests::answer(6, &[word])),
+                None => Vec::new(),
+            },
             (0x28, 0x02) => {
                 assert_eq!(request.value(0x01), Some(&b"com.stickyshoes.water_INSTALL"[..]));
                 self.upload_size = request.int(0x02).unwrap() as usize;
@@ -198,6 +216,9 @@ impl Watch {
                 let mut bits = vec![0; 22];
                 bits[109 / 8] |= 1 << (109 % 8);
                 bits[154 / 8] |= 1 << (154 % 8);
+                bits.resize(40, 0);
+                bits[70 / 8] |= 1 << (70 % 8);
+                bits[216 / 8] |= 1 << (216 % 8);
                 Tlv::new().with(0x01, bits)
             }
             (1, 0x08) => Tlv::new().with(0x01, [85]),
@@ -840,4 +861,44 @@ fn a_score_right_now_turns_nothing_on_or_off() {
     assert_eq!(session.stress_score(), Output::default());
     let out = session.sync(6000, 9000);
     assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn a_route_reaches_the_watch() {
+    for plain in [false, true] {
+        let (mut session, mut watch) = connected();
+        (watch.plain, watch.courses) = (plain, [Some(1), Some(1)]);
+        let out = session.send_course(crate::course::tests::square());
+        let events = run(&mut session, &mut watch, out);
+        assert_eq!(events.last(), Some(&Event::CourseDone { sure: true, problem: None }));
+        assert!(events.contains(&Event::AppProgress { sending: true, percent: 100 }));
+        assert_eq!((watch.upload.len(), &watch.upload[36..44]), (watch.upload_size, &[255, 255, 255, 255, 2, 0, 0, 0][..]));
+        // And the connection goes on
+        let out = session.sync(6000, 9000);
+        assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+    }
+}
+
+#[test]
+fn a_watch_without_room_for_a_route_says_so() {
+    for (words, sure, says) in [
+        ([Some(0), None], false, Some("does not want")),
+        ([Some(1), Some(0)], false, Some("could not read")),
+        ([None, None], false, Some("stopped answering")),
+        // Everything arrived, only its last word is missing
+        ([Some(1), None], false, None),
+    ] {
+        let (mut session, mut watch) = connected();
+        watch.courses = words;
+        let out = session.send_course(crate::course::tests::square());
+        let mut events = run(&mut session, &mut watch, out);
+        events.extend(session.timed_out().events);
+        let Some(Event::CourseDone { sure: told, problem }) = events.last() else { panic!("{events:?}") };
+        assert_eq!((*told, problem.is_some()), (sure, says.is_some()));
+        assert!(says.is_none_or(|says| problem.as_ref().unwrap().contains(says)), "{problem:?}");
+        assert!(matches!(session.stage, Stage::Ready));
+    }
+    let (mut session, _) = connected();
+    session.support.courses = false;
+    assert!(matches!(session.send_course(crate::course::tests::square()).events[..], [Event::CourseDone { problem: Some(_), .. }]));
 }

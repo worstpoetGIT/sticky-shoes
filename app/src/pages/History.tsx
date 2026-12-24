@@ -132,7 +132,7 @@ export function History({ open }: { open: Open }) {
             <>
               <View style={styles.between}>
                 <Section>ACTIVITIES</Section>
-                <Button small title="+ Add" onPress={() => open('activity')} />
+                <Button small title="Edit cards" onPress={() => open('arrange', 'history')} />
               </View>
               <Cards order={types} of={KINDS}>
                 {Object.fromEntries(types.map((type) => {
@@ -164,7 +164,7 @@ export function History({ open }: { open: Open }) {
         }}
       </Cards>
       {period === 'Day' && <Button title="Correct a day" onPress={() => open('correct', day)} />}
-      <Button title="Edit cards" onPress={() => open('arrange', 'history')} />
+      {!cardsOf(data, 'history').includes('activities') && <Button title="Edit cards" onPress={() => open('arrange', 'history')} />}
     </>
   );
 }

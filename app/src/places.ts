@@ -14,6 +14,8 @@ export type Plan = {
   climb: number | null;
   /** Latitude, longitude */
   line: [number, number][];
+  /** Metres along it, and metres high there. The watch draws the hills with it. */
+  heights?: [number, number][];
   same_way_back: boolean;
 };
 

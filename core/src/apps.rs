@@ -92,31 +92,26 @@ pub struct Installed {
     pub version: String,
 }
 
-/// An app on its way to the watch
-pub struct Install {
-    pub package: Package,
+/// A file on its way to the watch
+pub struct Upload {
+    data: Vec<u8>,
     id: u8,
     unit: usize,
     pub encrypted: bool,
-    /// How far the watch says its installer got
-    pub percent: Option<u64>,
 }
 
-impl Install {
-    pub fn new(package: Package) -> Self {
-        Install { package, id: 0, unit: 0, encrypted: true, percent: None }
+impl Upload {
+    pub fn new(data: Vec<u8>) -> Self {
+        Upload { data, id: 0, unit: 0, encrypted: true }
     }
 
-    pub fn file_request(&self) -> Tlv {
-        Tlv::new()
-            .with(0x01, format!("{}_INSTALL", self.package.name))
-            .with(0x02, (self.package.data.len() as u32).to_be_bytes())
-            .with(0x03, [APP_FILE])
+    pub fn size(&self) -> usize {
+        self.data.len()
     }
 
     pub fn hash(&mut self, asked: &Tlv) -> Tlv {
         self.id = asked.value(0x01).and_then(|id| id.first().copied()).unwrap_or(0);
-        Tlv::new().with(0x01, [self.id]).with(0x03, sha256(&self.package.data))
+        Tlv::new().with(0x01, [self.id]).with(0x03, sha256(&self.data))
     }
 
     pub fn consult(&mut self, terms: &Tlv) -> Tlv {
@@ -132,7 +127,7 @@ impl Install {
 
     /// The units of the piece asked for, `file number | counter | offset | data`, and the percentage sent after it
     pub fn chunk(&self, asked: &Tlv) -> Option<(Vec<Vec<u8>>, u64)> {
-        let all = &self.package.data;
+        let all = &self.data;
         let start = usize::try_from(asked.int(0x02)?).ok()?;
         let end = start.saturating_add(usize::try_from(asked.int(0x03)?).ok()?).min(all.len());
         if self.unit == 0 || start >= end {
@@ -144,6 +139,28 @@ impl Install {
         };
         let units = all[start..end].chunks(self.unit).enumerate().map(unit).collect();
         Some((units, end as u64 * 100 / all.len() as u64))
+    }
+}
+
+/// An app on its way to the watch
+pub struct Install {
+    pub name: String,
+    pub version: String,
+    pub upload: Upload,
+    /// How far the watch says its installer got
+    pub percent: Option<u64>,
+}
+
+impl Install {
+    pub fn new(Package { name, version, data }: Package) -> Self {
+        Install { name, version, upload: Upload::new(data), percent: None }
+    }
+
+    pub fn file_request(&self) -> Tlv {
+        Tlv::new()
+            .with(0x01, format!("{}_INSTALL", self.name))
+            .with(0x02, (self.upload.size() as u32).to_be_bytes())
+            .with(0x03, [APP_FILE])
     }
 
     /// The watch's installer checks the signature before it says 50 %, and the contents after that
@@ -160,7 +177,7 @@ impl Install {
 
 pub fn explain_upload(code: u64) -> String {
     match code {
-        140_004 => "There are too many apps on the watch. Remove one first.".into(),
+        140_004 => "There is too much on the watch. Remove something first.".into(),
         140_008 => "This file is already on the watch.".into(),
         140_009 => "There is no space left on the watch.".into(),
         _ => format!("The watch refused the file (code {code})."),

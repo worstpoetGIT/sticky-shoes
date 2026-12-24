@@ -27,6 +27,8 @@ export type CoreEvent =
   | { is: 'app_progress'; sending: boolean; percent: number }
   | { is: 'apps'; apps: WatchApp[] }
   | { is: 'apps_done'; problem: string | null }
+  /** A route was sent. `sure`: the watch said that it has it. */
+  | { is: 'course_done'; sure: boolean; problem: string | null }
   | { is: 'faces'; faces: WatchFace[] }
   | { is: 'faces_done'; problem: string | null }
   /** While the heart is listened to: beats so far, and beats a minute lately */
@@ -116,6 +118,8 @@ type Request =
   | { do: 'listen'; country?: string; site?: number }
   | { do: 'stress_on'; now: number }
   | { do: 'show_face'; id: string; version: string }
+  /** See `line` and `heights` of a plan */
+  | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
   | ({ do: 'music' } & Omit<Playing, 'source'>)
   | { do: 'tell_app'; message: string }
   | ({ do: 'person' } & Wearer)

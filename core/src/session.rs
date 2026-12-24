@@ -6,6 +6,7 @@
 use std::collections::VecDeque;
 
 use self::apps::Reason;
+use self::courses::Sending;
 use self::extras::Look;
 use crate::apps::{Install, Installed};
 use crate::crypto;
@@ -123,6 +124,8 @@ pub enum Event {
     Apps(Vec<Installed>),
     /// Listing, installing or removing has ended, well when there is no problem
     AppsDone { problem: Option<String> },
+    /// A route was sent. `sure`: the watch said that it has it.
+    CourseDone { sure: bool, problem: Option<String> },
     /// The faces on the watch
     Faces(Vec<Face>),
     /// Listing or showing one has ended, well when there is no problem
@@ -164,6 +167,7 @@ struct Support {
     setup_status: bool,
     different_account: bool,
     rings: bool,
+    courses: bool,
 }
 
 /// A workout of which the details are being read
@@ -208,6 +212,7 @@ enum Stage {
     Apps(Reason),
     Install(Box<Install>),
     Remove(String),
+    Course(Box<Sending>),
     Faces(Look),
     /// Until this moment, in milliseconds
     Moods { sequence: u16, to: u64, found: Vec<Mood> },
@@ -389,6 +394,10 @@ impl Session {
                 Ok(())
             }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
+            Stage::Course(_) => {
+                self.course_silent(&mut out);
+                Ok(())
+            }
             Stage::Faces(_) => match std::mem::replace(&mut self.stage, Stage::Ready) {
                 Stage::Faces(look) => self.faces_message(&mut out, look, None),
                 _ => Ok(()),
@@ -475,6 +484,7 @@ impl Session {
             Stage::App { .. } => "watch app",
             Stage::Moods { .. } => "moods",
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
+            Stage::Course(_) => "route",
             Stage::Faces(_) => "watch faces",
             Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
@@ -514,6 +524,7 @@ impl Session {
             | Stage::Apps(_)
             | Stage::Install(_)
             | Stage::Remove(_)
+            | Stage::Course(_)
             | Stage::Ready
             | Stage::Dead => return None,
         })
@@ -529,6 +540,9 @@ impl Session {
             }
             (music::SERVICE, _) if self.session_key.is_some() => return self.music_message(packet, out),
             _ => {}
+        }
+        if packet.service == crate::apps::UPLOAD && matches!(self.stage, Stage::Course(_)) {
+            return self.course_upload(packet, out);
         }
         if self.is_about_apps(packet) {
             return self.apps_message(packet, out);
@@ -583,6 +597,9 @@ impl Session {
         }
         if let Some(answer) = water_app::answer(&message) {
             self.send_aside(out, water_app::SERVICE, water_app::MESSAGE, answer)?;
+        }
+        if self.course_message(&message, out)? {
+            return Ok(());
         }
         if matches!(self.stage, Stage::Moods { .. })
             && let Some((new, last)) = moods::read(&message)
@@ -811,6 +828,8 @@ impl Session {
                 self.support.setup_status = has(109);
                 self.support.different_account = has(0xAC);
                 self.support.rings = has(154) || has(156);
+                // The second: with heights, the only kind we make
+                self.support.courses = has(70) && has(216);
                 out.events.push(Event::Rings { supported: self.support.rings, capabilities: bits.to_vec() });
                 self.send_account(out)
             }
@@ -906,6 +925,7 @@ impl Session {
             | Stage::Apps(_)
             | Stage::Install(_)
             | Stage::Remove(_)
+            | Stage::Course(_)
             | Stage::Ready
             | Stage::Dead => Ok(()),
         }
@@ -1093,6 +1113,7 @@ pub fn new_device_id() -> Option<String> {
 }
 
 mod apps;
+mod courses;
 mod extras;
 mod rest;
 

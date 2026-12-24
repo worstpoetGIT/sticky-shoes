@@ -1,12 +1,20 @@
 //! Installing, listing and removing apps on the watch
 
 use super::*;
-use crate::apps::{self, Install, Installed, Package};
+use crate::apps::{self, Install, Installed, Package, Upload};
 
 /// Installing may take the watch a while after everything has arrived
 const PATIENCE: u64 = 90;
 /// Without a request for the next piece
 const UPLOAD_PATIENCE: u64 = 35;
+
+/// How an upload stands after a word of the watch
+pub(super) enum Uploaded {
+    Going,
+    /// The watch has all of it
+    Whole,
+    Refused(String),
+}
 
 /// Why the list of apps is asked for
 pub enum Reason {
@@ -76,7 +84,7 @@ impl Session {
             }
             Stage::Remove(package) => self.look(out, Reason::Removed(package)),
             Stage::Install(install) => {
-                let Package { name: package, version, .. } = install.package;
+                let Install { name: package, version, .. } = *install;
                 self.look(out, Reason::Installed { package, version, told: false })
             }
             stage => {
@@ -109,47 +117,51 @@ impl Session {
         }
     }
 
-    fn uploading(&mut self, out: &mut Output, mut install: Box<Install>, command: u8, message: &Tlv) -> Result<(), Failure> {
+    /// The watch leads: it asks for the hash, the terms and piece after piece
+    pub(super) fn upload_step(&mut self, out: &mut Output, upload: &mut Upload, command: u8, message: &Tlv) -> Result<Uploaded, Failure> {
         let code = message.int(0x7F).filter(|&code| code != SUCCESS);
-        let mut patience = UPLOAD_PATIENCE;
+        out.timeout = Some(UPLOAD_PATIENCE);
         match (command, code) {
             (apps::UPLOAD_ERROR, _) | (apps::FILE, Some(_)) => {
-                let why = apps::explain_upload(code.unwrap_or_default());
-                return self.look(out, Reason::Refused(why));
+                return Ok(Uploaded::Refused(apps::explain_upload(code.unwrap_or_default())));
             }
-            (apps::HASH, _) => {
-                let answer = install.hash(message);
-                self.send(out, apps::UPLOAD, apps::HASH, answer, 0)?;
-            }
-            (apps::CONSULT, _) => {
-                let answer = install.consult(message);
-                self.send(out, apps::UPLOAD, apps::CONSULT, answer, 0)?;
-            }
+            (apps::HASH, _) => self.send(out, apps::UPLOAD, apps::HASH, upload.hash(message), UPLOAD_PATIENCE)?,
+            (apps::CONSULT, _) => self.send(out, apps::UPLOAD, apps::CONSULT, upload.consult(message), UPLOAD_PATIENCE)?,
             (apps::ASK_CHUNK, _) => {
-                let Some((units, percent)) = install.chunk(message) else {
-                    return self.look(out, Reason::Refused("The watch asked for a piece that does not exist.".into()));
+                let Some((units, percent)) = upload.chunk(message) else {
+                    return Ok(Uploaded::Refused("The watch asked for a piece that does not exist.".into()));
                 };
                 for unit in units {
-                    self.send_unit(out, &unit, install.encrypted)?;
+                    self.send_unit(out, &unit, upload.encrypted)?;
                 }
                 out.events.push(Event::AppProgress { sending: true, percent });
             }
             (apps::RECEIVED, _) => {
-                self.send(out, apps::UPLOAD, apps::RECEIVED, install.received(), 0)?;
-                out.events.push(Event::AppProgress { sending: false, percent: 0 });
-                patience = PATIENCE;
+                self.send(out, apps::UPLOAD, apps::RECEIVED, upload.received(), UPLOAD_PATIENCE)?;
+                return Ok(Uploaded::Whole);
             }
             _ => {}
         }
+        Ok(Uploaded::Going)
+    }
+
+    fn uploading(&mut self, out: &mut Output, mut install: Box<Install>, command: u8, message: &Tlv) -> Result<(), Failure> {
+        match self.upload_step(out, &mut install.upload, command, message)? {
+            Uploaded::Refused(why) => return self.look(out, Reason::Refused(why)),
+            Uploaded::Whole => {
+                out.events.push(Event::AppProgress { sending: false, percent: 0 });
+                out.timeout = Some(PATIENCE);
+            }
+            Uploaded::Going => {}
+        }
         self.stage = Stage::Install(install);
-        out.timeout = Some(patience);
         Ok(())
     }
 
     fn installing(&mut self, out: &mut Output, mut install: Box<Install>, message: &Tlv) -> Result<(), Failure> {
         match message.int(0x01) {
             Some(apps::INSTALLED) => {
-                let Package { name: package, version, .. } = install.package;
+                let Install { name: package, version, .. } = *install;
                 return self.look(out, Reason::Installed { package, version, told: true });
             }
             Some(apps::REFUSED) => return self.look(out, Reason::Refused(install.why_refused())),

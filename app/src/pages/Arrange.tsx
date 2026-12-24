@@ -131,6 +131,13 @@ function Tiles({ list }: { list: List }) {
   const removed = useMemo(() => removedOf(data, list), [data, list]);
   const hide = (hidden: string[]) => saveSettings({ hidden: { ...data.settings.hidden, [list]: hidden } });
   const before = data.settings.hidden?.[list] ?? [];
+  const putBack = (id: string) => {
+    const { hidden, added = [] } = data.settings;
+    saveSettings({
+      hidden: { ...hidden, [list]: before.filter((other) => other !== id) },
+      ...(list === 'kinds' && { added: [...added.filter((other) => other !== id), id] }),
+    });
+  };
 
   return (
     <>
@@ -160,12 +167,12 @@ function Tiles({ list }: { list: List }) {
         />
       ))}
     </View>
-    {removed.length > 0 && <Section>REMOVED</Section>}
+    {removed.length > 0 && <Section>{list === 'kinds' ? 'MORE ACTIVITIES' : 'REMOVED'}</Section>}
     {removed.length > 0 && (
       <View style={styles.rows}>
         {removed.map((id) => (
           <View key={id} style={[styles.tile, styles.removed, { width: (width - GAP) / 2 }]}>
-            <Sign plus name={`Add ${cards[id].name}`} onPress={() => hide(before.filter((other) => other !== id))} />
+            <Sign plus name={`Add ${cards[id].name}`} onPress={() => putBack(id)} />
             <View style={styles.title}><CardTitle shape={cards[id].shape} tint={cards[id].tint}>{cards[id].name}</CardTitle></View>
           </View>
         ))}
@@ -183,8 +190,8 @@ const PAGES: Record<Arranged, { list: List; title?: string }[]> = {
 
 /** Where the cards of a page go */
 export function Arrange({ page, close }: { page: Arranged; close: () => void }) {
-  const { settings: { order, hidden } } = useData();
-  const changed = PAGES[page].some(({ list }) => order?.[list] || hidden?.[list]?.length);
+  const { settings: { order, hidden, added } } = useData();
+  const changed = PAGES[page].some(({ list }) => order?.[list] || hidden?.[list]?.length || (list === 'kinds' && added?.length));
   const without = Object.fromEntries(PAGES[page].map(({ list }) => [list, undefined]));
   return (
     <>
@@ -199,7 +206,7 @@ export function Arrange({ page, close }: { page: Arranged; close: () => void }) 
       {changed && (
         <Button
           title="Back to normal"
-          onPress={() => saveSettings({ order: { ...order, ...without }, hidden: { ...hidden, ...without } })}
+          onPress={() => saveSettings({ order: { ...order, ...without }, hidden: { ...hidden, ...without }, ...(page === 'history' && { added: undefined }) })}
         />
       )}
     </>

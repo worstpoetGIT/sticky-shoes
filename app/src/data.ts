@@ -86,6 +86,8 @@ export type Settings = {
   order?: Partial<Record<List, string[]>>;
   /** Cards taken off a page. What they show is still kept, and they can be put back. */
   hidden?: Partial<Record<List, string[]>>;
+  /** Activities that are shown although they were never done, next to the first eight */
+  added?: string[];
 };
 type With<T> = T & { id: string };
 

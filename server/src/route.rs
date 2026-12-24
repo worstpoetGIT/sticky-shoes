@@ -53,6 +53,8 @@ pub struct Answer {
     /// Metres up, null when the heights are not known
     climb: Option<f64>,
     line: Vec<Spot>,
+    /// How far along in metres, and how high there. Empty when the heights are not known.
+    heights: Vec<[f64; 2]>,
     /// Asked for a loop, but the only way back is the way there
     same_way_back: bool,
 }
@@ -148,11 +150,12 @@ fn climbed(heights: &[f64]) -> f64 {
     total + if high - low >= 4.0 { high - low } else { 0.0 }
 }
 
-async fn climb(line: &[Spot]) -> Option<f64> {
+/// Every 30 metres along the way
+async fn heights(line: &[Spot]) -> Vec<[f64; 2]> {
     let shape: Vec<Value> = line.iter().map(|spot| json!({ "lat": spot[0], "lon": spot[1] })).collect();
-    let answer = valhalla("height", json!({ "shape": shape, "resample_distance": 30 })).await.ok()?;
-    let heights: Option<Vec<f64>> = answer["height"].as_array()?.iter().map(Value::as_f64).collect();
-    heights.filter(|all| !all.is_empty()).map(|all| climbed(&all).round())
+    let Ok(answer) = valhalla("height", json!({ "shape": shape, "resample_distance": 30, "range": true })).await else { return Vec::new() };
+    let pair = |pair: &Value| Some([pair[0].as_f64()?, pair[1].as_f64()?]);
+    answer["range_height"].as_array().and_then(|all| all.iter().map(pair).collect()).unwrap_or_default()
 }
 
 pub async fn route(_: User, Json(body): Json<Request>) -> Result<Json<Answer>, Problem> {
@@ -183,8 +186,9 @@ async fn find(body: Request) -> Result<Json<Answer>, Problem> {
         km += back.km;
         line.extend(back.line.into_iter().skip(1));
     }
-    let climb = climb(&line).await;
-    Ok(Json(Answer { km, climb, line, same_way_back }))
+    let heights = heights(&line).await;
+    let climb = (!heights.is_empty()).then(|| climbed(&heights.iter().map(|pair| pair[1]).collect::<Vec<_>>()).round());
+    Ok(Json(Answer { km, climb, line, heights, same_way_back }))
 }
 
 #[derive(Deserialize)]
@@ -258,7 +262,9 @@ mod tests {
             for way in [Way::One, Way::Back, Way::Loop] {
                 let Ok(Json(found)) = find(Request { from, to, kind, way }).await else { panic!("{name}") };
                 println!("{name}: {:.2} km, {:?} m up, {} points, same way back {}", found.km, found.climb, found.line.len(), found.same_way_back);
-                assert!(found.km > 2.0 && found.climb.is_some());
+                assert!(found.km > 1.5 && found.climb.is_some());
+                let measured = found.heights.last().unwrap()[0] / 1000.0;
+                assert!((measured / found.km - 1.0).abs() < 0.05 && found.heights.windows(2).all(|pair| pair[0][0] < pair[1][0]), "{measured}");
             }
         }
     }

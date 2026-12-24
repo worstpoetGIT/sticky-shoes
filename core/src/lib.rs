@@ -4,6 +4,7 @@
 
 pub mod apps;
 pub mod calibration;
+pub mod course;
 pub mod crypto;
 pub mod faces;
 pub mod ffi;
