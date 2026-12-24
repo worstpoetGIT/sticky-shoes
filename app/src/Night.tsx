@@ -25,8 +25,8 @@ export const minutesIn = ({ stages }: Slept, kinds: number[]) =>
   stages.filter(([kind]) => kinds.includes(kind)).reduce((total, [, minutes]) => total + minutes, 0);
 
 const TIMES = 20;
-const DOT = 26;
-/** What can be touched: the dot and hardly more */
+const DOT = 15.6;
+/** What can be touched: more than the dot, which is smaller than a fingertip */
 const REACH = 34;
 
 /** The dot below the times, and a line from its middle up through the graph. Only the dot can be moved: the rest of the page scrolls as always. */
