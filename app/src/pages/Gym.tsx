@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getData, saveSettings, useData } from '../data';
 import { change, earlier, planText, type GymPlan, type Planned } from '../gym';
@@ -7,7 +7,7 @@ import { bestOf, findExercise, lastTime } from '../lifts';
 import { log } from '../log';
 import { dropPictures, Moving, pickPictures } from '../Moving';
 import { color } from '../theme';
-import { Button, Card, Field, Grid, HALF, Head, Label, Note, NumberField, Section, Tile, Touch } from '../ui';
+import { Button, Card, Field, Grid, HALF, Head, Label, Note, NumberField, Section, Tile, Touch, Words } from '../ui';
 import type { Open } from '../../App';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -21,22 +21,6 @@ function save(gymPlan: GymPlan) {
   } catch (error) {
     log(`✗ Old pictures: ${error}`);
   }
-}
-
-/** Saved when typing ends, and also when the page closes in the middle of it */
-function Words({ value, onDone, placeholder, most }: { value: string; onDone: (text: string) => void; placeholder: string; most: number }) {
-  const [text, setText] = useState(value);
-  const now = useRef({ text, saved: value, onDone });
-  now.current.text = text;
-  now.current.onDone = onDone;
-  const done = () => {
-    const { text, saved, onDone } = now.current;
-    if (text.trim() === saved) return;
-    now.current.saved = text.trim();
-    onDone(text.trim());
-  };
-  useEffect(() => done, []);
-  return <Field value={text} onChangeText={setText} onBlur={done} placeholder={placeholder} maxLength={most} multiline submitBehavior="blurAndSubmit" />;
 }
 
 /** On Goals: one card for every gym day */

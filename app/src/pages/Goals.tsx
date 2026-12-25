@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { saveSettings, useData } from '../data';
-import { Choice, Head, Note, Section } from '../ui';
+import { Choice, Grid, Head, Note, Section } from '../ui';
 import type { Open } from '../../App';
 import { AboutYou, EveryDay, GymDays, Rings, TargetWeight } from './forms';
 import { GymPlans } from './Gym';
+import { MenuTile } from './Menu';
 
 const SETS = ['Normal days', 'Gym days'] as const;
 
@@ -30,6 +31,8 @@ export function Goals({ open }: { open: Open }) {
       </Note>
       <Section>EVERY DAY</Section>
       <EveryDay {...edit} />
+      <Section>FOOD PLAN</Section>
+      <Grid><MenuTile open={open} /></Grid>
       <Section>ABOUT YOU</Section>
       <AboutYou {...edit} />
       <Note>Used to estimate what you burn at rest and your exercise minutes.</Note>

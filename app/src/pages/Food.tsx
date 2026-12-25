@@ -10,6 +10,7 @@ import { planOf } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { inside } from './Meal';
+import { MenuToday } from './Menu';
 import { calibration } from './Weight';
 import { clock, longDate, number } from './Today';
 
@@ -57,6 +58,7 @@ export function Food({ open, close }: { open: Open; close: () => void }) {
           ? 'Fill in About you in Goals to see what your body burns at rest.'
           : `Moving is counted by your watch from your steps and heart rate. At rest, ${measured ? 'your body burns' : 'a body with your age, height and weight burns about'} ${number(aDay)} kcal in 24 hours. It is ${clock(new Date())} now, so ${number(resting)} so far. ${calibration(data)}.`}
       </Note>
+      {!editing && <MenuToday />}
       <Section>{editing ? 'EDIT' : 'ADD'}</Section>
       <FoodForm
         key={editing?.id ?? 'new'}

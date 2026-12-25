@@ -14,6 +14,7 @@ import type { Eaten, Meal } from './foods';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
+import type { FoodPlan } from './menu';
 import { log } from './log';
 import { apart, joined } from './naps';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
@@ -80,6 +81,8 @@ export type Settings = {
   /** What to do on each of them, by the day of the week, 0 is Sunday */
   gymPlan?: GymPlan;
   gymAims?: GymAims;
+  /** Breakfast, lunch and dinner */
+  foodPlan?: FoodPlan;
   water: number;
   sleep: number;
   food: number;

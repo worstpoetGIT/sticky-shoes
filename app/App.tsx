@@ -17,6 +17,7 @@ import { History, leftHistory } from './src/pages/History';
 import { Insights } from './src/pages/Insights';
 import { Lifts } from './src/pages/Lifts';
 import { Meal } from './src/pages/Meal';
+import { Menu } from './src/pages/Menu';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
 import { Running } from './src/pages/Running';
@@ -42,7 +43,7 @@ import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'records' | 'gym';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'records' | 'gym' | 'menu';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -90,6 +91,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'readiness') return <Readiness close={close} />;
   if (name === 'stress') return <Stress close={close} />;
   if (name === 'meal') return <Meal id={detail} close={close} />;
+  if (name === 'menu') return <Menu close={close} />;
   if (name === 'gym') return <Gym day={Number(detail)} close={close} />;
   if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
   if (name === 'correct') return <Correct day={detail} close={close} />;

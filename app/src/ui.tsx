@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Glass } from './Glass';
 import { feel } from './haptics';
@@ -151,6 +151,28 @@ export const Choice = <T extends string>({ options, chosen, onChoose }: { option
 export const Field = (props: TextInputProps) => (
   <TextInput placeholderTextColor={color.off} selectionColor={color.blue} keyboardAppearance="dark" {...props} style={[styles.field, props.style]} />
 );
+
+/** Saved when typing ends, and also when the page closes in the middle of it */
+export function Words({ value, onDone, placeholder, most }: { value: string; onDone: (text: string) => void; placeholder: string; most: number }) {
+  const [text, setText] = useState(value);
+  const now = useRef({ text, saved: value, onDone });
+  now.current.text = text;
+  now.current.onDone = onDone;
+  const done = () => {
+    const { text, saved, onDone } = now.current;
+    if (text.trim() === saved) return;
+    now.current.saved = text.trim();
+    onDone(text.trim());
+  };
+  useEffect(() => done, []);
+  // Changed from somewhere else, as by copying another day
+  useEffect(() => {
+    if (value === now.current.saved) return;
+    now.current.saved = value;
+    setText(value);
+  }, [value]);
+  return <Field value={text} onChangeText={setText} onBlur={done} placeholder={placeholder} maxLength={most} multiline submitBehavior="blurAndSubmit" />;
+}
 
 /** A number that is kept when typing ends */
 export function NumberField({ value, onDone, most = 99_999, plain = false, decimal = false, style }: {

@@ -7,7 +7,7 @@ import { Button, Card, Field, Grid, Label, Tile } from '../ui';
 const digits = (text: string) => text.replace(/\D/g, '');
 
 /** One food with its calories and protein. Out of the list both fill in by themselves. */
-export function FoodForm({ old, button, onSave, onCancel }: { old?: Eaten; button: string; onSave: (item: Eaten) => void; onCancel?: () => void }) {
+export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCancel }: { old?: Eaten; button: string; ask?: string; onSave: (item: Eaten) => void; onCancel?: () => void }) {
   const [name, setName] = useState(old?.name ?? '');
   const [calories, setCalories] = useState(old ? String(old.calories) : '');
   const [protein, setProtein] = useState(old?.protein === undefined ? '' : String(old.protein));
@@ -36,7 +36,7 @@ export function FoodForm({ old, button, onSave, onCancel }: { old?: Eaten; butto
     <>
       <Grid>
         <Card>
-          <Label>What did you eat?</Label>
+          <Label>{ask}</Label>
           <Field
             autoFocus={!!old}
             value={name}
