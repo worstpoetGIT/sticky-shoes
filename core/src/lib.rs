@@ -19,6 +19,7 @@ pub mod music;
 pub mod packet;
 pub mod session;
 pub mod sleep;
+pub mod streets;
 pub mod stress;
 pub mod tlv;
 pub mod trip;

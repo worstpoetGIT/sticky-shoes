@@ -21,10 +21,12 @@ use crate::music::Playing;
 use crate::apps::Upload;
 use crate::session::{Config, Event, Failure, NewMap, Output, Session, Wish, new_device_id};
 use crate::sleep::Night;
+use crate::streets::Streets;
 use crate::trip::{Fix, Trip};
 use crate::workouts::Workout;
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+static STREETS: Mutex<Option<Streets>> = Mutex::new(None);
 static TRIP: Mutex<Option<Trip>> = Mutex::new(None);
 
 /// # Safety
@@ -88,11 +90,46 @@ fn trip(action: &str, request: &Value) -> Value {
     json!(trip.status(now))
 }
 
+/// Makes a street map for the watch: `start`, then `piece` after piece from files, then `finish` into a file
+fn streets(action: &str, request: &Value) -> Value {
+    let mut slot = STREETS.lock().unwrap_or_else(PoisonError::into_inner);
+    let number = |name: &str| request[name].as_u64().and_then(|number| u32::try_from(number).ok());
+    let path = request["path"].as_str().unwrap_or_default();
+    match action {
+        "start" => {
+            let edges = || Some(((number("west")?, number("north")?), (number("east")?, number("south")?)));
+            let Some((from, to)) = edges().filter(|(from, to)| from.0 <= to.0 && from.1 <= to.1) else { return error("no place") };
+            *slot = Some(Streets::new(request["name"].as_str().unwrap_or_default(), from, to));
+            json!({})
+        }
+        "piece" => {
+            let Some(streets) = slot.as_mut() else { return error("no map begun") };
+            let (Some(x), Some(y), Ok(bytes)) = (number("x"), number("y"), std::fs::read(path)) else { return error("no piece") };
+            if streets.piece(x, y, &bytes) { json!({}) } else { error("not a piece of this map") }
+        }
+        "finish" => {
+            let (Some(streets), Some(version)) = (slot.take(), number("version")) else { return error("no map begun") };
+            let file = streets.finish(version);
+            match std::fs::write(path, &file) {
+                Ok(()) => json!({ "size": file.len() }),
+                Err(_) => error("no space on this phone"),
+            }
+        }
+        _ => {
+            *slot = None;
+            json!({})
+        }
+    }
+}
+
 fn call(request: &[u8]) -> Value {
     let Ok(request) = serde_json::from_slice::<Value>(request) else { return error("not JSON") };
     let number = |name: &str| request[name].as_u64();
     if let Some(action) = request["do"].as_str().and_then(|action| action.strip_prefix("trip_")) {
         return trip(action, &request);
+    }
+    if let Some(action) = request["do"].as_str().and_then(|action| action.strip_prefix("streets_")) {
+        return streets(action, &request);
     }
     let mut slot = SESSION.lock().unwrap_or_else(PoisonError::into_inner);
 
@@ -368,6 +405,22 @@ mod tests {
         let paused = ask(json!({ "do": "trip_pause", "now": 120 }));
         assert!(paused["metres"].as_f64().unwrap() > 15.0 && paused["seconds"] == 20.0, "{paused}");
         assert_eq!(ask(json!({ "do": "trip_path" }))["spans"], json!([[100.0, 120.0]]));
+    }
+
+    #[test]
+    fn makes_a_street_map_in_a_file() {
+        let path = std::env::temp_dir().join(format!("sticky-streets-{}", std::process::id()));
+        let place = path.to_str().unwrap();
+        std::fs::write(&path, []).unwrap();
+        assert_eq!(ask(json!({ "do": "streets_finish", "path": place, "version": 1 })), json!({ "error": "no map begun" }));
+        assert_eq!(ask(json!({ "do": "streets_start", "name": "Sea", "west": 5, "north": 5, "east": 5, "south": 5 })), json!({}));
+        assert_eq!(ask(json!({ "do": "streets_piece", "x": 5, "y": 5, "path": place })), json!({}));
+        assert_eq!(ask(json!({ "do": "streets_piece", "x": 6, "y": 5, "path": place })), json!({ "error": "not a piece of this map" }));
+        let size = ask(json!({ "do": "streets_finish", "path": place, "version": 26122510 }))["size"].as_u64().unwrap();
+        let file = std::fs::read(&path).unwrap();
+        assert_eq!((file.len() as u64, &file[..6]), (size, &b"offvmp"[..]));
+        assert!(NewMap::new(crate::maps::OURS, Upload::open(place).unwrap()).is_some(), "it can be sent");
+        std::fs::remove_file(path).unwrap();
     }
 
     // One test, because the session is shared

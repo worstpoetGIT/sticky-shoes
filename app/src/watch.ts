@@ -31,6 +31,8 @@ type WatchState = {
   water: string;
   apps: Asked<WatchApp>;
   faces: Asked<WatchFace>;
+  /** The numbers of the maps on the watch, see mapId */
+  maps: Asked<string>;
   /** Bringing a planned route to the watch. `name`: which one. */
   route: { going: boolean; message: string; failed: boolean; name: string };
   /** Whether the watch measures stress by itself, as far as we know. `left`: seconds of listening to the heart. */
@@ -46,6 +48,7 @@ let state: WatchState = {
   water: '',
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
+  maps: { list: JSON.parse(noted('watch_maps') ?? 'null'), going: false, message: '', failed: false },
   route: { going: false, message: '', failed: false, name: '' },
   rest: { on: noted('stress_on') === '1', going: false, message: '', failed: false, left: null, rate: null },
 };
@@ -125,13 +128,14 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest' | 'route';
+  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps';
   request:
     | { do: 'apps' | 'faces' | 'listen' | 'stress_off' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
     | { do: 'show_face'; id: string; version: string }
-    | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] };
+    | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
+    | { do: 'maps' | 'remove_map' | 'send_map'; id: string; path: string; country?: string };
   start: string;
   done: string;
   /** Only the score of this minute is wanted */
@@ -159,6 +163,15 @@ export const removeApp = (app: WatchApp) =>
 export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
+
+const country = () => countryOf(Intl.DateTimeFormat().resolvedOptions().locale)?.country;
+export const listMaps = () =>
+  go({ about: 'maps', request: { do: 'maps', id: '', path: '', country: country() }, start: 'Looking which maps are on your watch…', done: '' });
+/** `path`: a file made by `streets` in core.ts */
+export const sendMap = (id: string, path: string, name: string) =>
+  go({ about: 'maps', request: { do: 'send_map', id, path, country: country() }, start: `Getting ready to send ${name}…`, done: `${name} is on your watch.` });
+export const removeWatchMap = (id: string, name: string) =>
+  go({ about: 'maps', request: { do: 'remove_map', id, path: '', country: country() }, start: `Removing ${name}…`, done: `${name} is gone from your watch.` });
 
 /** The watch keeps it under Routes, and shows the way during a workout */
 export function sendRoute(name: string, { line, heights = [] }: { line: [number, number][]; heights?: [number, number][] }) {
@@ -517,7 +530,7 @@ let asked: Partial<Record<GoalName, number>> = {};
 
 let told = -1;
 function tellProgress(sending: boolean, percent: number) {
-  const message = sending ? `Sending, ${percent}%` : `The watch is installing it, ${percent}%`;
+  const message = sending ? `Sending, ${percent}%` : errand?.about === 'maps' ? 'The watch is reading the map…' : `The watch is installing it, ${percent}%`;
   set({ message });
   const step = Math.floor(percent / 10) + (sending ? 0 : 100);
   if (step !== told) log(message);
@@ -881,6 +894,18 @@ function handle(event: CoreEvent) {
       note('watch_faces', JSON.stringify(event.faces));
       return set({ faces: { ...state.faces, list: event.faces } });
     case 'faces_done':
+      errandOver(event.problem ?? errand?.done ?? '', event.problem !== null);
+      if (event.problem !== null) {
+        quiet = true;
+        feel.failed();
+      }
+      return finish(); // and stays connected
+    case 'maps':
+      log(`⌚ Maps: ${event.maps.length}`);
+      note('watch_maps', JSON.stringify(event.maps.map((map) => map.id)));
+      return set({ maps: { ...state.maps, list: event.maps.map((map) => map.id) } });
+    case 'maps_done':
+      log(`${event.problem ? '✗' : '✓'} Maps of the watch: ${event.problem ?? 'done'}`);
       errandOver(event.problem ?? errand?.done ?? '', event.problem !== null);
       if (event.problem !== null) {
         quiet = true;

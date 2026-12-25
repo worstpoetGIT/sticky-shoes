@@ -42,6 +42,9 @@ app and on the lock screen. The counting is in `core/src/trip.rs`. Planning need
 A planned route can be sent to the watch, which keeps it under Routes and shows the way during a workout. The map around
 it is saved on the phone, so that it is there without internet. The format of the route is from Gadgetbridge.
 
+Street maps for the watch are made on the phone from the same map, for any place in the world (`core/src/streets.rs`). Their
+format was worked out by Me7c7 in [HDataResearch](https://codeberg.org/Me7c7/HDataResearch) (MIT).
+
 The way you took stays on your phone. Your start and destination go to the server to find a route and are not kept.
 
 ## Credits and licence

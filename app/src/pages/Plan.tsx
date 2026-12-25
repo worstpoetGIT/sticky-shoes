@@ -3,7 +3,8 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { feel } from '../haptics';
 import { findWay, search, whereIAm, type Place, type Plan as Planned, type Way } from '../places';
-import { areaOf } from '../area';
+import { areaOf, forWatch, mapId } from '../area';
+import { bringMap, useMaking } from '../watchMap';
 import { saveMap, useMaps } from '../offline';
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
@@ -84,7 +85,11 @@ const titleOf = ({ to, way }: Planned) => `${to}${{ one: '', back: ' and back', 
 
 /** On the watch, and then what to tap there */
 function ToWatch({ plan, name }: { plan: Planned; name: string }) {
-  const { phase, message, route } = useWatch();
+  const { phase, message, route, maps } = useWatch();
+  const making = useMaking();
+  const area = useMemo(() => forWatch(areaOf(plan.line)), [plan]);
+  const id = mapId(area.join());
+  const mapThere = maps.list?.includes(id);
   const title = titleOf(plan);
   const mine = route.name === title && (route.going || route.message !== '');
   const there = mine && !route.going && !route.failed;
@@ -102,6 +107,11 @@ function ToWatch({ plan, name }: { plan: Planned; name: string }) {
           {plan.way !== 'one' && <Text style={styles.dim}>The line on the watch ends 60 m before your start. Otherwise the watch would think at the start that you have arrived.</Text>}
         </Card>
       )}
+      {!mapThere && <Button title="Send the streets around it too" disabled={phase !== 'off' || (making !== null && !making.problem)} onPress={() => void bringMap(area, title)} />}
+      {making?.id === id ? (
+        <Status failed={making.problem !== ''}>{making.problem || `Making the map for your watch, ${making.percent}%`}</Status>
+      ) : (maps.going || (maps.failed && maps.message !== '')) && <Status failed={maps.failed && !maps.going}>{maps.going ? message : maps.message}</Status>}
+      {mapThere && <Note>The streets around this route are on your watch.</Note>}
     </>
   );
 }

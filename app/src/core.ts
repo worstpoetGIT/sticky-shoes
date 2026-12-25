@@ -28,6 +28,8 @@ export type CoreEvent =
   | { is: 'apps'; apps: WatchApp[] }
   | { is: 'apps_done'; problem: string | null }
   /** A route was sent. `sure`: the watch said that it has it. */
+  | { is: 'maps'; maps: { id: string; version: number }[] }
+  | { is: 'maps_done'; problem: string | null }
   | { is: 'course_done'; sure: boolean; problem: string | null }
   | { is: 'faces'; faces: WatchFace[] }
   | { is: 'faces_done'; problem: string | null }
@@ -119,6 +121,10 @@ type Request =
   | { do: 'stress_on'; now: number }
   | { do: 'show_face'; id: string; version: string }
   /** See `line` and `heights` of a plan */
+  /** `id`: a number, as text because it is too large for JavaScript. `country`: two letters. */
+  | { do: 'maps'; country?: string }
+  | { do: 'send_map'; id: string; path: string; country?: string }
+  | { do: 'remove_map'; id: string; country?: string }
   | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
   | ({ do: 'music' } & Omit<Playing, 'source'>)
   | { do: 'tell_app'; message: string }
@@ -194,6 +200,14 @@ export const core = (request: Request) => ask<Output>(request);
 /** Throws when the file is not a signed watch app */
 export const readPackage = (file: string) => ask<{ package: string; version: string }>({ do: 'package', file });
 export const newDeviceId = () => ask<{ id: string }>({ do: 'device_id' }).id;
+
+/** A street map for the watch, see core/src/streets.rs. Pieces of the world map come from files, by their number at zoom 14. */
+export const streets = {
+  start: (name: string, edges: { west: number; north: number; east: number; south: number }) => void ask({ do: 'streets_start', name, ...edges }),
+  piece: (x: number, y: number, path: string) => void ask({ do: 'streets_piece', x, y, path }),
+  finish: (path: string, version: number) => ask<{ size: number }>({ do: 'streets_finish', path, version }).size,
+  stop: () => void ask({ do: 'streets_stop' }),
+};
 
 export const trip = (request: TripRequest) => ask<TripStatus>(request);
 export const tripSaved = () => ask<{ saved: unknown }>({ do: 'trip_save' }).saved;
