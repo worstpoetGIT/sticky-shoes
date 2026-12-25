@@ -3,6 +3,8 @@ import { burnOf, SPAN, WEIGHED, weekChange } from '../burn';
 import { dayStart } from '../calc';
 import { balance, saveWeight, useData, type Data } from '../data';
 import { color } from '../theme';
+import { pathOf } from '../weight';
+import { WeightLine } from '../WeightLine';
 import { Button, Card, CardTitle, Fact, Grid, HALF, Head, Label, Note, NumberField, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 import { number } from './Today';
@@ -56,7 +58,8 @@ export function Weight({ open, close }: { open: Open; close: () => void }) {
         </Card>
         <Fact name="Against last week" value={change === null ? '–' : signed(change)} under={change === null ? 'after two weeks' : 'on average'} />
       </Grid>
-      <Note>Weigh yourself in the morning, after the toilet and before you eat or drink. Every day is best, three times a week is the least.</Note>
+      <Note>Weigh yourself in the morning, after the toilet and before you eat or drink. Every Friday is enough for the line. To measure what your body burns it takes about three times a week.</Note>
+      <WeightLine weights={weights} today={data.today} path={pathOf(data)} />
       <Section>YOUR CALORIES</Section>
       <Grid>
         {burn.is === 'measured' ? (

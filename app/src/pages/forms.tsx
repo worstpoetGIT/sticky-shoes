@@ -118,18 +118,21 @@ export function AboutYou({ settings: { profile }, change }: Edit) {
 }
 
 export function TargetWeight({ settings, change }: Edit) {
-  const plan = planOf({ ...useData(), settings });
+  const data = useData();
+  const plan = planOf({ ...data, settings });
   const { target } = settings;
+  // The months count from here on
+  const set = (weight: number, months: number) => change({ target: { weight, months, since: data.today, from: settings.profile.weight } });
   return (
     <>
       <Grid>
         <Card>
           <Label>Target, kg</Label>
-          <NumberField decimal value={target.weight} most={400} onDone={(weight) => change({ target: { weight, months: monthsOf(target) } })} />
+          <NumberField decimal value={target.weight} most={400} onDone={(weight) => set(weight, monthsOf(target))} />
         </Card>
         <Card>
           <Label>In how many months</Label>
-          <Choice options={LONG} chosen={String(monthsOf(target))} onChoose={(months) => change({ target: { weight: target.weight, months: Number(months) } })} />
+          <Choice options={LONG} chosen={String(monthsOf(target))} onChoose={(months) => set(target.weight, Number(months))} />
         </Card>
         {plan && typeof plan !== 'string' && (
           <>
