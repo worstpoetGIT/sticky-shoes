@@ -46,6 +46,14 @@
           "faceIDPermission": false
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-status-bar",
       [
         "expo-splash-screen",

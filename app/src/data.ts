@@ -12,6 +12,7 @@ import { thinned, zonesOf, type Zones } from './zones';
 import { dropHere, has, idsHere, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
 import type { Eaten, Meal } from './foods';
 import { learned, mondayOf } from './learn';
+import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
 import { log } from './log';
 import { apart, joined } from './naps';
@@ -76,6 +77,9 @@ export type Activity = {
 export type Settings = {
   goals: { normal: RingGoals; gym: RingGoals };
   gymDays: number[];
+  /** What to do on each of them, by the day of the week, 0 is Sunday */
+  gymPlan?: GymPlan;
+  gymAims?: GymAims;
   water: number;
   sleep: number;
   food: number;

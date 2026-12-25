@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { saveSettings, useData } from '../data';
 import { Choice, Head, Note, Section } from '../ui';
+import type { Open } from '../../App';
 import { AboutYou, EveryDay, GymDays, Rings, TargetWeight } from './forms';
+import { GymPlans } from './Gym';
 
 const SETS = ['Normal days', 'Gym days'] as const;
 
 /** What to reach, and what that is worked out from */
-export function Goals() {
+export function Goals({ open }: { open: Open }) {
   const { settings } = useData();
   const [set, setSet] = useState<(typeof SETS)[number]>('Normal days');
   const which = set === 'Gym days' ? 'gym' : 'normal';
@@ -18,6 +20,7 @@ export function Goals() {
       <Section>RINGS AND STEPS</Section>
       <Choice options={SETS} chosen={set} onChoose={setSet} />
       {which === 'gym' && <GymDays {...edit} />}
+      {which === 'gym' && <GymPlans open={open} />}
       <Rings {...edit} which={which} />
       <Note>
         Your goals follow what you really do, and are new every Monday.{' '}
