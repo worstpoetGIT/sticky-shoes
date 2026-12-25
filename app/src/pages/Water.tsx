@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { addWater, remove, saveSettings, useData } from '../data';
 import { feel } from '../haptics';
 import { Drink } from '../icons';
 import { color } from '../theme';
-import { Button, Card, CardTitle, HALF, Touch } from '../ui';
+import { Button, Card, CardTitle, HALF, InPhoto, Touch } from '../ui';
 import { Wheel } from '../Wheel';
 import { number } from './Today';
 
@@ -13,6 +13,7 @@ import { number } from './Today';
 export function WaterCard() {
   const { water, today, settings: { bottle, water: goal } } = useData();
   const [ml, setMl] = useState<number | null>(null);
+  const photo = useContext(InPhoto);
   const drinks = water.filter((drink) => drink.day === today);
   const last = drinks.at(-1);
   const close = () => setMl(null);
@@ -30,11 +31,15 @@ export function WaterCard() {
     return (
       <Touch name="Water. Choose another amount" radius={22} onPress={() => setMl(bottle)} style={styles.card}>
         {top}
-        <Text style={styles.small}>+ adds {number(bottle)} ml</Text>
-        <View style={styles.drinks}>
-          <Touch name="Take the last water back" radius={24} disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.drink}><Drink minus /></Touch>
-          <Touch name={`Add ${bottle} ml of water`} radius={24} onPress={() => addWater(bottle)} style={styles.drink}><Drink /></Touch>
-        </View>
+        {!photo && (
+          <>
+            <Text style={styles.small}>+ adds {number(bottle)} ml</Text>
+            <View style={styles.drinks}>
+              <Touch name="Take the last water back" radius={24} disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.drink}><Drink minus /></Touch>
+              <Touch name={`Add ${bottle} ml of water`} radius={24} onPress={() => addWater(bottle)} style={styles.drink}><Drink /></Touch>
+            </View>
+          </>
+        )}
       </Touch>
     );
   return (

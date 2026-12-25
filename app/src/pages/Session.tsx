@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
 import { remove, routeOf, stepsAround, useData, zonesIn } from '../data';
 import { beatenBy } from '../records';
-import { Route } from '../Route';
+import { Route, RouteStill } from '../Route';
 import { duration, tempo } from '../route';
 import { color } from '../theme';
-import { Button, Choice, Fact, Grid, Head, Note, Section } from '../ui';
+import { Button, Choice, Fact, Grid, Head, InPhoto, Note, Section, ShareButton } from '../ui';
 import { ZONES } from '../zones';
 import { recordsOf } from './Records';
 import type { Open } from '../../App';
@@ -25,6 +25,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
   const { activity, lifts } = data;
   const [view, setView] = useState<(typeof VIEWS)[number]>('3D');
   const [width, setWidth] = useState(0);
+  const photo = useContext(InPhoto);
   // After Delete it is still on the screen while the page slides away
   const [first] = useState(() => activity.find((other) => other.id === id)!);
   const item = activity.find((other) => other.id === id) ?? first;
@@ -43,12 +44,16 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
 
   return (
     <>
-      <Head over={longDate(dayStart(item.day))} title={name}>
-        <Button small title="Done" onPress={close} />
+      <Head over={longDate(dayStart(item.day))} title={name} fit>
+        <View style={styles.right}>
+          <ShareButton onPress={() => open('photo', id)} />
+          <Button small title="Done" onPress={close} />
+        </View>
       </Head>
       {when !== '' && <Note>{when}</Note>}
       {beaten.map((one) => <Text key={one.id} style={styles.record}>★  {one.name}: your best so far</Text>)}
-      {points.length > 1 && (
+      {photo && points.length > 1 && <View style={styles.middle}><RouteStill points={points} size={photo.art} /></View>}
+      {!photo && points.length > 1 && (
         <>
           <View style={styles.map} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
             {width > 0 && <Route points={points} size={width} upright={view === '3D'} />}
@@ -56,7 +61,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
           <Choice options={VIEWS} chosen={view} onChoose={setView} />
         </>
       )}
-      {points.length < 2 && outdoor && <Note>{item.partial ? 'The path did not come through yet. The next sync tries again.' : 'No GPS path was recorded for this one.'}</Note>}
+      {!photo && points.length < 2 && outdoor && <Note>{item.partial ? 'The path did not come through yet. The next sync tries again.' : 'No GPS path was recorded for this one.'}</Note>}
       <Grid>
         {item.km > 0 && fact('Distance', item.km.toFixed(2), 'km', fast ? `${fast.name} ${fast.value} ${fast.unit}` : '')}
         {fact('Time', duration(seconds))}
@@ -64,7 +69,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
         {fact(item.spans && !item.watched ? 'Calories, estimate' : 'Calories', item.calories ? number(item.calories) : '–', 'kcal')}
         {fact('Heart rate, low – high', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
         {item.heart?.average ? fact('Heart rate, average', String(item.heart.average), 'bpm') : null}
-        {item.type === 'strength' && (
+        {item.type === 'strength' && (!photo || sets.length > 0) && (
           <Fact name="Your sets" tint={color.violet} value={sets.length ? String(sets.length) : 'Add'} under={sets.length ? `${number(volumeOf(sets))} kg together` : 'none logged that day'} onPress={() => open('lifts', item.day)} />
         )}
       </Grid>
@@ -102,5 +107,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
 
 const styles = StyleSheet.create({
   map: { aspectRatio: 1 },
+  middle: { alignItems: 'center' },
+  right: { flexDirection: 'row', alignItems: 'center' },
   record: { color: color.orange, fontSize: 16, fontWeight: '700', marginHorizontal: 4 },
 });

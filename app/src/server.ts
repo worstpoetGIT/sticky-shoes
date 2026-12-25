@@ -6,6 +6,7 @@ import { forgetEverything, onChange, reload } from './data';
 import { note, noted, settle, unsent, type Stored } from './db';
 import { log } from './log';
 import { keep } from './store';
+import { leaveYumYum } from './yumyum';
 
 /** The watch edition. The public edition has its own server and database. */
 const SERVER = 'https://stickyshoes.fridayai.win/watch/v1';
@@ -78,7 +79,10 @@ export const sendCode = (email: string) => ask('/code', { email });
 export async function signIn(email: string, code: string) {
   const answer = await ask<{ token: string; email: string }>('/login', { email, code });
   // The copy on this phone belongs to whoever was signed in before
-  if (noted('email') !== answer.email) forgetEverything();
+  if (noted('email') !== answer.email) {
+    await leaveYumYum();
+    forgetEverything();
+  }
   note('email', answer.email);
   await keep(TOKEN, answer.token);
   token = answer.token;
@@ -103,6 +107,7 @@ export async function deleteAccount() {
 }
 
 async function leave() {
+  await leaveYumYum();
   await SecureStore.deleteItemAsync(TOKEN);
   token = null;
   forgetEverything();

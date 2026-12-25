@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useContext, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, FIRST_EIGHT } from './activities';
 import type { Data } from './data';
@@ -6,7 +6,8 @@ import type { Shape } from './icons';
 import { wrapNow, yearsOf } from './insights';
 import { arranged } from './order';
 import { color } from './theme';
-import { Grid } from './ui';
+import { GAP } from './photo';
+import { Cell, Grid, InPhoto } from './ui';
 import { planOf } from './weight';
 
 /** `wide`: a row of its own */
@@ -69,12 +70,44 @@ export const removedOf = (data: Data, list: List) => {
 };
 
 /** Two cards in a row. What is `wide` has a row of its own: the rings, the chart, the row of days, and the cards of all activities. */
-export const Cards = ({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) => (
-  <Grid>
-    {order.map((id) => (of[id].wide ? <View key={id} style={styles.wide}>{children[id]}</View> : <Fragment key={id}>{children[id]}</Fragment>))}
-  </Grid>
-);
+export function Cards({ order, of, children }: { order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) {
+  const photo = useContext(InPhoto);
+  if (photo) return <OnPhoto cell={photo.cell} order={order} of={of}>{children}</OnPhoto>;
+  return (
+    <Grid>
+      {order.map((id) => (of[id].wide ? <View key={id} style={styles.wide}>{children[id]}</View> : <Fragment key={id}>{children[id]}</Fragment>))}
+    </Grid>
+  );
+}
+
+/** Three cards in a row. The rings are as wide as two, with the first two cards next to them. */
+function OnPhoto({ cell, order, of, children }: { cell: number; order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) {
+  // The show of the year is a button and nothing to see
+  const all = order.filter((id) => id !== 'wrap');
+  const wide = all.filter((id) => of[id].wide);
+  const rest = all.filter((id) => !of[id].wide);
+  const beside = wide.length ? rest.splice(0, 2) : [];
+  return (
+    <>
+      {wide.map((id, at) => (
+        <View key={id} style={styles.top}>
+          <View style={[styles.stretched, { width: 2 * cell + GAP }]}>{children[id]}</View>
+          {at === 0 && beside.length > 0 && (
+            <View style={styles.beside}>
+              {beside.map((id) => <View key={id} style={styles.each}><Cell width={cell}>{children[id]}</Cell></View>)}
+            </View>
+          )}
+        </View>
+      ))}
+      <Grid>{rest.map((id) => <Fragment key={id}>{children[id]}</Fragment>)}</Grid>
+    </>
+  );
+}
 
 const styles = StyleSheet.create({
   wide: { width: '100%', gap: 12 },
+  top: { flexDirection: 'row', justifyContent: 'center', gap: GAP },
+  stretched: { flexDirection: 'row' },
+  beside: { gap: GAP },
+  each: { flexGrow: 1, flexDirection: 'row' },
 });

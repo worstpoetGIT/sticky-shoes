@@ -20,6 +20,7 @@ import { Meal } from './src/pages/Meal';
 import { AddToMenu } from './src/pages/Menu';
 import { showFood, type FoodView } from './src/foodView';
 import type { Slot } from './src/menu';
+import { Photo } from './src/pages/Photo';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
 import { Reminders } from './src/pages/Reminders';
@@ -41,12 +42,13 @@ import { Maps } from './src/pages/Maps';
 import { Weather } from './src/pages/Weather';
 import { WatchFaces } from './src/pages/WatchFaces';
 import { Wrap } from './src/pages/Wrap';
+import { YumYum } from './src/pages/YumYum';
 import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 const TABS = [
@@ -94,9 +96,11 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'readiness') return <Readiness close={close} />;
   if (name === 'stress') return <Stress close={close} />;
   if (name === 'meal') return <Meal id={detail} close={close} />;
+  if (name === 'photo') return <Photo id={detail} close={close} />;
+  if (name === 'yumyum') return <YumYum to={detail} close={close} />;
   if (name === 'menu') {
     const [day, slot] = detail!.split(' ');
-    return <AddToMenu day={Number(day)} slot={slot as Slot} close={close} />;
+    return <AddToMenu day={Number(day)} slot={slot as Slot} open={open} close={close} />;
   }
   if (name === 'reminders') return <Reminders close={close} />;
   if (name === 'gym') return <Gym day={Number(detail)} close={close} />;

@@ -40,5 +40,9 @@ export const change = (plan: FoodPlan, day: number, slot: Slot, part: Planned): 
   ...plan,
   [day]: { ...plan[day], [slot]: { ...plan[day]?.[slot], ...part } },
 });
+export const itemsOf = (plan: FoodPlan, day: number, slot: Slot) => plan[day]?.[slot]?.items ?? [];
+/** One more food in a meal, with nothing but what a plan needs */
+export const addTo = (plan: FoodPlan, day: number, slot: Slot, { name, calories, protein }: Eaten) =>
+  change(plan, day, slot, { items: [...itemsOf(plan, day, slot), { name, calories, ...(protein !== undefined && { protein }) }] });
 /** One day for the whole week */
 export const everyDay = (menu: DayMenu): FoodPlan => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, menu]));

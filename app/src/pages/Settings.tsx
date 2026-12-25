@@ -10,6 +10,7 @@ import { color } from '../theme';
 import { Grid, Head, Section, Status, Tile } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
 import { useWeather } from '../weather';
+import { useYumYum } from '../yumyum';
 import { useNoticesAllowed } from './Reminders';
 import type { Open } from '../../App';
 
@@ -20,6 +21,7 @@ const fail = (error: unknown) => {
 
 export function Settings({ open }: { open: Open }) {
   const { email } = useAccount();
+  const yum = useYumYum();
   const watch = useWatch();
   const { alert } = watch;
   const { area } = useWeather();
@@ -97,6 +99,7 @@ export function Settings({ open }: { open: Open }) {
       <Section>APP</Section>
       <Grid>
         <Tile title="Notifications" value={notified === undefined ? '' : notified === 'yes' ? 'On' : 'Off'} onPress={() => open('reminders')} />
+        <Tile title="Yum Yum" value={yum.email ? 'Connected' : 'Connect your recipes'} onPress={() => open('yumyum', 'settings')} />
         <Tile title="Export my data" onPress={() => void save()} />
       </Grid>
       <Section>ACCOUNT</Section>

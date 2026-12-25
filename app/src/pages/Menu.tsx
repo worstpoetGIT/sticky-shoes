@@ -4,7 +4,7 @@ import { dayStart } from '../calc';
 import { getData, saveFood, saveSettings, useData } from '../data';
 import { proteinGoal, together, type Eaten } from '../foods';
 import { feel } from '../haptics';
-import { change, everyDay, isPlanned, menuOf, SLOTS, sumOf, type DayMenu, type FoodPlan, type Slot } from '../menu';
+import { addTo, change, everyDay, isPlanned, itemsOf, menuOf, SLOTS, sumOf, type DayMenu, type FoodPlan, type Slot } from '../menu';
 import { color } from '../theme';
 import { eatGoal } from '../weight';
 import { Button, Card, Choice, Fact, Grid, HALF, Head, Note, Section, Tile, Words } from '../ui';
@@ -14,11 +14,9 @@ import { inside } from './Meal';
 import { number } from './Today';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const weekday = (short: (typeof DAYS)[number]) => (DAYS.indexOf(short) + 1) % 7;
-const save = (make: (plan: FoodPlan) => FoodPlan) => saveSettings({ foodPlan: make(getData().settings.foodPlan ?? {}) });
-
-const itemsOf = (plan: FoodPlan, day: number, slot: Slot) => plan[day]?.[slot]?.items ?? [];
+export const savePlan = (make: (plan: FoodPlan) => FoodPlan) => saveSettings({ foodPlan: make(getData().settings.foodPlan ?? {}) });
 
 /** On top of the log: what is planned for today, logged with one tap */
 export function MenuToday() {
@@ -58,20 +56,19 @@ export function MenuToday() {
 }
 
 /** Puts food into one meal of one day */
-export function AddToMenu({ day, slot, close }: { day: number; slot: Slot; close: () => void }) {
+export function AddToMenu({ day, slot, open, close }: { day: number; slot: Slot; open: Open; close: () => void }) {
   const { foodPlan = {}, meals = [] } = useData().settings;
   const { name } = SLOTS.find(({ id }) => id === slot)!;
   const items = itemsOf(foodPlan, day, slot);
   const add = (more: Eaten) => {
-    const { name, calories, protein } = more;
-    const kept = { name, calories, ...(protein !== undefined && { protein }) };
-    save((plan) => change(plan, day, slot, { items: [...itemsOf(plan, day, slot), kept] }));
+    savePlan((plan) => addTo(plan, day, slot, more));
     feel.done();
   };
   return (
     <>
       <Head over={`${NAMES[day]}, ${name}`} title="Add food"><Button small title="Done" onPress={close} /></Head>
       {items.length > 0 && <Note>{`${items.map((item) => item.name).join(', ')}. ${inside(together(items))}.`}</Note>}
+      <Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum', `${day} ${slot}`)} /></Grid>
       {meals.length > 0 && (
         <>
           <Section>YOUR MEALS</Section>
@@ -98,12 +95,12 @@ export function Menu({ open }: { open: Open }) {
   const take = (slot: Slot, at: number, name: string) =>
     Alert.alert(`Remove ${name}?`, undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => save((plan) => change(plan, day, slot, { items: itemsOf(plan, day, slot).filter((_, other) => other !== at) })) },
+      { text: 'Remove', style: 'destructive', onPress: () => savePlan((plan) => change(plan, day, slot, { items: itemsOf(plan, day, slot).filter((_, other) => other !== at) })) },
     ]);
   const whole = () => {
     const others = NAMES.some((_, other) => other !== day && isPlanned(foodPlan[other]));
     const go = () => {
-      save((plan) => everyDay(plan[day] ?? {}));
+      savePlan((plan) => everyDay(plan[day] ?? {}));
       feel.done();
     };
     if (!others) return go();
@@ -124,14 +121,14 @@ export function Menu({ open }: { open: Open }) {
         </Grid>
       )}
       {copies.map((other) => (
-        <Button key={other} title={`Same as ${NAMES[weekday(other)]}`} onPress={() => save((plan) => ({ ...plan, [day]: plan[weekday(other)] }))} />
+        <Button key={other} title={`Same as ${NAMES[weekday(other)]}`} onPress={() => savePlan((plan) => ({ ...plan, [day]: plan[weekday(other)] }))} />
       ))}
       {SLOTS.map(({ id, name }) => (
         <View key={`${day} ${id}`} style={styles.slot}>
           <Section>{name.toUpperCase()}</Section>
           <Words
             value={menu[id]?.words ?? ''}
-            onDone={(words) => save((plan) => change(plan, day, id, { words }))}
+            onDone={(words) => savePlan((plan) => change(plan, day, id, { words }))}
             placeholder={{ breakfast: 'Oats with a banana…', lunch: 'Rice, dal and chicken…', dinner: 'Something light…' }[id]}
             most={300}
           />

@@ -1,7 +1,5 @@
-import { File, Paths } from 'expo-file-system';
-import { makeImageFromView } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Animated, {
   Easing, FadeIn, FadeInDown, FadeInRight, ReduceMotion, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSpring, withTiming,
   type SharedValue,
@@ -16,6 +14,7 @@ import { feel } from '../haptics';
 import { Icon, type Shape } from '../icons';
 import { yearOf, type Year } from '../insights';
 import { setText } from '../lifts';
+import { sharePicture } from '../share';
 import { color } from '../theme';
 import { Button } from '../ui';
 
@@ -524,20 +523,6 @@ export function Wrap({ year: number, close }: { year: number; close: () => void 
     return () => cancelAnimation(at);
   }, [index]);
 
-  const share = async () => {
-    try {
-      const picture = await makeImageFromView(poster as RefObject<null>);
-      if (!picture) throw new Error('The picture could not be made.');
-      const file = new File(Paths.cache, `sticky-shoes-${number}.png`);
-      file.create({ overwrite: true });
-      await file.write(picture.encodeToBytes());
-      await Share.share({ url: file.uri });
-    } catch (error) {
-      feel.failed();
-      Alert.alert('That did not work', error instanceof Error ? error.message : String(error));
-    }
-  };
-
   return (
     <View style={[styles.show, { backgroundColor: back }]}>
       <Animated.View key={id} entering={FadeIn.duration(260)} style={[StyleSheet.absoluteFill, { backgroundColor: back }]} pointerEvents="none">
@@ -564,7 +549,7 @@ export function Wrap({ year: number, close }: { year: number; close: () => void 
       </View>
       {last && (
         <Animated.View entering={FadeIn.delay(500)} pointerEvents="box-none" style={[styles.share, { bottom: bottom + 24 }]}>
-          <Button strong title="Share" onPress={() => void share()} />
+          <Button strong title="Share" onPress={() => void sharePicture(poster, `sticky-shoes-${number}`)} />
           <Button title="Again" onPress={() => { setIndex(0); feel.tick(); }} />
         </Animated.View>
       )}

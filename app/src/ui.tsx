@@ -1,37 +1,54 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { Icon, type Shape } from './icons';
 import { color } from './theme';
 
-type Children = { children: ReactNode };
+type Inside = { children: ReactNode };
 type Style = { style?: StyleProp<ViewStyle> };
 
 /** Half of the page, for every card: two next to each other, and one alone is not wider */
 export const HALF = { width: '48.5%' } as const;
 
-export const Card = ({ children, style }: Children & Style) => <View style={[styles.card, style]}>{children}</View>;
-export const Grid = ({ children }: Children) => <View style={styles.grid}>{children}</View>;
-export const Label = ({ children }: Children) => <Text style={styles.label}>{children}</Text>;
-export const Note = ({ children }: Children) => <Text style={styles.note}>{children}</Text>;
+/** While a page is drawn as a picture to share: how wide a card is, and how big the path. Nothing can be pressed there. */
+export const InPhoto = createContext<{ cell: number; art: number } | null>(null);
+/** Makes a card of half a page exactly `width` wide, whatever is around it */
+export const Cell = ({ width, children }: { width: number } & Inside) => (
+  <View style={[styles.row, { width }]}><View style={[styles.row, { width: width / 0.485 }]}>{children}</View></View>
+);
+
+export const Card = ({ children, style }: Inside & Style) => <View style={[styles.card, style]}>{children}</View>;
+export function Grid({ children }: Inside) {
+  const photo = useContext(InPhoto);
+  return <View style={styles.grid}>{photo ? Children.map(children, (card) => card && <Cell width={photo.cell}>{card}</Cell>) : children}</View>;
+}
+export const Label = ({ children }: Inside) => <Text style={styles.label}>{children}</Text>;
+export const Note = ({ children }: Inside) => <Text style={styles.note}>{children}</Text>;
 /** What is going on, or what went wrong: a line on the page, no card */
-export const Status = ({ failed = false, children }: { failed?: boolean } & Children) => (
+export const Status = ({ failed = false, children }: { failed?: boolean } & Inside) => (
   <Text style={[styles.status, failed && { color: color.red }]}>{children}</Text>
 );
-export const Section = ({ children }: Children) => <Text style={styles.section}>{children}</Text>;
+export const Section = ({ children }: Inside) => <Text style={styles.section}>{children}</Text>;
 
-export const Head = ({ over, title, children }: { over?: string; title: string; children?: ReactNode }) => (
+/** `fit`: a title that may be long gets smaller, not wider */
+export const Head = ({ over, title, fit = false, children }: { over?: string; title: string; fit?: boolean; children?: ReactNode }) => (
   <View style={styles.head}>
-    <View>
+    <View style={fit && styles.headline}>
       {over && <Text style={styles.over}>{over.toUpperCase()}</Text>}
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} adjustsFontSizeToFit={fit} numberOfLines={fit ? 1 : undefined}>{title}</Text>
     </View>
     {children}
   </View>
 );
 
-export const CardTitle = ({ shape, tint, children }: { shape: Shape; tint: string } & Children) => (
+/** The square with the arrow, as everywhere on an iPhone. Not on the picture itself. */
+export const ShareButton = ({ onPress }: { onPress: () => void }) =>
+  useContext(InPhoto) ? null : (
+    <Touch name="Share as a picture" onPress={onPress} radius={18} style={styles.share}><Icon shape="share" tint={color.blue} size={23} /></Touch>
+  );
+
+export const CardTitle = ({ shape, tint, children }: { shape: Shape; tint: string } & Inside) => (
   <View style={styles.cardTitle}>
     <Icon shape={shape} tint={tint} />
     <Text style={styles.label}>{children}</Text>
@@ -70,8 +87,9 @@ export function Touch({ onPress, name, radius = 20, disabled, style, children }:
   name?: string;
   radius?: number;
   disabled?: boolean;
-} & Children & Style) {
+} & Inside & Style) {
   const [held, setHeld] = useState(false);
+  if (useContext(InPhoto)) return <View style={style}>{children}</View>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -101,6 +119,7 @@ export function Button({ title, onPress, strong = false, small = false, disabled
   disabled?: boolean;
   tint?: string;
 } & Style) {
+  if (useContext(InPhoto)) return null;
   const size = [styles.button, small && styles.small, style];
   const text = [styles.buttonText, small && styles.smallText];
   if (!strong)
@@ -138,15 +157,16 @@ export const Tile = ({ title, value = '', onPress, tint = color.text }: { title:
 };
 
 /** Words next to each other, of which one is chosen */
-export const Choice = <T extends string>({ options, chosen, onChoose }: { options: readonly T[]; chosen: T; onChoose: (option: T) => void }) => (
-  <View style={styles.choice}>
-    {options.map((option) => (
-      <Touch key={option} onPress={() => onChoose(option)} style={styles.option}>
-        <Text style={[styles.optionText, option === chosen && styles.chosen]}>{option}</Text>
-      </Touch>
-    ))}
-  </View>
-);
+export const Choice = <T extends string>({ options, chosen, onChoose }: { options: readonly T[]; chosen: T; onChoose: (option: T) => void }) =>
+  useContext(InPhoto) ? null : (
+    <View style={styles.choice}>
+      {options.map((option) => (
+        <Touch key={option} onPress={() => onChoose(option)} style={styles.option}>
+          <Text style={[styles.optionText, option === chosen && styles.chosen]}>{option}</Text>
+        </Touch>
+      ))}
+    </View>
+  );
 
 export const Field = (props: TextInputProps) => (
   <TextInput placeholderTextColor={color.off} selectionColor={color.blue} keyboardAppearance="dark" {...props} style={[styles.field, props.style]} />
@@ -210,6 +230,9 @@ const styles = StyleSheet.create({
   fact: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unit: { color: color.dim, fontSize: 13, fontWeight: '400' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  row: { flexDirection: 'row' },
+  headline: { flexShrink: 1 },
+  share: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 2 },
   over: { color: color.dim, fontSize: 12, fontWeight: '600' },
   title: { color: color.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },

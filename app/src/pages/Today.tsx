@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { isGymDay, average, dayId } from '../calc';
@@ -13,7 +13,7 @@ import { color } from '../theme';
 import { Cards, cardsOf, TODAY } from '../cards';
 import { asleepIn } from '../naps';
 import { moodWord, stressWord, trainingOf } from '../training';
-import { Button, Card, CardTitle, HALF, Head, Note, Touch } from '../ui';
+import { Button, Card, CardTitle, HALF, Head, InPhoto, Note, ShareButton, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
 import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
@@ -191,6 +191,7 @@ function Now({ open }: { open: Open }) {
 export function Today({ open }: { open: Open }) {
   const data = useData();
   const { phase, message, water: waterProblem } = useWatch();
+  const photo = useContext(InPhoto);
   const day = data.days[data.today];
   const goals = todaysGoals();
   const { sleep } = data.settings;
@@ -212,10 +213,15 @@ export function Today({ open }: { open: Open }) {
   return (
     <>
       <Head over={longDate(new Date())} title="Today">
-        <SyncChip open={open} />
+        {!photo && (
+          <View style={styles.right}>
+            <SyncChip open={open} />
+            <ShareButton onPress={() => open('photo')} />
+          </View>
+        )}
       </Head>
-      {problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
-      <Now open={open} />
+      {!photo && problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
+      {!photo && <Now open={open} />}
       <Cards order={cardsOf(data, 'today')} of={TODAY}>
         {{
           rings: (
@@ -318,20 +324,21 @@ export function Today({ open }: { open: Open }) {
         }}
       </Cards>
       <Button title="Edit cards" onPress={() => open('arrange', 'today')} />
-      {waterProblem !== '' && <Note>{waterProblem}</Note>}
+      {!photo && waterProblem !== '' && <Note>{waterProblem}</Note>}
       <Note>≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.</Note>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  right: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingLeft: 10, flexShrink: 1, marginLeft: 8 },
   battery: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 3 },
   chipText: { color: color.text, fontSize: 13, fontWeight: '600', flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   problem: { padding: 6 },
   problemText: { color: color.red, fontSize: 14, lineHeight: 19 },
-  whole: { width: '100%', gap: 14 },
+  whole: { width: '100%', gap: 14, justifyContent: 'center' },
   legend: { flexDirection: 'row' },
   ring: { flex: 1, alignItems: 'center' },
   ringName: { fontSize: 14, fontWeight: '600' },

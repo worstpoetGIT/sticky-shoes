@@ -99,6 +99,9 @@ function Log({ open }: { open: Open }) {
         onCancel={editing && (() => setEditing(undefined))}
       />
       {!editing && (
+        <Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
+      )}
+      {!editing && (
         <>
           <Section>YOUR MEALS</Section>
           <Grid>

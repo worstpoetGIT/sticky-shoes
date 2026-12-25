@@ -1,10 +1,11 @@
 import { Canvas, Group, Path as Line } from '@shopify/react-native-skia';
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Easing, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { laps } from './calc';
 import { color } from './theme';
+import { InPhoto } from './ui';
 
 /**
  * Flat and matte. The colour up to the goal, the one that lies on it beyond the goal, and the two for more than twice the goal.
@@ -51,8 +52,31 @@ function Ring({ part, still, shades, ...rest }: { part: number; still: boolean; 
   return laps(part).map((_, lap, all) => <Lap key={lap} lap={lap} shade={shades[shadeOf(lap, all.length)]} filled={filled} {...rest} />);
 }
 
+/** The same without the graphics chip, whose drawings can be missing on a picture of the screen */
+function Drawn({ size, parts, width, radiusOf, arc }: { size: number; parts: number[]; width: number; radiusOf: (index: number) => number; arc: (radius: number) => string }) {
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+      <G transform={`rotate(90 ${size / 2} ${size / 2})`} fill="none" strokeWidth={width} strokeLinecap="round">
+        {RINGS.map(({ shades, track }, index) => {
+          const path = arc(radiusOf(index));
+          const long = radiusOf(index) * Math.PI * 1.5;
+          return (
+            <G key={track}>
+              <Path d={path} stroke={track} />
+              {parts[index] > 0.005 && laps(parts[index]).map((part, lap, all) => (
+                <Path key={lap} d={path} stroke={shades[shadeOf(lap, all.length)]} strokeDasharray={part < 1 ? [part * long, 2 * long] : undefined} />
+              ))}
+            </G>
+          );
+        })}
+      </G>
+    </Svg>
+  );
+}
+
 /** Move, exercise and stand as three open arcs. 1 is a reached goal, and what is beyond it goes round again on top. */
 export function Rings({ size, parts, signs = false }: { size: number; parts: number[]; signs?: boolean }) {
+  const photo = useContext(InPhoto);
   const width = size * (signs ? 0.095 : 0.118);
   const middle = size / 2;
   const radiusOf = (index: number) => middle - width / 2 - (signs ? 2 : 0) - index * width * 1.14;
@@ -63,6 +87,7 @@ export function Rings({ size, parts, signs = false }: { size: number; parts: num
   };
   return (
     <View style={{ width: size, height: size }}>
+      {photo ? <Drawn size={size} parts={parts} width={width} radiusOf={radiusOf} arc={arc} /> : (
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Group origin={{ x: middle, y: middle }} transform={[{ rotate: QUARTER }]}>
           {RINGS.map(({ shades, track }, index) => {
@@ -76,6 +101,7 @@ export function Rings({ size, parts, signs = false }: { size: number; parts: num
           })}
         </Group>
       </Canvas>
+      )}
       {signs && (
         <Svg width={size} height={size} pointerEvents="none">
           {RINGS.map(({ track }, index) => {
