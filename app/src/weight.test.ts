@@ -15,52 +15,73 @@ const plan = (all: Data) => planOf(all) as Plan;
 
 test('five kilos in six months is about 200 kcal a day less', () => {
   // At rest 1780, by moving 500
-  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, low: false, until: '2027-06-23', burn: 2280, move: 500, eat: 2070 });
-  assert.equal(plan(data({ gymDays: [5] })).burn, 2330);
+  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, low: false, until: '2027-06-23', normal: { burn: 2280, move: 500, eat: 2070 }, gym: null });
+});
+
+test('a gym day burns more, and there is more to eat on it', () => {
+  const all = data({ gymDays: [1, 5] });
+  const { normal, gym, months } = plan(all);
+  assert.deepEqual([normal, gym, months], [{ burn: 2280, move: 500, eat: 2070 }, { burn: 2630, move: 850, eat: 2420 }, 6]);
+  // 22 December 2026 is a Tuesday
+  assert.deepEqual([eatGoal(all), eatGoal(all, 5), eatGoal(all, 0)], [2070, 2420, 2070]);
+  // Not known yet what a gym day is like
+  assert.equal(plan(data({ gymDays: [1], goals: { normal: goals, gym: { ...goals, move: 0 } } })).gym?.burn, 2280);
 });
 
 test('in a hurry it takes longer, and never asks for more moving', () => {
   const fast = plan(data({ target: { weight: 65, months: 3 } }));
-  assert.deepEqual([fast.longer, fast.eat, fast.move, fast.months], [true, 1940, 500, 11]);
-  // The old way: one kilo a week. Now without a word about pace.
-  assert.deepEqual(plan(data({ target: { weight: 65, pace: 1 } })).eat, 1940);
+  assert.deepEqual([fast.longer, fast.normal.eat, fast.normal.move, fast.months], [true, 1940, 500, 11]);
+  // As it was saved before: a kilo a week
+  assert.equal(plan(data({ target: { weight: 65, pace: 1 } })).normal.eat, 1940);
 });
 
 test('nobody has to live far below what the body burns, whatever the numbers', () => {
+  let count = 0;
   for (const sex of ['male', 'female'] as const)
     for (const weight of [55, 70, 90, 120, 160])
       for (const move of [100, 400, 900, 1500])
-        for (const food of [0, 800, 1500, 2200])
-          for (const months of [3, 6, 18]) {
-            const goal = { ...goals, move };
-            const all = data({ goals: { normal: goal, gym: goal }, food, profile: { born: 1996, height: 165, weight, sex }, target: { weight: 51, months } });
-            const found = planOf(all);
-            assert.ok(found);
-            if (typeof found === 'string') continue;
-            const why = JSON.stringify({ sex, weight, move, food, months, found });
-            assert.ok(found.burn - found.eat <= 410 && found.eat >= (sex === 'male' ? 1500 : 1200) && found.eat >= found.burn - found.move - 10, why);
-            assert.ok(Math.abs(found.move - move) <= 5, why);
-          }
+        for (const more of [0, 300, 900])
+          for (const food of [0, 800, 1500, 2200, 2600])
+            for (const months of [3, 6, 18]) {
+              const all = data({
+                goals: { normal: { ...goals, move }, gym: { ...goals, move: move + more } }, gymDays: more ? [1, 3, 5] : [], food,
+                profile: { born: 1996, height: 165, weight, sex }, target: { weight: 51, months },
+              });
+              const found = planOf(all);
+              if (!found || typeof found === 'string') continue;
+              for (const day of [found.normal, found.gym]) {
+                if (!day) continue;
+                count++;
+                const why = JSON.stringify({ sex, weight, move, more, food, months, found });
+                assert.ok(day.burn - day.eat <= 410 && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= day.burn - day.move - 10, why);
+              }
+              assert.ok(Math.abs(found.normal.move - move) <= 5 && (!found.gym || Math.abs(found.gym.move - move - more) <= 5));
+            }
+  assert.ok(count > 1000);
 });
 
 test('gaining and staying', () => {
-  assert.deepEqual([plan(data({ target: { weight: 82, months: 6 } })).eat, plan(data({ target: { weight: 90, months: 3 } })).eat], [2360, 2530]);
+  assert.deepEqual([plan(data({ target: { weight: 82, months: 6 } })).normal.eat, plan(data({ target: { weight: 90, months: 3 } })).normal.eat], [2360, 2530]);
   const stay = plan(data({ target: { weight: 80, months: 6 } }));
-  assert.deepEqual([stay.change, stay.months, stay.eat], [0, 0, 2280]);
+  assert.deepEqual([stay.change, stay.months, stay.normal.eat], [0, 0, 2280]);
 });
 
 test('an own food goal counts, unless it is too little or leads elsewhere', () => {
   const own = (food: number) => plan(data({ food }));
-  assert.deepEqual([own(2100).eat, own(2100).low, own(2100).months], [2100, false, 7]);
-  assert.deepEqual([own(1500).eat, own(1500).low], [1940, true]);
-  assert.deepEqual([own(2600).eat, own(2600).months], [2600, null]);
+  assert.deepEqual([own(2100).normal.eat, own(2100).low, own(2100).months], [2100, false, 7]);
+  assert.deepEqual([own(1500).normal.eat, own(1500).low], [1940, true]);
+  assert.deepEqual([own(2600).normal.eat, own(2600).months], [2600, null]);
+  // Enough for a normal day, too little for one at the gym
+  assert.deepEqual([plan(data({ food: 2000, gymDays: [1] })).normal.eat, plan(data({ food: 2000, gymDays: [1] })).gym?.eat], [2000, 2290]);
   assert.deepEqual([eatGoal(data({ food: 1500 })), eatGoal(data({ food: 1700, target: { weight: 0 } }))], [1940, 1700]);
 });
 
-test('what the watch measured goes before the goals', () => {
+test('what the watch measured goes before the goals, for each kind of day', () => {
   const day = (calories: number, full = true) => ({ steps: 1, calories, distance: 1, exercise: 0, stand: 0, goals, full });
-  const days = { '2026-12-19': day(700), '2026-12-20': day(800), '2026-12-21': day(900), '2026-12-22': day(50, false) };
-  assert.equal(plan(data({}, days)).move, 800);
+  // Saturday to Monday, and three Fridays
+  const days = { '2026-12-19': day(700), '2026-12-20': day(800), '2026-12-21': day(900), '2026-12-22': day(50, false), '2026-12-18': day(1200), '2026-12-11': day(1100), '2026-12-04': day(1000) };
+  const found = plan(data({ gymDays: [5] }, days));
+  assert.deepEqual([found.normal.move, found.gym?.move], [800, 1100]);
 });
 
 test('no plan without a target, a body, or a healthy one', () => {

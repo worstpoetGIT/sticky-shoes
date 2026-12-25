@@ -21,6 +21,8 @@ const LEAST_ROOM = 50;
 const LEAST_BMI = 18.5;
 const DAYS_A_MONTH = 30.44;
 
+/** Kcal a day: what the body burns as things are, the part of it by moving, and what to eat */
+export type DayPlan = { burn: number; move: number; eat: number };
 export type Plan = {
   /** Kilos to go. Below 0 is losing. */
   change: number;
@@ -32,19 +34,23 @@ export type Plan = {
   low: boolean;
   /** The day it can be reached */
   until: string | null;
-  /** All in kcal a day: what the body burns as things are, the part of it by moving, and what to eat */
-  burn: number;
-  move: number;
-  eat: number;
+  normal: DayPlan;
+  /** Null without gym days */
+  gym: DayPlan | null;
 };
 
 export const lowestWeight = (height: number) => Math.ceil(LEAST_BMI * (height / 100) ** 2);
 
-/** What moving usually burns: measured over the last two weeks, or the goals until there are enough whole days */
+/** What moving usually burns on a normal day and on a gym day: measured over the last four weeks, or the goals until there are enough whole days */
 export function usualMoving({ days, today, settings: { goals, gymDays } }: Data) {
-  const known = lastDays(today, 15).slice(0, -1).flatMap((id) => (days[id]?.full && days[id].calories) || []);
-  if (known.length >= 3) return known.reduce((sum, value) => sum + value, 0) / known.length;
-  return (goals.normal.move * (7 - gymDays.length) + goals.gym.move * gymDays.length) / 7;
+  const known = lastDays(today, 29).slice(0, -1).filter((id) => days[id]?.full && days[id].calories);
+  const of = (kind: 'normal' | 'gym') => {
+    const own = known.filter((id) => gymDays.includes(dayStart(id).getDay()) === (kind === 'gym'));
+    return own.length >= 3 ? own.reduce((sum, id) => sum + days[id].calories!, 0) / own.length : goals[kind].move;
+  };
+  const normal = of('normal');
+  // Without numbers of its own a gym day counts like the others
+  return { normal, gym: gymDays.length ? of('gym') || normal : null };
 }
 
 /** Null without a target; words when there cannot be a plan */
@@ -60,32 +66,45 @@ export function planOf(data: Data): Plan | string | null {
 
   // Moving stays as it is. More of it is welcome, but never asked for to make up for a hurry.
   const moving = usualMoving(data);
-  const burn = resting + moving;
+  const burns = { normal: resting + moving.normal, gym: moving.gym === null ? null : resting + moving.gym };
   const change = Math.round((target.weight - profile.weight) * 10) / 10;
   const tens = (value: number) => Math.round(value / 10) * 10;
-  const days = (kcal: number) => (Math.abs(change) * KCAL_PER_KG) / kcal;
-  const shared = { change, burn: tens(burn), move: tens(moving) };
-  if (!change) return { ...shared, months: 0, longer: false, low: false, until: null, eat: tens(food || burn) };
+  const often = data.settings.gymDays.length / 7;
+  /** Over a whole week */
+  const usual = (of: (burn: number) => number) => of(burns.normal) * (1 - often) + of(burns.gym ?? burns.normal) * often;
+  const each = (eat: (burn: number) => number) => {
+    const day = (burn: number): DayPlan => ({ burn: tens(burn), move: tens(burn - resting), eat: tens(eat(burn)) });
+    return { normal: day(burns.normal), gym: burns.gym === null ? null : day(burns.gym) };
+  };
+  if (!change) return { change, months: 0, longer: false, low: false, until: null, ...each((burn) => food || burn) };
 
-  // Not less than the body burns at rest, and only a little less than it burns in all
-  const room = change > 0 ? MOST_OVER : Math.min(MOST_UNDER, PART_UNDER * burn, burn - Math.max(LEAST[profile.sex], resting));
+  // Not less than the body burns at rest, and only a little less than it burns in all: on the quietest day too
+  const least = Math.min(burns.normal, burns.gym ?? Infinity);
+  const room = change > 0 ? MOST_OVER : Math.min(MOST_UNDER, PART_UNDER * least, least - Math.max(LEAST[profile.sex], resting));
   if (room < LEAST_ROOM) return 'Wear your watch for a few days first. Then our app knows how much you move, and what you can eat.';
   const wanted = (Math.abs(change) * KCAL_PER_KG) / (monthsOf(target) * DAYS_A_MONTH);
-  const low = change < 0 && food > 0 && food < tens(burn - room);
-  const apart = food && !low ? Math.sign(change) * (food - burn) : Math.min(low ? room : wanted, room);
-  const long = apart > 0 ? days(apart) : null;
+  const low = change < 0 && food > 0 && food < tens(least - room);
+  const apart = low ? room : Math.min(wanted, room);
+  // The same distance on every day: who burns more on a gym day eats more on it
+  const eat = (burn: number) => (!food || low ? burn + Math.sign(change) * apart : change < 0 ? Math.max(food, burn - room) : food);
+  const gap = Math.sign(change) * usual((burn) => eat(burn) - burn);
+  const long = gap > 0 ? (Math.abs(change) * KCAL_PER_KG) / gap : null;
   return {
-    ...shared,
+    change,
     months: long ? Math.max(1, Math.round(long / DAYS_A_MONTH)) : null,
     longer: !food && wanted > room,
     low,
     until: long ? moveDay(data.today, Math.round(long)) : null,
-    eat: tens(burn + Math.sign(change) * apart),
+    ...each(eat),
   };
 }
 
-/** What to eat in a day: by the plan, else one's own goal. 0 is none. */
-export function eatGoal(data: Data): number {
+/** The numbers of one day of the week, 0 is Sunday. Without one: today. */
+export const dayOf = (plan: Plan, { today, settings: { gymDays } }: Data, week = dayStart(today).getDay()): DayPlan =>
+  (gymDays.includes(week) && plan.gym) || plan.normal;
+
+/** What to eat on a day of the week, or today: by the plan, else one's own goal. 0 is none. */
+export function eatGoal(data: Data, week?: number): number {
   const plan = planOf(data);
-  return plan && typeof plan !== 'string' ? plan.eat : data.settings.food;
+  return plan && typeof plan !== 'string' ? dayOf(plan, data, week).eat : data.settings.food;
 }

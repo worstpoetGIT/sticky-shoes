@@ -89,9 +89,9 @@ export function Menu({ open }: { open: Open }) {
   const data = useData();
   const { settings, today } = data;
   const { foodPlan = {}, profile } = settings;
-  const goal = eatGoal(data);
   const [short, setShort] = useState<(typeof DAYS)[number]>(() => DAYS[(dayStart(today).getDay() + 6) % 7]);
   const day = weekday(short);
+  const goal = eatGoal(data, day);
   const menu: DayMenu = foodPlan[day] ?? {};
   const sum = sumOf(menu);
   const wanted = proteinGoal(profile.weight);

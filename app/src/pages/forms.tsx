@@ -1,5 +1,5 @@
 // The fields of Goals and Settings, which someone new also gets one after the other
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { dayStart, type Profile, type RingGoals } from '../calc';
 import { useData, type Settings } from '../data';
@@ -133,11 +133,16 @@ export function TargetWeight({ settings, change }: Edit) {
         </Card>
         {plan && typeof plan !== 'string' && (
           <>
-            <Fact name="Eat a day" tint={color.orange} value={`≈${number(plan.eat)}`} unit="kcal" />
-            <Fact name="You burn a day" value={`≈${number(plan.burn)}`} unit="kcal" under="as you live now, nothing extra" />
+            {([['Normal day', plan.normal], ['Gym day', plan.gym]] as const).map(([name, day]) => day && (
+              <Fragment key={name}>
+                <Fact name={`${name}, you burn`} tint={color.red} value={`≈${number(day.burn)}`} unit="kcal" under={`${number(day.move)} of it by moving`} />
+                <Fact name={`${name}, eat`} tint={color.orange} value={`≈${number(day.eat)}`} unit="kcal" />
+              </Fragment>
+            ))}
           </>
         )}
       </Grid>
+      {plan && typeof plan !== 'string' && <Note>What you burn is what you usually do on such a day, by your watch. You need not do more than that.</Note>}
       {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan)}</Note>}
     </>
   );

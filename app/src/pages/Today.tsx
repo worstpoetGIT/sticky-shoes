@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
-import { average, dayId } from '../calc';
+import { dayStart, average, dayId } from '../calc';
 import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData } from '../data';
 import { proteinGoal, together } from '../foods';
 import { Battery } from '../icons';
@@ -15,7 +15,7 @@ import { asleepIn } from '../naps';
 import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, Note, Touch } from '../ui';
 import { syncWatch, useWatch } from '../watch';
-import { planOf } from '../weight';
+import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
 import { useClock } from './Running';
@@ -90,14 +90,17 @@ function TargetCard({ open }: { open: Open }) {
   const plan = planOf(data);
   if (!plan || typeof plan === 'string') return null;
   const { eaten } = balance(data);
-  const over = eaten > plan.eat;
+  const { burn, eat } = dayOf(plan, data);
+  const gym = plan.gym && data.settings.gymDays.includes(dayStart(data.today).getDay());
+  const over = eaten > eat;
   return (
     <Touch name="Target weight" radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>
       <CardTitle shape="flame" tint={color.green}>Target {data.settings.target.weight} kg</CardTitle>
       <View>
         <Text style={[styles.small, { color: over ? color.dim : color.orange }]}>{over ? 'Over for today' : 'Left to eat'}</Text>
-        <Text style={styles.part}>{number(Math.abs(plan.eat - eaten))}<Text style={styles.small}>{' '}{over ? `kcal, of ${number(plan.eat)}` : `of ${number(plan.eat)} kcal`}</Text></Text>
+        <Text style={styles.part}>{number(Math.abs(eat - eaten))}<Text style={styles.small}>{' '}{over ? `kcal, of ${number(eat)}` : `of ${number(eat)} kcal`}</Text></Text>
       </View>
+      <Text style={styles.small}>{gym ? 'Gym day' : 'Normal day'}: you burn about {number(burn)}</Text>
       {plan.change !== 0 && (
         <Text style={styles.small}>{Math.abs(plan.change)} kg to {plan.change < 0 ? 'lose' : 'gain'}{plan.months ? `, about ${plan.months} ${plan.months === 1 ? 'month' : 'months'}` : ''}</Text>
       )}
