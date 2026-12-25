@@ -13,7 +13,7 @@ export const PERMISSIONS = [
   {
     id: 'gps',
     name: 'Location',
-    why: 'Shows you on the map and measures how far you go, only while a session runs.',
+    why: 'Shows you on the map, measures how far you go while a session runs, and gets the weather for your watch when you turn that on.',
     look: async () => read(await Location.getForegroundPermissionsAsync()),
     ask: async () => read(await Location.requestForegroundPermissionsAsync()),
   },

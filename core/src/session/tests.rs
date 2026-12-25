@@ -51,6 +51,10 @@ struct Watch {
     upload: Vec<u8>,
     upload_size: usize,
     installer: Installer,
+    /// Everything about the weather and where it is that came in
+    weather: Vec<(u8, u8, Tlv)>,
+    /// Its answer to the start of the weather
+    weather_word: u32,
     /// What "Raise to wake" was set to
     raise: Vec<u64>,
     /// Its words on a route: when it is offered, and once it is there. `None`: silence.
@@ -97,6 +101,10 @@ impl Watch {
             return self.block(&request);
         }
         if (packet.service, packet.command) == (0x2C, 0x06) {
+            return Vec::new();
+        }
+        if matches!((packet.service, packet.command), (0x18, 7) | (0x0B, 2)) {
+            self.weather.push((packet.service, packet.command, request));
             return Vec::new();
         }
         let answer = self.answer(packet.service, packet.command, &request);
@@ -265,11 +273,26 @@ impl Watch {
                 bits.resize(40, 0);
                 bits[70 / 8] |= 1 << (70 % 8);
                 bits[201 / 8] |= 1 << (201 % 8);
+                bits[192 / 8] |= 1 << (192 % 8);
                 bits[216 / 8] |= 1 << (216 % 8);
                 Tlv::new().with(0x01, bits)
             }
             (1, 0x08) => Tlv::new().with(0x01, [85]),
             (7, 0x02) => ok,
+            (0x0F, command) => {
+                self.weather.push((service, command, request.clone()));
+                match command {
+                    0x09 if self.weather_word != 0 => Tlv::new().with(0x7F, self.weather_word.to_be_bytes()),
+                    0x02 => Tlv::new().with(0x01, [0xFF]),
+                    0x06 => Tlv::new().with(0x01, [0, 7]),
+                    0x0A => Tlv::new().with(0x01, [0, 0, 0, 3]),
+                    _ => ok,
+                }
+            }
+            (0x37, 0x01) if request.value(0x02) == Some(b"findDevice") => {
+                self.told.push(request.clone());
+                ok.with(0x01, *b"findDevice")
+            }
             (1, 0x09) => {
                 self.raise.push(request.int(0x01).unwrap());
                 ok
@@ -591,6 +614,7 @@ fn a_workout_comes_with_its_heart_rate_and_route() {
         seconds: Some(1750),
         calories: Some(210),
         heart: Some(Heart { low: 88, high: 164, average: Some(128) }),
+        beats: vec![88, 120, 164, 140],
         load: Some(118),
         recovery: Some(960),
         route: workouts::route(&workouts::tests::file()),
@@ -1045,4 +1069,67 @@ fn the_message_about_goals_is_turned_off_and_on() {
     let body = link::seal(&changed, watch.session_key.as_ref().unwrap(), &Watch::link()).unwrap();
     let packet = Packet { service: goals::SERVICE, command: goals::CONFIG, body: body.serialize() };
     assert_eq!(session.receive(&packet.serialize()).events, [Event::WatchAlert { on: false }]);
+}
+
+#[test]
+fn the_weather_goes_to_the_watch() {
+    let (mut session, mut watch) = connected();
+    let out = session.send_weather(crate::weather::tests::sample());
+    assert_eq!(run(&mut session, &mut watch, out), [Event::WeatherDone { problem: None }]);
+    assert_eq!(watch.weather.iter().map(|one| one.1).collect::<Vec<_>>(), [9, 5, 2, 6, 0x0A, 1, 8]);
+    let now = &watch.weather[5].2;
+    assert_eq!((now.value(0x08), now.int(0x10), now.value(0x0F)), (Some(&b"Dublin"[..]), Some(82), None));
+    // Where it is goes in between, and nobody waits for an answer
+    let out = session.tell_position(53.35, -6.25, 1_798_200_000);
+    assert_eq!((out.frames.len(), out.timeout), (1, None));
+    watch.reply(&out.frames);
+    assert_eq!(watch.weather.last().map(|one| (one.0, one.1)), Some((0x18, 7)));
+}
+
+#[test]
+fn a_watch_without_weather_does_not_stop_the_sync() {
+    let (mut session, mut watch) = connected();
+    watch.weather_word = 100_001;
+    let out = session.send_weather(crate::weather::tests::sample());
+    let events = run(&mut session, &mut watch, out);
+    assert!(matches!(&events[..], [Event::WeatherDone { problem: Some(problem) }] if problem.contains("100001")), "{events:?}");
+    session.send_weather(crate::weather::tests::sample());
+    assert!(matches!(session.timed_out().events[..], [Event::WeatherDone { problem: Some(_) }]));
+    // It knows only the start: everything else is tried once, and then it is over
+    let (mut session, mut watch) = connected();
+    let out = session.send_weather(crate::weather::tests::sample());
+    session.receive(&watch.reply(&out.frames));
+    let ends = (0..6).map(|_| session.timed_out().events).collect::<Vec<_>>();
+    assert!(ends[..5].iter().all(Vec::is_empty) && matches!(ends[5][..], [Event::WeatherDone { problem: Some(_) }]), "{ends:?}");
+    let out = session.sync(6000, 9000);
+    assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+}
+
+#[test]
+fn the_watch_asks_for_the_weather_and_the_phone() {
+    let (mut session, mut watch) = connected();
+    // In the middle of something else
+    session.sync(6000, 9000);
+    let out = session.receive(&watch.say(0x0F, 0x04, Tlv::new().with(0x01, [2]).with(0x02, [0])));
+    assert_eq!((out.events, out.timeout, out.frames.len()), (vec![Event::WeatherAsked], None, 1));
+    let answer = Packet { service: 0x0F, command: 4, body: vec![1, 4, 0, 1, 0x86, 0xA0] }.serialize();
+    assert_eq!(out.frames[0], answer);
+    let events = |session: &mut Session, on: u8| session.receive(&watch.say(0x0B, 0x01, Tlv::new().with(0x01, [on]))).events;
+    assert_eq!((events(&mut session, 1), events(&mut session, 0)), (vec![Event::PhoneWanted(true)], vec![Event::PhoneWanted(false)]));
+    let out = session.phone_found();
+    watch.reply(&out.frames);
+    assert_eq!(watch.weather.last().map(|one| (one.0, one.1, one.2.int(0x01))), Some((0x0B, 2, Some(2))));
+}
+
+#[test]
+fn the_watch_rings_and_is_quiet_again() {
+    let (mut session, mut watch) = connected();
+    for ring in [true, false] {
+        let out = session.find_watch(ring);
+        assert_eq!(run(&mut session, &mut watch, out), [Event::FindAnswered { ring, code: Some(SUCCESS) }]);
+    }
+    session.find_watch(true);
+    assert_eq!(session.timed_out().events, [Event::FindAnswered { ring: true, code: None }]);
+    let stopped = watch.say(0x37, 0x01, Tlv::new().with(0x01, *b"findDevice").with(0x02, *b"hw.unitedevice.finddevice"));
+    assert_eq!(session.receive(&stopped).events, [Event::WatchFound]);
 }

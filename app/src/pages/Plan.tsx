@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
-import { getData, routeOf } from '../data';
+import { dropRoute, getData, keepRoute, myRoutes, routeOf } from '../data';
 import { feel } from '../haptics';
 import { findWay, search, whereIAm, type Place, type Plan as Planned, type Way } from '../places';
 import { areaOf, forWatch, mapId } from '../area';
@@ -13,7 +13,7 @@ import { saveMap, useMaps } from '../offline';
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
 import { color } from '../theme';
-import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Status, Touch } from '../ui';
+import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Section, Status, Touch } from '../ui';
 import { sendRoute, useWatch } from '../watch';
 import type { Open } from '../../App';
 
@@ -88,7 +88,7 @@ function PlaceField({ label, chosen, near, onChoose, hint }: {
 const titleOf = ({ to, way, own }: Planned) => own ? to : `${to}${{ one: '', back: ' and back', loop: ' loop' }[way]}`;
 
 /** On the watch, and then what to tap there */
-function ToWatch({ plan, name }: { plan: Planned; name: string }) {
+function ToWatch({ plan, name, onSend }: { plan: Planned; name: string; onSend: () => void }) {
   const { phase, message, route, maps } = useWatch();
   const making = useMaking();
   const area = useMemo(() => forWatch(areaOf(plan.line)), [plan]);
@@ -99,7 +99,7 @@ function ToWatch({ plan, name }: { plan: Planned; name: string }) {
   const there = mine && !route.going && !route.failed;
   return (
     <>
-      <Button strong title={there ? 'Send it again' : 'Send to your watch'} disabled={phase !== 'off'} onPress={() => sendRoute(title, plan)} />
+      <Button strong title={there ? 'Send it again' : 'Send to your watch'} disabled={phase !== 'off'} onPress={() => { onSend(); sendRoute(title, plan); }} />
       {phase !== 'off' && !route.going && <Status>Syncing first, one moment…</Status>}
       {mine && <Status failed={route.failed && !route.going}>{route.going ? message : route.message}</Status>}
       {there && (
@@ -131,6 +131,11 @@ function earlier(id: string): Planned | null {
 export function Plan({ type, again, open, close }: { type: string; again?: string; open: Open; close: () => void }) {
   // Instead of the places: from a workout or a file
   const [own, setOwn] = useState<Planned | null>(() => (again ? earlier(again) : null));
+  const [mine, setMine] = useState(myRoutes);
+  const keep = (route: Planned) => {
+    keepRoute(route);
+    setMine(myRoutes());
+  };
   const [from, setFrom] = useState<Place>();
   const [to, setTo] = useState<Place>();
   const [way, setWay] = useState<(typeof WAYS)[number]>('There and back');
@@ -153,6 +158,7 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
       if (!read) throw new Error('no route');
       setProblem('');
       setOwn(read);
+      keep(read);
       feel.done();
       void saveMap(read.line);
     } catch {
@@ -176,6 +182,7 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
   const line = useMemo(() => (plan?.line ?? []).map(([lat, lon]) => [lon, lat] as [number, number]), [plan]);
   const here = useMemo(() => (from && !plan ? ([from.lon, from.lat] as [number, number]) : undefined), [from, plan]);
   const start = (chosen?: Planned) => {
+    if (chosen) keep(chosen);
     begin(type, chosen && { ...chosen, heights: undefined }); // only the watch draws those
     close();
     open('running');
@@ -209,11 +216,25 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
         </Note>
       )}
       {area && !going[area] && kept.some((one) => one.area === area) && <Note>The map of this route is on your phone, also without internet.</Note>}
-      {plan && paired && <ToWatch plan={plan} name={name} />}
+      {plan && paired && <ToWatch plan={plan} name={name} onSend={() => keep(plan)} />}
       {plan && <Button strong={!paired} title={paired ? 'Start on this phone' : `Start ${name.toLowerCase()}`} onPress={() => start(plan)} />}
       <Button title={own ? 'Open another route file' : 'Open a route file (GPX)'} onPress={() => void choose()} />
       {own && <Button title="Choose places instead" onPress={() => { setOwn(null); if (!from) void locate(); }} />}
       <Button title="Start without a route" onPress={() => start()} />
+      {mine.length > 0 && <Section>MY ROUTES</Section>}
+      <Grid>
+        {mine.map(({ id, plan: route }) => (
+          <Card key={id} style={styles.spread}>
+            <View>
+              <Text style={styles.placeName} numberOfLines={2}>{titleOf(route)}</Text>
+              <Text style={styles.dim}>{`${route.km.toFixed(1)} km${route.climb ? `, ${Math.round(route.climb)} m up` : ''}`}</Text>
+            </View>
+            <Button small title="Use" onPress={() => { setOwn({ ...route, to: titleOf(route), own: true }); setProblem(''); void saveMap(route.line); }} />
+            <Button small title="Delete" tint={color.red} onPress={() => { dropRoute(id); setMine(myRoutes()); }} />
+          </Card>
+        ))}
+      </Grid>
+      {mine.length > 0 && <Note>Routes you sent, started or opened from a file. They stay on this phone.</Note>}
     </>
   );
 }
@@ -225,6 +246,7 @@ const styles = StyleSheet.create({
   placeName: { color: color.text, fontSize: 16, fontWeight: '600' },
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   whole: { width: '100%' },
+  spread: { justifyContent: 'space-between' },
   step: { color: color.text, fontSize: 15 },
   problem: { color: color.red, fontSize: 14, marginHorizontal: 4 },
 });

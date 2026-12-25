@@ -3,13 +3,15 @@ import { BleManager, State, type Characteristic, type Device, type Subscription 
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { countryOf } from './country';
 import { stressWord } from './training';
-import { core, keepScreenOn, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
+import { core, keepScreenOn, maySleep, ringer, stayAwake, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import { accountId, deviceId, isAccountId, saveWatchKey, watchKey } from './store';
 import { take } from './widgets';
+import type { Weather } from './sky';
+import { lastSpot, weatherNow } from './weather';
 import { isSame, read as readDrinks, talk } from './wrist';
 
 const SERVICE = 'FE86';
@@ -33,6 +35,12 @@ type WatchState = {
   faces: Asked<WatchFace>;
   /** The numbers of the maps on the watch, see mapId */
   maps: Asked<string>;
+  /** Bringing the weather to the watch */
+  sky: { going: boolean; message: string; failed: boolean };
+  /** Finding the watch. `ringing`: it does now, as far as we know. */
+  find: { ringing: boolean; going: boolean; message: string; failed: boolean };
+  /** The watch looks for this phone */
+  wanted: boolean;
   /** Whether the watch tells when a goal is reached, as last set. Null: never set here. */
   alert: { on: boolean | null; going: boolean; message: string; failed: boolean };
   /** Turning "Raise to wake" off and on */
@@ -53,6 +61,9 @@ let state: WatchState = {
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
   maps: { list: JSON.parse(noted('watch_maps') ?? 'null'), going: false, message: '', failed: false },
+  sky: { going: false, message: '', failed: false },
+  find: { ringing: false, going: false, message: '', failed: false },
+  wanted: false,
   alert: { on: noted('watch_alert') === null ? null : noted('watch_alert') === '1', going: false, message: '', failed: false },
   raise: { going: false, message: '', failed: false },
   route: { going: false, message: '', failed: false, name: '' },
@@ -134,12 +145,14 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps' | 'raise' | 'alert';
+  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps' | 'raise' | 'alert' | 'sky' | 'find';
   request:
     | { do: 'apps' | 'faces' | 'listen' | 'stress_off' | 'raise_to_wake' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
     | { do: 'show_face'; id: string; version: string }
+    | { do: 'weather'; weather: Weather }
+    | { do: 'find_watch'; ring: boolean }
     | { do: 'alert'; on: boolean; now: number }
     | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
     | { do: 'maps' | 'remove_map' | 'send_map'; id: string; path: string; country?: string };
@@ -170,6 +183,77 @@ export const removeApp = (app: WatchApp) =>
 export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
+
+export const sendWeather = (weather: Weather) =>
+  go({ about: 'sky', request: { do: 'weather', weather }, start: 'Sending the weather…', done: `The weather of ${weather.place} is on your watch.` });
+
+export const ringWatch = (ring: boolean) =>
+  go({ about: 'find', request: { do: 'find_watch', ring }, start: ring ? 'Reaching your watch…' : 'Telling the watch…', done: ring ? 'Your watch rings now.' : 'Your watch is quiet again.' });
+
+/** The phone was found: it is quiet, and the watch stops looking */
+export function phoneFound() {
+  set({ wanted: false });
+  void ringer.quiet().catch(() => {});
+  if (linked || state.phase !== 'off') run(() => core({ do: 'phone_found' }));
+}
+
+async function phoneWanted(looking: boolean) {
+  set({ wanted: looking });
+  if (!looking) return void ringer.quiet().catch(() => {});
+  // iOS gives a sleeping app a few seconds, which is enough to begin
+  void stayAwake().catch(() => {});
+  try {
+    log(`⌚ Looks for this phone: ${await ringer.ring()}`);
+  } catch (error) {
+    log(`✗ Ringing: ${reason(error)}`);
+  } finally {
+    void maySleep().catch(() => {});
+  }
+}
+
+/** Where the phone is, so that the watch finds the satellites sooner. Not the place chosen for the weather: that may be far away. */
+async function tellPosition() {
+  const mine = attempt;
+  const spot = await lastSpot();
+  if (!spot || mine !== attempt) return;
+  run(() => core({ do: 'position', lat: spot.lat, lon: spot.lon, now: seconds() }));
+  log('Told the watch where it is, for a faster GPS start');
+}
+
+/** After everything was read, or in between because the watch asked for it */
+let onlyWeather = false;
+let weatherAt = 0;
+async function bringWeather() {
+  const mine = attempt;
+  set({ phase: 'busy', message: 'Sending the weather…' });
+  let weather: Weather | null = null;
+  try {
+    await tellPosition();
+    weather = await weatherNow();
+  } catch (error) {
+    log(`✗ Weather: ${reason(error)}`);
+  }
+  if (mine !== attempt) return;
+  if (!weather) return weatherOver();
+  weatherAt = Date.now();
+  const send = weather;
+  run(() => core({ do: 'weather', weather: send }));
+}
+function weatherOver() {
+  if (!onlyWeather) return sendGoals();
+  onlyWeather = false;
+  finish();
+}
+/** The watch asks again and again: every ten minutes is enough */
+function weatherWanted() {
+  if (!linked || state.phase !== 'off' || Date.now() - weatherAt < 10 * 60_000) return;
+  weatherAt = Date.now();
+  linked = false;
+  quiet = true;
+  onlyWeather = true;
+  set({ silent: true });
+  void bringWeather();
+}
 
 function keepAlert(on: boolean) {
   note('watch_alert', on ? '1' : '0');
@@ -598,6 +682,9 @@ export const release = () => stop('Not connected', false);
 
 function letGo() {
   attempt++;
+  onlyWeather = false;
+  if (state.wanted) void phoneWanted(false);
+  if (state.find.ringing) set({ find: { ...state.find, ringing: false } });
   toldWearer = '';
   linked = false;
   spokeAt = 0;
@@ -848,9 +935,9 @@ function handle(event: CoreEvent) {
       if (!event.done) note('no_moods', hour());
       return readWorkouts();
     case 'workout': {
-      const { route, ...rest } = event.workout;
+      const { route, beats, ...rest } = event.workout;
       // Not the places themselves: the log may be sent to someone
-      log(`✓ Workout: ${JSON.stringify(rest)}, ${route.length} points, heights ${route.slice(0, 200).filter((_, at) => at % 40 === 0).map((point) => point[2])}`);
+      log(`✓ Workout: ${JSON.stringify(rest)}, ${beats.length} heart rates, ${route.length} points, heights ${route.slice(0, 200).filter((_, at) => at % 40 === 0).map((point) => point[2])}`);
       return saveWorkout(event.workout);
     }
     case 'workouts_done':
@@ -859,12 +946,12 @@ function handle(event: CoreEvent) {
       completeSessions();
       note('workouts_read', String(seconds()));
       note('loads_read', '1');
-      return sendGoals();
+      return void bringWeather();
     case 'skipped':
       settled();
       log(`✗ No ${event.what}: ${event.why}`);
       if (event.what === 'sleep') return readStress();
-      if (event.what !== 'stress') return sendGoals();
+      if (event.what !== 'stress') return void bringWeather();
       note('no_stress', hour());
       return readMoods();
     case 'app_answer':
@@ -919,6 +1006,32 @@ function handle(event: CoreEvent) {
         feel.failed();
       }
       return finish(); // and stays connected
+    case 'weather_asked':
+      return weatherWanted();
+    case 'weather_done':
+      settled();
+      log(event.problem ? `✗ Weather: ${event.problem}` : '✓ The watch has the weather');
+      if (errand?.about !== 'sky') return weatherOver();
+      weatherAt = Date.now();
+      errandOver(event.problem ?? errand.done, event.problem !== null);
+      if (event.problem !== null) feel.failed();
+      quiet = quiet || event.problem !== null;
+      return finish(); // and stays connected
+    case 'find_answer': {
+      const { ring, code } = event;
+      const refused = code !== null && code !== 100_000;
+      log(`${code === 100_000 ? '✓' : '✗'} Ringing ${ring ? 'on' : 'off'}: ${code === null ? 'no answer from the watch' : `the watch answered ${code}`}`);
+      set({ find: { ...state.find, ringing: ring && !refused } });
+      errandOver(refused ? `Your watch did not take it (code ${code}).` : code === null ? 'Sent, but your watch did not confirm it. Listen for it.' : (errand?.done ?? ''), refused);
+      if (refused) feel.failed();
+      quiet = quiet || refused;
+      return finish(); // and stays connected
+    }
+    case 'watch_found':
+      log('⌚ Something about the ringing on the watch');
+      return set({ find: { ...state.find, ringing: false, message: state.find.ringing ? 'Stopped on the watch.' : state.find.message } });
+    case 'phone_wanted':
+      return void phoneWanted(event.looking);
     case 'alert_answer': {
       const { on, code } = event;
       const refused = code !== null && code !== 100_000;

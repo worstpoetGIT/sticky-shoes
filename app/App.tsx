@@ -30,14 +30,18 @@ import { Today } from './src/pages/Today';
 import { Watch } from './src/pages/Watch';
 import { WatchApps } from './src/pages/WatchApps';
 import { Weight } from './src/pages/Weight';
+import { Find } from './src/pages/Find';
 import { Maps } from './src/pages/Maps';
+import { Records } from './src/pages/Records';
+import { Weather } from './src/pages/Weather';
 import { WatchFaces } from './src/pages/WatchFaces';
 import { Wrap } from './src/pages/Wrap';
 import { useData } from './src/data';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
+import { useWatch } from './src/watch';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps';
+type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'records';
 export type Open = (page: Page | 'goals', detail?: string) => void;
 
 const TABS = [
@@ -88,6 +92,9 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
   if (name === 'correct') return <Correct day={detail} close={close} />;
   if (name === 'insights') return <Insights open={open} close={close} />;
+  if (name === 'weather') return <Weather close={close} />;
+  if (name === 'find') return <Find close={close} />;
+  if (name === 'records') return <Records open={open} close={close} />;
   if (name === 'maps') return <Maps close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;
@@ -130,6 +137,11 @@ function Pages() {
       return [...all, { id: ++opened, name: next, detail }];
     });
   }, [select]);
+
+  const { wanted } = useWatch();
+  useEffect(() => {
+    if (wanted && signedIn) open('find');
+  }, [wanted]);
 
   // Once it is out of sight, so that nothing jumps while the pages move
   useEffect(() => {

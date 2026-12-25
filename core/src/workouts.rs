@@ -21,6 +21,8 @@ pub struct Workout {
     /// Metres
     pub distance: Option<u64>,
     pub heart: Option<Heart>,
+    /// Beats a minute, evenly over the time it lasted. Empty when the watch does not give them.
+    pub beats: Vec<u8>,
     /// How hard it was for the body, the watch's own number
     pub load: Option<u64>,
     /// Minutes until the body has recovered from it

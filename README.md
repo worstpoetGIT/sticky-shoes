@@ -63,5 +63,7 @@ The project is built with AI assistance.
 
 Font of the water widget: [Space Grotesk](https://github.com/floriankarsten/space-grotesk), SIL Open Font License.
 
+Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). It learns the place only to about five kilometres.
+
 Maps: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles. Map data, routes and places:
 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL.

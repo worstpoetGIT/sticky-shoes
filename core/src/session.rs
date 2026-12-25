@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 
 use self::apps::Reason;
 use self::courses::Sending;
+use self::daily::Bringing;
 pub use self::maps::{NewMap, Wish};
 use self::maps::Mapping;
 use self::extras::Look;
@@ -15,6 +16,7 @@ use crate::crypto;
 use crate::calibration::{self, Beat};
 use crate::faces::{self, Face};
 use crate::files::{self, File};
+use crate::find;
 use crate::goals::{self, Goal};
 use crate::health::{self, Sample, Totals};
 use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_from_pin};
@@ -27,6 +29,7 @@ use crate::sleep::{self, Night};
 use crate::stress::{self, Stress};
 use crate::tlv::Tlv;
 use crate::water_app;
+use crate::weather;
 use crate::workouts::{self, Entry, Workout};
 
 const SET_TIME: u8 = 0x05;
@@ -129,6 +132,15 @@ pub enum Event {
     Apps(Vec<Installed>),
     /// Listing, installing or removing has ended, well when there is no problem
     AppsDone { problem: Option<String> },
+    /// The watch wants to know the weather
+    WeatherAsked,
+    WeatherDone { problem: Option<String> },
+    /// The watch's answer to ringing, or being quiet again. `None`: silence.
+    FindAnswered { ring: bool, code: Option<u64> },
+    /// Someone stopped the ringing on the watch itself, or it said something else about it
+    WatchFound,
+    /// The watch looks for the phone, or has stopped looking
+    PhoneWanted(bool),
     /// The watch's answer to turning its message about reached goals on or off. `None`: silence.
     AlertAnswered { on: bool, code: Option<u64> },
     /// It was turned on or off on the watch
@@ -184,6 +196,8 @@ struct Support {
     rings: bool,
     courses: bool,
     maps: bool,
+    uv: bool,
+    hourly: bool,
 }
 
 /// A workout of which the details are being read
@@ -234,6 +248,8 @@ enum Stage {
     RaiseOff,
     RaiseOn { off: Option<u64> },
     Alert { on: bool },
+    Weather(Box<Bringing>),
+    Find { ring: bool },
     Faces(Look),
     /// Until this moment, in milliseconds
     Moods { sequence: u16, to: u64, found: Vec<Mood> },
@@ -434,6 +450,14 @@ impl Session {
                 Ok(())
             }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
+            Stage::Weather(_) => match std::mem::replace(&mut self.stage, Stage::Ready) {
+                Stage::Weather(bringing) => self.weather_answered(&mut out, bringing, None),
+                _ => Ok(()),
+            },
+            Stage::Find { ring } => {
+                self.settle(&mut out, Event::FindAnswered { ring, code: None });
+                Ok(())
+            }
             Stage::Alert { on } => {
                 self.settle(&mut out, Event::AlertAnswered { on, code: None });
                 Ok(())
@@ -534,6 +558,8 @@ impl Session {
             Stage::Maps(_) => "maps",
             Stage::RaiseOff | Stage::RaiseOn { .. } => "raise to wake",
             Stage::Alert { .. } => "goal message",
+            Stage::Weather(_) => "weather",
+            Stage::Find { .. } => "finding the watch",
             Stage::Faces(_) => "watch faces",
             Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
@@ -555,7 +581,8 @@ impl Session {
             Stage::Totals { .. } => (health::SERVICE, health::TOTALS),
             Stage::Count => (health::SERVICE, health::SAMPLE_COUNT),
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
-            Stage::Goal { .. } | Stage::Alert { .. } => (goals::SERVICE, goals::CONFIG),
+            Stage::Goal { .. } | Stage::Alert { .. } | Stage::Find { .. } => (goals::SERVICE, goals::CONFIG),
+            Stage::Weather(bringing) => (weather::SERVICE, bringing.command()),
             Stage::Person => (health::SERVICE, health::PERSON),
             Stage::RaiseOff | Stage::RaiseOn { .. } => (link::SERVICE, RAISE_TO_WAKE),
             Stage::FileOpen { .. } => (files::SERVICE, files::OPEN),
@@ -589,6 +616,15 @@ impl Session {
             (calibration::HEART, calibration::MEASURE) if !matches!(self.stage, Stage::Listening { .. }) => {
                 return self.beats_message(packet, out);
             }
+            (weather::SERVICE, command)
+                if self.session_key.is_some() && self.expected() != Some((weather::SERVICE, command)) =>
+            {
+                return self.weather_message(packet, out);
+            }
+            (find::PHONE, _) if self.session_key.is_some() => {
+                self.phone_wanted(packet, out);
+                return Ok(());
+            }
             (music::SERVICE, _) if self.session_key.is_some() => return self.music_message(packet, out),
             _ => {}
         }
@@ -612,6 +648,7 @@ impl Session {
             return self.answer_phone_info(&body, out);
         }
         if matches!(self.stage, Stage::Goal { .. } | Stage::Alert { .. }) && !goals::is_about_goals(&body)
+            || matches!(self.stage, Stage::Find { .. }) && !find::is_about_the_watch(&body)
             || matches!(self.stage, Stage::Emotion { .. }) && !calibration::is_about_emotions(&body)
         {
             self.overheard(packet, out); // another part of the watch using the same command
@@ -759,6 +796,7 @@ impl Session {
         let stage = std::mem::replace(&mut self.stage, Stage::Ready);
         let Stage::Beats { mut all, .. } = stage else { return Ok(()) };
         all.workout.heart = workouts::heart(&all.beats).or(all.workout.heart);
+        all.workout.beats = std::mem::take(&mut all.beats);
         if !all.entry.route {
             return self.workout_done(out, *all);
         }
@@ -780,6 +818,10 @@ impl Session {
             && let Some(level) = body.int(0x01).filter(|level| (1..=100).contains(level))
         {
             out.events.push(Event::Battery(level));
+            return;
+        }
+        if packet.service == goals::SERVICE && packet.command == goals::CONFIG && find::is_about_the_watch(&body) {
+            out.events.push(Event::WatchFound);
             return;
         }
         let goals = if packet.service == goals::SERVICE { goals::read(&body) } else { Vec::new() };
@@ -812,6 +854,8 @@ impl Session {
                     | Stage::Person
                     | Stage::RaiseOff
                     | Stage::Alert { .. }
+                    | Stage::Weather(_)
+                    | Stage::Find { .. }
                     | Stage::RaiseOn { .. }
                     | Stage::Faces(_)
                     | Stage::Listening { .. }
@@ -890,6 +934,8 @@ impl Session {
                 // The second: with heights, the only kind we make
                 self.support.courses = has(70) && has(216);
                 self.support.maps = has(201);
+                self.support.uv = has(47);
+                self.support.hourly = has(192);
                 out.events.push(Event::Rings { supported: self.support.rings, capabilities: bits.to_vec() });
                 self.send_account(out)
             }
@@ -924,6 +970,11 @@ impl Session {
             }
             Stage::Person => {
                 self.settle(out, Event::PersonAnswered(reply.int(0x7F).or(Some(SUCCESS))));
+                Ok(())
+            }
+            Stage::Weather(bringing) => self.weather_answered(out, bringing, Some(&reply)),
+            Stage::Find { ring } => {
+                self.settle(out, Event::FindAnswered { ring, code: Some(code.unwrap_or(SUCCESS)) });
                 Ok(())
             }
             Stage::Alert { on } => {
@@ -1183,6 +1234,7 @@ pub fn new_device_id() -> Option<String> {
 
 mod apps;
 mod courses;
+mod daily;
 mod extras;
 mod maps;
 mod rest;

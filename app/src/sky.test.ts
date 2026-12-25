@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { addressFor, coarse, skyWord, weatherFrom } from './sky.ts';
+
+const answer = () => ({
+  current: { time: 1798200000, temperature_2m: 13.7, relative_humidity_2m: 82, apparent_temperature: 11.4, weather_code: 3, wind_speed_10m: 17.3, wind_direction_10m: 208, uv_index: 0.05 },
+  hourly: { time: [1798200000, 1798203600], temperature_2m: [13.7, 13.9], weather_code: [3, 61], precipitation_probability: [2, null], uv_index: [0, 0.1] },
+  daily: { weather_code: [53, 63, null, 3], temperature_2m_max: [14.6, 13.2, 1, 1], temperature_2m_min: [11.6, 5.2, 1, 1], sunrise: [1798187983, 1798274398], sunset: [1798215027, 1798301470] },
+});
+
+test('the answer of the service becomes the weather of the watch', () => {
+  const weather = weatherFrom(answer(), 'Dublin')!;
+  assert.deepEqual([weather.place, weather.temperature, weather.wind_from, weather.hours.length, weather.hours[1].rain], ['Dublin', 13.7, 208, 2, 0]);
+  assert.deepEqual(weather.days.map((day) => day.high), [14.6, 13.2], 'ends before a hole');
+});
+
+test('half an answer is no weather', () => {
+  for (const wrong of [null, {}, { error: true }, { ...answer(), current: {} }, { ...answer(), daily: {} }, { ...answer(), hourly: { time: [1] } }]) assert.equal(weatherFrom(wrong, 'x'), null);
+});
+
+test('the service only learns roughly where', () => {
+  assert.deepEqual([coarse(53.34981), coarse(-6.26031), coarse(0)], [53.35, -6.25, 0]);
+  const address = new URL(addressFor(53.34981, -6.26031));
+  assert.equal(address.searchParams.get('latitude'), '53.35');
+  assert.ok(!address.href.includes('34981'));
+  assert.deepEqual([0, 2, 45, 61, 63, 67, 75, 81, 82, 86, 99].map(skyWord), ['Clear', 'Partly cloudy', 'Fog', 'Light rain', 'Rain', 'Freezing rain', 'Snow', 'Showers', 'Heavy rain', 'Snow', 'Thunderstorm']);
+});

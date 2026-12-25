@@ -79,6 +79,10 @@ public class StickyCoreModule: Module {
     AsyncFunction("musicAllow") { (promise: Promise) in
       Music.allow { promise.resolve($0) }
     }.runOnQueue(.main)
+    AsyncFunction("ring") { () -> String in Ringer.shared.ring() }.runOnQueue(.main)
+    AsyncFunction("quiet") { Ringer.shared.quiet() }.runOnQueue(.main)
+    AsyncFunction("noticesAllowed") { (promise: Promise) in Ringer.allowed { promise.resolve($0) } }
+    AsyncFunction("noticesAllow") { (promise: Promise) in Ringer.allow { promise.resolve($0) } }
     View(DockView.self) {
       Events("onChoose")
       Prop("selected") { (view: DockView, index: Int) in view.choose(index) }

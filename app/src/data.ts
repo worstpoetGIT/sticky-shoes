@@ -7,7 +7,9 @@ import { ACTIVITIES, activityFromWatch } from './activities';
 import { restOf } from './burn';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
-import { dropHere, has, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
+import type { Plan } from './places';
+import { thinned, zonesOf, type Zones } from './zones';
+import { dropHere, has, idsHere, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
 import type { Eaten, Meal } from './foods';
 import { learned, mondayOf } from './learn';
 import type { Lifts, LiftSet } from './lifts';
@@ -55,6 +57,8 @@ export type Activity = {
   seconds?: number;
   end?: number;
   heart?: Heart | null;
+  /** Heart rates, evenly over the whole of it */
+  beats?: number[];
   /** How hard it was for the body, and the minutes to recover from it, both by the watch. Null: it gave none. */
   load?: number | null;
   recovery?: number | null;
@@ -199,6 +203,24 @@ export function remove(kind: 'water' | 'food' | 'activity', id: string) {
   if (kind === 'water') poured();
 }
 export const routeOf = (id: string): RoutePoint[] => JSON.parse(readOne('route', id) ?? '[]');
+
+/** Routes to use again: planned, or from a file. Only on this phone, like every path. The newest first. */
+const OWN = 'own-';
+export type MyRoute = { id: string; plan: Plan };
+export const myRoutes = (): MyRoute[] => idsHere('route', OWN).reverse().map((id) => ({ id, plan: JSON.parse(readOne('route', id)!) }));
+export function keepRoute(plan: Plan) {
+  // The name may differ: one that is used again is called "… and back"
+  const same = ({ plan: { way, km, line } }: MyRoute) =>
+    way === plan.way && Math.abs(km - plan.km) < 0.05 && String(line[0]) === String(plan.line[0]) && String(line.at(-1)) === String(plan.line.at(-1));
+  if (!myRoutes().some(same)) writeHere('route', `${OWN}${Date.now()}`, JSON.stringify(plan));
+}
+export const dropRoute = (id: string) => dropHere('route', id);
+
+/** Time in every heart rate zone. Null for workouts of which the watch's own heart rates are not here: one a minute would only be a guess. */
+export function zonesIn({ beats, time, seconds, minutes }: Activity): Zones | null {
+  const { born } = data.settings.profile;
+  return beats ? zonesOf(beats, seconds ?? minutes * 60, born ? new Date(time).getFullYear() - born : null) : null;
+}
 
 export function saveSettings(change: Partial<Settings>) {
   const settings = { ...data.settings, ...change };
@@ -411,13 +433,14 @@ export function completeSessions() {
 
 export function saveWorkout(workout: WatchWorkout) {
   const { start, end, kind, seconds, calories, distance, heart, load, recovery, route, route_missing } = workout;
+  const beats = workout.beats.length ? { beats: thinned(workout.beats) } : {};
   const id = `watch-${start}`;
   const day = dayId(new Date(start * 1000));
   const path = tidy(route);
   // Here already, and perhaps changed by hand: only what was missing is added
   const old = data.activity.find((item) => item.id === id);
   if (old && !old.partial) {
-    save('activity', id, { ...old, id: undefined, load, recovery });
+    save('activity', id, { ...old, id: undefined, load, recovery, ...beats });
     return changed();
   }
   // Started on the watch and on the phone: one session, not two. That of the phone knows the pauses.
@@ -427,7 +450,7 @@ export function saveWorkout(workout: WatchWorkout) {
   if (both) {
     if (path.length > 1 && routeOf(both.id).length < 2) writeHere('route', both.id, JSON.stringify(path));
     write('activity', id, null);
-    save('activity', both.id, { ...both, id: undefined, load, recovery });
+    save('activity', both.id, { ...both, id: undefined, load, recovery, ...beats });
     return changed();
   }
   if (path.length > 1) writeHere('route', id, JSON.stringify(path));
@@ -443,6 +466,7 @@ export function saveWorkout(workout: WatchWorkout) {
     heart: heart ?? heartBetween(day, start, end),
     load,
     recovery,
+    ...beats,
     ...(route_missing && { partial: true }),
   } satisfies Activity));
   reload();

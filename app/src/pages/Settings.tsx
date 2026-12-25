@@ -9,6 +9,7 @@ import { accountId } from '../store';
 import { color } from '../theme';
 import { Grid, Head, Section, Status, Tile } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
+import { useWeather } from '../weather';
 import type { Open } from '../../App';
 
 const fail = (error: unknown) => {
@@ -20,6 +21,7 @@ export function Settings({ open }: { open: Open }) {
   const { email } = useAccount();
   const watch = useWatch();
   const { alert } = watch;
+  const { area } = useWeather();
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
@@ -69,6 +71,8 @@ export function Settings({ open }: { open: Open }) {
       <Grid>
         <Tile title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
+        <Tile title="Weather" value={area ? ('here' in area ? 'Where you are' : area.name) : 'Off'} onPress={() => open('weather')} />
+        <Tile title="Find watch or phone" onPress={() => open('find')} />
         <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
         <Tile title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />
         <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />

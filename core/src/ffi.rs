@@ -3,7 +3,8 @@
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "stress" | "workouts" |
 //! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app" |
 //! "faces" | "show_face" | "music" | "course" | "maps" | "send_map" |
-//! "remove_map" | "raise_to_wake" | "alert", ...}`, and `trip_...` for a session that the phone records.
+//! "remove_map" | "raise_to_wake" | "alert" | "weather" | "position" |
+//! "find_watch" | "phone_found", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -219,6 +220,16 @@ fn call(request: &[u8]) -> Value {
             (Some(on), Some(now)) => output(session.set_alert(on, now as u32)),
             _ => error("incomplete alert"),
         },
+        "weather" => match serde_json::from_value(request["weather"].clone()) {
+            Ok(weather) => output(session.send_weather(weather)),
+            Err(_) => error("incomplete weather"),
+        },
+        "position" => match (request["lat"].as_f64(), request["lon"].as_f64(), number("now")) {
+            (Some(lat), Some(lon), Some(now)) => output(session.tell_position(lat, lon, now as u32)),
+            _ => error("no position"),
+        },
+        "find_watch" => output(session.find_watch(request["ring"].as_bool().unwrap_or_default())),
+        "phone_found" => output(session.phone_found()),
         "raise_to_wake" => output(session.raise_to_wake()),
         "stress_off" => output(session.stress_off()),
         "show_face" => match (request["id"].as_str(), request["version"].as_str()) {
@@ -306,6 +317,11 @@ fn event(event: &Event) -> Value {
                 .map(|app| json!({ "package": app.package, "name": app.name, "version": app.version })).collect::<Vec<_>>(),
         }),
         Event::AppsDone { problem } => json!({ "is": "apps_done", "problem": problem }),
+        Event::WeatherAsked => json!({ "is": "weather_asked" }),
+        Event::WeatherDone { problem } => json!({ "is": "weather_done", "problem": problem }),
+        Event::FindAnswered { ring, code } => json!({ "is": "find_answer", "ring": ring, "code": code }),
+        Event::WatchFound => json!({ "is": "watch_found" }),
+        Event::PhoneWanted(looking) => json!({ "is": "phone_wanted", "looking": looking }),
         Event::AlertAnswered { on, code } => json!({ "is": "alert_answer", "on": on, "code": code }),
         Event::WatchAlert { on } => json!({ "is": "watch_alert", "on": on }),
         Event::RaiseSet { off, on } => json!({ "is": "raise_set", "off": off, "on": on }),
@@ -362,7 +378,7 @@ fn workout(workout: &Workout) -> Value {
         "start": workout.start, "end": workout.end, "kind": workout.kind, "seconds": workout.seconds,
         "calories": workout.calories, "distance": workout.distance,
         "heart": workout.heart.map(|heart| json!({ "low": heart.low, "high": heart.high, "average": heart.average })),
-        "load": workout.load, "recovery": workout.recovery,
+        "beats": workout.beats, "load": workout.load, "recovery": workout.recovery,
         "route": workout.route.iter()
             .map(|point| json!([point.latitude, point.longitude, point.altitude, point.time])).collect::<Vec<_>>(),
         "route_missing": workout.route_missing,

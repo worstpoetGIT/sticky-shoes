@@ -39,6 +39,9 @@ export const writeHere = (kind: 'route', id: string, data: string) =>
   db.runSync('INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, 0)', [kind, id, data, Date.now()]);
 export const dropHere = (kind: 'route', id: string) => db.runSync('DELETE FROM records WHERE kind = ? AND id = ?', [kind, id]);
 
+export const idsHere = (kind: 'route', start: string) =>
+  db.getAllSync<{ id: string }>('SELECT id FROM records WHERE kind = ? AND id LIKE ? ORDER BY id', [kind, `${start}%`]).map(({ id }) => id);
+
 /** Workouts of the watch, deleted ones too: those must not come back */
 export const watchActivities = () =>
   db.getAllSync<{ id: string }>("SELECT id FROM records WHERE kind = 'activity' AND id LIKE 'watch-%'").map(({ id }) => id);

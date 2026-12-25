@@ -2,6 +2,7 @@
 import { NativeModule, requireNativeModule, requireNativeView } from 'expo';
 import type { ViewProps } from 'react-native';
 import type { Heart, RoutePoint } from './route';
+import type { Weather } from './sky';
 
 export type GoalName = 'steps' | 'move' | 'exercise' | 'stand';
 
@@ -28,6 +29,14 @@ export type CoreEvent =
   | { is: 'apps'; apps: WatchApp[] }
   | { is: 'apps_done'; problem: string | null }
   /** A route was sent. `sure`: the watch said that it has it. */
+  /** The watch wants to know the weather */
+  | { is: 'weather_asked' }
+  | { is: 'weather_done'; problem: string | null }
+  /** Its answer to ringing, or being quiet again. Null: silence. */
+  | { is: 'find_answer'; ring: boolean; code: number | null }
+  /** Someone stopped the ringing on the watch */
+  | { is: 'watch_found' }
+  | { is: 'phone_wanted'; looking: boolean }
   /** The watch's answer to turning its message about reached goals on or off. Null: silence. */
   | { is: 'alert_answer'; on: boolean; code: number | null }
   /** The same was changed on the watch */
@@ -83,6 +92,8 @@ export type WatchWorkout = {
   calories: number | null;
   distance: number | null;
   heart: Heart | null;
+  /** Beats a minute, evenly over the whole of it */
+  beats: number[];
   load: number | null;
   /** Minutes */
   recovery: number | null;
@@ -128,7 +139,11 @@ type Request =
   | { do: 'show_face'; id: string; version: string }
   /** See `line` and `heights` of a plan */
   /** `id`: a number, as text because it is too large for JavaScript. `country`: two letters. */
-  | { do: 'raise_to_wake' }
+  | { do: 'raise_to_wake' | 'phone_found' }
+  | { do: 'weather'; weather: Weather }
+  /** Where the phone is: the watch finds the satellites sooner */
+  | { do: 'position'; lat: number; lon: number; now: number }
+  | { do: 'find_watch'; ring: boolean }
   | { do: 'alert'; on: boolean; now: number }
   | { do: 'maps'; country?: string }
   | { do: 'send_map'; id: string; path: string; country?: string }
@@ -183,6 +198,10 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   musicVolume(level: number): Promise<string>;
   musicAllowed(): boolean;
   musicAllow(): Promise<boolean>;
+  ring(): Promise<string>;
+  quiet(): Promise<void>;
+  noticesAllowed(): Promise<boolean>;
+  noticesAllow(): Promise<boolean>;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
 export const NativeDock = requireNativeView<ViewProps & { selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }>('StickyCore');
@@ -250,5 +269,13 @@ export const music = {
   /** Only Apple Music needs it */
   allowed: () => native.musicAllowed(),
   allow: () => native.musicAllow(),
+};
+/** For when the watch looks for this phone, see Ringer.swift */
+export const ringer = {
+  /** Answers with what happened, for the log */
+  ring: () => native.ring(),
+  quiet: () => native.quiet(),
+  allowed: () => native.noticesAllowed(),
+  allow: () => native.noticesAllow(),
 };
 export const onMusic = (tell: () => void) => native.addListener('music', tell);

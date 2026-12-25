@@ -1,22 +1,28 @@
 import { useMemo, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
-import { remove, routeOf, useData } from '../data';
+import { remove, routeOf, useData, zonesIn } from '../data';
+import { beatenBy } from '../records';
 import { Route, RouteSmall } from '../Route';
 import { duration, tempo } from '../route';
 import { color } from '../theme';
-import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Touch } from '../ui';
+import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Section, Touch } from '../ui';
+import { ZONES } from '../zones';
+import { recordsOf } from './Records';
 import type { Open } from '../../App';
 import { volumeOf } from '../lifts';
 import { clock, longDate, number } from './Today';
 import { canPlan } from '../places';
 
+/** From easy to hard */
+const HARD = [color.cyan, color.green, color.leaf, color.orange, color.red];
 const VIEWS = ['3D', 'From above', 'Small'] as const;
 
 /** One workout: the path when it was outside, and all its numbers */
 export function Session({ id, open, close }: { id: string; open: Open; close: () => void }) {
-  const { activity, lifts } = useData();
+  const data = useData();
+  const { activity, lifts } = data;
   const [view, setView] = useState<Exclude<(typeof VIEWS)[number], 'Small'>>('3D');
   const [big, setBig] = useState(false);
   const [width, setWidth] = useState(0);
@@ -24,6 +30,8 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
   const [first] = useState(() => activity.find((other) => other.id === id)!);
   const item = activity.find((other) => other.id === id) ?? first;
   const points = useMemo(() => routeOf(id), [item]);
+  const zones = useMemo(() => zonesIn(item), [item]);
+  const beaten = useMemo(() => beatenBy(recordsOf(data), id), [activity]);
 
   const { name, shape, tint, outdoor, tempo: kind = 'pace' } = ACTIVITIES[item.type];
   const seconds = item.seconds ?? item.minutes * 60;
@@ -39,6 +47,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
         <Button small title="Done" onPress={close} />
       </Head>
       {when !== '' && <Note>{when}</Note>}
+      {beaten.map((one) => <Text key={one.id} style={styles.record}>★  {one.name}: your best so far</Text>)}
       {/* Small like all cards, and as big as the page after a tap */}
       {big && points.length > 1 && (
         <>
@@ -66,6 +75,22 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
           <Fact name="Your sets" tint={color.violet} value={sets.length ? String(sets.length) : 'Add'} under={sets.length ? `${number(volumeOf(sets))} kg together` : 'none logged that day'} onPress={() => open('lifts', item.day)} />
         )}
       </Grid>
+      {zones && (
+        <>
+          <Section>HEART RATE ZONES</Section>
+          <Grid>
+            {ZONES.map(({ name: zone }, at) => (
+              <Fact
+                key={zone}
+                name={zone}
+                tint={HARD[at]}
+                value={duration(zones.seconds[at])}
+                under={at + 1 < ZONES.length ? `${zones.starts[at]} – ${zones.starts[at + 1] - 1} bpm` : `${zones.starts[at]} bpm and more`}
+              />
+            ))}
+          </Grid>
+        </>
+      )}
       {points.length > 1 && canPlan(item.type) && <Button strong title="Do this route again" onPress={() => open('plan', `${item.type} ${id}`)} />}
       <Button
         small
@@ -84,5 +109,6 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
 
 const styles = StyleSheet.create({
   map: { aspectRatio: 1 },
+  record: { color: color.orange, fontSize: 16, fontWeight: '700', marginHorizontal: 4 },
   path: { ...HALF, alignItems: 'center', justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
 });

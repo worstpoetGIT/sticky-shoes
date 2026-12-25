@@ -19,7 +19,8 @@
       "infoPlist": {
         "UIBackgroundModes": [
           "fetch",
-          "location"
+          "location",
+          "audio"
         ],
         "BGTaskSchedulerPermittedIdentifiers": [
           "com.stickyshoes.watch.refresh"
@@ -60,7 +61,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sticky Shoes shows where you are on the map and measures the way you go during a session.",
+          "locationWhenInUsePermission": "Sticky Shoes shows where you are on the map, measures the way you go during a session, and gets the weather for your watch.",
           "isIosBackgroundLocationEnabled": true
         }
       ]
