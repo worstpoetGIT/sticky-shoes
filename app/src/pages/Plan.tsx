@@ -1,10 +1,14 @@
+import { File } from 'expo-file-system';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
+import { dayStart } from '../calc';
+import { getData, routeOf } from '../data';
 import { feel } from '../haptics';
 import { findWay, search, whereIAm, type Place, type Plan as Planned, type Way } from '../places';
 import { areaOf, forWatch, mapId } from '../area';
 import { bringMap, useMaking } from '../watchMap';
+import { planOf, readGpx } from '../own';
 import { saveMap, useMaps } from '../offline';
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
@@ -81,7 +85,7 @@ function PlaceField({ label, chosen, near, onChoose, hint }: {
 }
 
 /** As it is called in the list on the watch */
-const titleOf = ({ to, way }: Planned) => `${to}${{ one: '', back: ' and back', loop: ' loop' }[way]}`;
+const titleOf = ({ to, way, own }: Planned) => own ? to : `${to}${{ one: '', back: ' and back', loop: ' loop' }[way]}`;
 
 /** On the watch, and then what to tap there */
 function ToWatch({ plan, name }: { plan: Planned; name: string }) {
@@ -116,12 +120,22 @@ function ToWatch({ plan, name }: { plan: Planned; name: string }) {
   );
 }
 
-/** Where from, where to, and which way back, before an outdoor session */
-export function Plan({ type, open, close }: { type: string; open: Open; close: () => void }) {
+/** The path of an earlier workout */
+function earlier(id: string): Planned | null {
+  const day = getData().activity.find((item) => item.id === id);
+  const when = day ? dayStart(day.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+  return planOf(`${day ? ACTIVITIES[day.type].name : 'Route'} ${when}`, routeOf(id).map(([lat, lon, high]) => [lat, lon, high]));
+}
+
+/** Where from, where to, and which way back, before an outdoor session. `again`: the workout of which the path is wanted. */
+export function Plan({ type, again, open, close }: { type: string; again?: string; open: Open; close: () => void }) {
+  // Instead of the places: from a workout or a file
+  const [own, setOwn] = useState<Planned | null>(() => (again ? earlier(again) : null));
   const [from, setFrom] = useState<Place>();
   const [to, setTo] = useState<Place>();
   const [way, setWay] = useState<(typeof WAYS)[number]>('There and back');
-  const [plan, setPlan] = useState<Planned>();
+  const [found, setPlan] = useState<Planned>();
+  const plan = own ?? found;
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const { name } = ACTIVITIES[type];
@@ -130,7 +144,22 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
   const area = useMemo(() => plan && areaOf(plan.line).join(), [plan]);
 
   const locate = () => whereIAm().then(setFrom, (error: Error) => setProblem(error.message));
-  useEffect(() => void locate(), []);
+  useEffect(() => void (own ? saveMap(own.line) : locate()), []);
+  const choose = async () => {
+    try {
+      const { result } = await File.pickFileAsync();
+      if (!result) return;
+      const read = readGpx(await result.text(), result.name);
+      if (!read) throw new Error('no route');
+      setProblem('');
+      setOwn(read);
+      feel.done();
+      void saveMap(read.line);
+    } catch {
+      feel.failed();
+      setProblem('There is no route in that file. It has to be a GPX file, for example from Komoot or Wikiloc.');
+    }
+  };
 
   useEffect(() => {
     setPlan(undefined);
@@ -154,15 +183,15 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
 
   return (
     <>
-      <Head over={name} title="Where to?"><Button small title="Cancel" onPress={close} /></Head>
-      <Grid>
+      <Head over={name} title={own ? own.to : 'Where to?'}><Button small title="Cancel" onPress={close} /></Head>
+      {!own && <Grid>
         <PlaceField label="Start" chosen={from} near={to} onChoose={setFrom} hint="Place or address" />
         <PlaceField label="Destination" chosen={to} near={from} onChoose={setTo} hint="Killiney Hill…" />
-      </Grid>
-      {!from && <Button small title="Use where I am now" onPress={locate} />}
-      <Choice options={WAYS} chosen={way} onChoose={setWay} />
+      </Grid>}
+      {!own && !from && <Button small title="Use where I am now" onPress={locate} />}
+      {!own && <Choice options={WAYS} chosen={way} onChoose={setWay} />}
       <RouteMap planned={line} here={here} height={330} />
-      {busy && <Note>Finding the way…</Note>}
+      {!own && busy && <Note>Finding the way…</Note>}
       {problem !== '' && <Text style={styles.problem}>{problem}</Text>}
       {plan && (
         <Grid>
@@ -182,6 +211,8 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
       {area && !going[area] && kept.some((one) => one.area === area) && <Note>The map of this route is on your phone, also without internet.</Note>}
       {plan && paired && <ToWatch plan={plan} name={name} />}
       {plan && <Button strong={!paired} title={paired ? 'Start on this phone' : `Start ${name.toLowerCase()}`} onPress={() => start(plan)} />}
+      <Button title={own ? 'Open another route file' : 'Open a route file (GPX)'} onPress={() => void choose()} />
+      {own && <Button title="Choose places instead" onPress={() => { setOwn(null); if (!from) void locate(); }} />}
       <Button title="Start without a route" onPress={() => start()} />
     </>
   );

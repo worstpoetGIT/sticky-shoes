@@ -10,6 +10,7 @@ import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Touch } from '
 import type { Open } from '../../App';
 import { volumeOf } from '../lifts';
 import { clock, longDate, number } from './Today';
+import { canPlan } from '../places';
 
 const VIEWS = ['3D', 'From above', 'Small'] as const;
 
@@ -65,6 +66,7 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
           <Fact name="Your sets" tint={color.violet} value={sets.length ? String(sets.length) : 'Add'} under={sets.length ? `${number(volumeOf(sets))} kg together` : 'none logged that day'} onPress={() => open('lifts', item.day)} />
         )}
       </Grid>
+      {points.length > 1 && canPlan(item.type) && <Button strong title="Do this route again" onPress={() => open('plan', `${item.type} ${id}`)} />}
       <Button
         small
         tint={color.red}

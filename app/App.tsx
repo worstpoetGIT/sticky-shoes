@@ -72,7 +72,7 @@ const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; ope
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
   if (name === 'food') return <Food open={open} close={close} />;
   if (name === 'activity') return <Activity type={detail} open={open} close={close} />;
-  if (name === 'plan') return <Plan type={detail!} open={open} close={close} />;
+  if (name === 'plan') return <Plan type={detail!.split(' ')[0]} again={detail!.split(' ')[1]} open={open} close={close} />;
   if (name === 'running') return <Running open={open} close={close} />;
   if (name === 'session') return <Session id={detail!} open={open} close={close} />;
   if (name === 'stats') {

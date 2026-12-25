@@ -17,6 +17,8 @@ export type Plan = {
   /** Metres along it, and metres high there. The watch draws the hills with it. */
   heights?: [number, number][];
   same_way_back: boolean;
+  /** From an earlier workout or a file, see own.ts */
+  own?: true;
 };
 
 /** Seven letters and numbers, such as D02 X285 */
