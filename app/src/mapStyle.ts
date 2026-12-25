@@ -1,6 +1,8 @@
 import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 import { useEffect, useState } from 'react';
+import { holds, type Area } from './area';
 import { noted } from './db';
+import type { Kept } from './offline';
 
 /** Free, without a key or a limit: openfreemap.org. The data is from OpenStreetMap, which has to be named on the map. */
 export const DARK = 'https://tiles.openfreemap.org/styles/dark';
@@ -47,8 +49,8 @@ export async function freshStyle(): Promise<{ style: StyleSpecification; tiles: 
   return { style: ready, tiles };
 }
 
-/** Without internet: the one of the last map that was saved */
-const kept = (): StyleSpecification | null => {
+/** Without internet: the one that came with the last map that was saved */
+const stored = (): StyleSpecification | null => {
   try {
     return JSON.parse(noted('map_style') ?? 'null');
   } catch {
@@ -56,16 +58,27 @@ const kept = (): StyleSpecification | null => {
   }
 };
 
-export function useMapStyle(): StyleSpecification | string | null {
-  const [style, setStyle] = useState<StyleSpecification | string | null>(ready);
+/** When all of these are on a map that is on the phone, that map: it is the same with and without internet */
+function saved(points: [number, number][]): StyleSpecification | null {
+  const all: Kept[] = JSON.parse(noted('maps') ?? '[]');
+  const one = all.find(({ area }) => holds(area.split(',').map(Number) as Area, points));
+  const style = one && stored();
+  if (!style) return null;
+  const sources = Object.entries(style.sources).map(([name, source]) => [name, source.type === 'vector' ? { ...source, tiles: [one.tiles] } : source]);
+  return { ...style, sources: Object.fromEntries(sources) };
+}
+
+/** `points`: longitude and latitude of what is shown first */
+export function useMapStyle(points: [number, number][]): StyleSpecification | string | null {
+  const [style, setStyle] = useState<StyleSpecification | string | null>(() => saved(points) ?? ready);
   useEffect(() => {
-    if (ready) return;
+    if (style) return;
     let current = true;
     // On a hill with one bar the answer may take minutes
-    const late = setTimeout(() => current && setStyle((now) => now ?? kept()), 4000);
+    const late = setTimeout(() => current && setStyle((now) => now ?? stored()), 4000);
     freshStyle()
       .then(({ style: fresh }) => current && setStyle(fresh))
-      .catch(() => current && setStyle(kept() ?? DARK))
+      .catch(() => current && setStyle(stored() ?? DARK))
       .finally(() => clearTimeout(late));
     return () => {
       current = false;

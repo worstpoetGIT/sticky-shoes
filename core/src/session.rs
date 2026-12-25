@@ -7,6 +7,8 @@ use std::collections::VecDeque;
 
 use self::apps::Reason;
 use self::courses::Sending;
+pub use self::maps::{NewMap, Wish};
+use self::maps::Mapping;
 use self::extras::Look;
 use crate::apps::{Install, Installed};
 use crate::crypto;
@@ -16,6 +18,7 @@ use crate::files::{self, File};
 use crate::goals::{self, Goal};
 use crate::health::{self, Sample, Totals};
 use crate::hichain::{HiChain, HiChainError, Next, Operation, Randomness, key_from_pin};
+use crate::maps::OnWatch;
 use crate::link::{self, Link, SUCCESS};
 use crate::moods::{self, Mood};
 use crate::music::{self, Button};
@@ -124,6 +127,10 @@ pub enum Event {
     Apps(Vec<Installed>),
     /// Listing, installing or removing has ended, well when there is no problem
     AppsDone { problem: Option<String> },
+    /// The maps on the watch
+    Maps(Vec<OnWatch>),
+    /// Looking, bringing or removing has ended, well when there is no problem
+    MapsDone { problem: Option<String> },
     /// A route was sent. `sure`: the watch said that it has it.
     CourseDone { sure: bool, problem: Option<String> },
     /// The faces on the watch
@@ -168,6 +175,7 @@ struct Support {
     different_account: bool,
     rings: bool,
     courses: bool,
+    maps: bool,
 }
 
 /// A workout of which the details are being read
@@ -213,6 +221,7 @@ enum Stage {
     Install(Box<Install>),
     Remove(String),
     Course(Box<Sending>),
+    Maps(Box<Mapping>),
     Faces(Look),
     /// Until this moment, in milliseconds
     Moods { sequence: u16, to: u64, found: Vec<Mood> },
@@ -394,6 +403,7 @@ impl Session {
                 Ok(())
             }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
+            Stage::Maps(_) => self.maps_silent(&mut out),
             Stage::Course(_) => {
                 self.course_silent(&mut out);
                 Ok(())
@@ -485,6 +495,7 @@ impl Session {
             Stage::Moods { .. } => "moods",
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
             Stage::Course(_) => "route",
+            Stage::Maps(_) => "maps",
             Stage::Faces(_) => "watch faces",
             Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
@@ -525,6 +536,7 @@ impl Session {
             | Stage::Install(_)
             | Stage::Remove(_)
             | Stage::Course(_)
+            | Stage::Maps(_)
             | Stage::Ready
             | Stage::Dead => return None,
         })
@@ -543,6 +555,9 @@ impl Session {
         }
         if packet.service == crate::apps::UPLOAD && matches!(self.stage, Stage::Course(_)) {
             return self.course_upload(packet, out);
+        }
+        if packet.service == crate::apps::UPLOAD && matches!(self.stage, Stage::Maps(_)) {
+            return self.maps_upload(packet, out);
         }
         if self.is_about_apps(packet) {
             return self.apps_message(packet, out);
@@ -598,7 +613,7 @@ impl Session {
         if let Some(answer) = water_app::answer(&message) {
             self.send_aside(out, water_app::SERVICE, water_app::MESSAGE, answer)?;
         }
-        if self.course_message(&message, out)? {
+        if self.course_message(&message, out)? || self.maps_message(&message, out)? {
             return Ok(());
         }
         if matches!(self.stage, Stage::Moods { .. })
@@ -830,6 +845,7 @@ impl Session {
                 self.support.rings = has(154) || has(156);
                 // The second: with heights, the only kind we make
                 self.support.courses = has(70) && has(216);
+                self.support.maps = has(201);
                 out.events.push(Event::Rings { supported: self.support.rings, capabilities: bits.to_vec() });
                 self.send_account(out)
             }
@@ -926,6 +942,7 @@ impl Session {
             | Stage::Install(_)
             | Stage::Remove(_)
             | Stage::Course(_)
+            | Stage::Maps(_)
             | Stage::Ready
             | Stage::Dead => Ok(()),
         }
@@ -1115,6 +1132,7 @@ pub fn new_device_id() -> Option<String> {
 mod apps;
 mod courses;
 mod extras;
+mod maps;
 mod rest;
 
 #[cfg(test)]

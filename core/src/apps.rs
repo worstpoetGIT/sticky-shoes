@@ -4,7 +4,10 @@
 
 use serde_json::Value;
 
-use crate::crypto::sha256;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+
+use crate::crypto::sha256_of;
 use crate::link::SUCCESS;
 use crate::tlv::Tlv;
 
@@ -92,9 +95,33 @@ pub struct Installed {
     pub version: String,
 }
 
+/// What is uploaded. A map is too large to have in memory.
+enum Source {
+    Bytes(Vec<u8>),
+    File(File),
+}
+
+impl Source {
+    /// Less than asked for at the end, or when the file cannot be read
+    fn part(&self, start: usize, end: usize) -> Vec<u8> {
+        match self {
+            Source::Bytes(bytes) => bytes[start..end].to_vec(),
+            Source::File(file) => {
+                let mut part = Vec::with_capacity(end - start);
+                let mut file = file;
+                if file.seek(SeekFrom::Start(start as u64)).is_ok() {
+                    let _ = file.take((end - start) as u64).read_to_end(&mut part);
+                }
+                part
+            }
+        }
+    }
+}
+
 /// A file on its way to the watch
 pub struct Upload {
-    data: Vec<u8>,
+    data: Source,
+    size: usize,
     id: u8,
     unit: usize,
     pub encrypted: bool,
@@ -102,16 +129,33 @@ pub struct Upload {
 
 impl Upload {
     pub fn new(data: Vec<u8>) -> Self {
-        Upload { data, id: 0, unit: 0, encrypted: true }
+        Upload { size: data.len(), data: Source::Bytes(data), id: 0, unit: 0, encrypted: true }
+    }
+
+    pub fn open(path: &str) -> std::io::Result<Self> {
+        let file = File::open(path)?;
+        let size = file.metadata()?.len() as usize;
+        Ok(Upload { size, data: Source::File(file), id: 0, unit: 0, encrypted: true })
+    }
+
+    /// The first bytes of it
+    pub fn beginning(&self, size: usize) -> Vec<u8> {
+        self.data.part(0, size.min(self.size))
     }
 
     pub fn size(&self) -> usize {
-        self.data.len()
+        self.size
     }
 
     pub fn hash(&mut self, asked: &Tlv) -> Tlv {
         self.id = asked.value(0x01).and_then(|id| id.first().copied()).unwrap_or(0);
-        Tlv::new().with(0x01, [self.id]).with(0x03, sha256(&self.data))
+        Tlv::new().with(0x01, [self.id]).with(0x03, self.fingerprint())
+    }
+
+    fn fingerprint(&self) -> [u8; 32] {
+        const STEP: usize = 1 << 20;
+        let parts = (0..self.size).step_by(STEP).map(|start| self.data.part(start, (start + STEP).min(self.size)));
+        sha256_of(parts)
     }
 
     pub fn consult(&mut self, terms: &Tlv) -> Tlv {
@@ -127,18 +171,21 @@ impl Upload {
 
     /// The units of the piece asked for, `file number | counter | offset | data`, and the percentage sent after it
     pub fn chunk(&self, asked: &Tlv) -> Option<(Vec<Vec<u8>>, u64)> {
-        let all = &self.data;
         let start = usize::try_from(asked.int(0x02)?).ok()?;
-        let end = start.saturating_add(usize::try_from(asked.int(0x03)?).ok()?).min(all.len());
+        let end = start.saturating_add(usize::try_from(asked.int(0x03)?).ok()?).min(self.size);
         if self.unit == 0 || start >= end {
+            return None;
+        }
+        let part = self.data.part(start, end);
+        if part.len() < end - start {
             return None;
         }
         let unit = |(index, data): (usize, &[u8])| {
             let offset = (start + index * self.unit) as u32;
             [&[self.id, index as u8][..], &offset.to_be_bytes(), data].concat()
         };
-        let units = all[start..end].chunks(self.unit).enumerate().map(unit).collect();
-        Some((units, end as u64 * 100 / all.len() as u64))
+        let units = part.chunks(self.unit).enumerate().map(unit).collect();
+        Some((units, end as u64 * 100 / self.size as u64))
     }
 }
 

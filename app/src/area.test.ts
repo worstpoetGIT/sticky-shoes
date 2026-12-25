@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { areaOf, pieces, zoomFor } from './area.ts';
+import { areaOf, around, holds, pieces, zoomFor } from './area.ts';
 
 test('the area lies around the whole route', () => {
   const [west, south, east, north] = areaOf([[53, -6.1], [53.05, -6.2]]);
@@ -14,4 +14,12 @@ test('a walk is saved in full, a very long ride coarser', () => {
   assert.equal(zoomFor(areaOf([[53, -6.1], [53.05, -6.2]])).maxZoom, 14);
   const { minZoom, maxZoom } = zoomFor(areaOf([[52, -9.5], [53.3, -6.2]]));
   assert.ok(maxZoom >= 10 && maxZoom < 14 && minZoom === 9, String(maxZoom));
+});
+
+test('a city anywhere fits in full, and it is known what lies in it', () => {
+  for (const [lat, lon] of [[53.35, -6.26], [17.39, 78.49], [-33.87, 151.21], [0, 0], [64.15, -21.94]]) {
+    const area = around(lat, lon, 15);
+    assert.ok(holds(area, [[lon, lat]]) && !holds(area, [[lon, lat + 0.2]]) && !holds(area, []));
+    assert.equal(zoomFor(area, true).maxZoom, 14, `${lat}`);
+  }
 });

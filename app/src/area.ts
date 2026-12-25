@@ -8,6 +8,8 @@ const CLOSEST = 14;
 const FURTHEST = 9;
 /** Pieces of map, up to about 100 kB each in a city, and far less outside */
 const MOST = 700;
+/** The same for a place that was chosen by hand: a city and what is around it */
+const MOST_CHOSEN = 2600;
 /** Metres around it */
 const AROUND = 700;
 
@@ -24,6 +26,17 @@ export function areaOf(line: [number, number][]): Area {
   return [rounded(west - across), rounded(south - up), rounded(east + across), rounded(north + up)];
 }
 
+/** `km` to every side of a place */
+export function around(lat: number, lon: number, km: number): Area {
+  const up = (km * 1000) / 111_320;
+  const across = up / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+  return [rounded(Math.max(-180, lon - across)), rounded(Math.max(-85, lat - up)), rounded(Math.min(180, lon + across)), rounded(Math.min(85, lat + up))];
+}
+
+/** Whether all of these lie in the area. Longitude, latitude. */
+export const holds = ([west, south, east, north]: Area, points: [number, number][]) =>
+  points.length > 0 && points.every(([lon, lat]) => lon >= west && lon <= east && lat >= south && lat <= north);
+
 /** Pieces that cover the area at one zoom */
 export function pieces([west, south, east, north]: Area, zoom: number): number {
   const all = 2 ** zoom;
@@ -36,9 +49,9 @@ export function pieces([west, south, east, north]: Area, zoom: number): number {
 }
 
 /** As much detail as fits: a very long ride gets a coarser map, instead of hundreds of megabytes */
-export function zoomFor(area: Area): { minZoom: number; maxZoom: number } {
+export function zoomFor(area: Area, chosen = false): { minZoom: number; maxZoom: number } {
   let maxZoom = CLOSEST;
   const total = (to: number) => Array.from({ length: to - FURTHEST + 1 }, (_, at) => pieces(area, FURTHEST + at)).reduce((sum, one) => sum + one, 0);
-  while (maxZoom > FURTHEST && total(maxZoom) > MOST) maxZoom--;
+  while (maxZoom > FURTHEST && total(maxZoom) > (chosen ? MOST_CHOSEN : MOST)) maxZoom--;
   return { minZoom: FURTHEST, maxZoom };
 }

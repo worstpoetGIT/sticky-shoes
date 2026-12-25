@@ -2,7 +2,8 @@
 //!
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "stress" | "workouts" |
 //! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app" |
-//! "faces" | "show_face" | "music" | "course", ...}`, and `trip_...` for a session that the phone records.
+//! "faces" | "show_face" | "music" | "course" | "maps" | "send_map" |
+//! "remove_map", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -17,7 +18,8 @@ use crate::course::Course;
 use crate::goals::Goal;
 use crate::health::{Person, Sample};
 use crate::music::Playing;
-use crate::session::{Config, Event, Failure, Output, Session, new_device_id};
+use crate::apps::Upload;
+use crate::session::{Config, Event, Failure, NewMap, Output, Session, Wish, new_device_id};
 use crate::sleep::Night;
 use crate::trip::{Fix, Trip};
 use crate::workouts::Workout;
@@ -156,6 +158,18 @@ fn call(request: &[u8]) -> Value {
             let course = Course::new(request["name"].as_str().unwrap_or_default(), &pairs("line"), &pairs("heights"));
             course.map_or_else(|| error("not a route"), |course| output(session.send_course(course)))
         }
+        // Numbers of maps are too large for JavaScript, so they travel as text
+        "maps" | "send_map" | "remove_map" => {
+            let id = request["id"].as_str().and_then(|id| id.parse::<u64>().ok());
+            let file = || Upload::open(request["path"].as_str()?).ok();
+            let wish = match action {
+                "maps" => Some(Wish::Look),
+                "remove_map" => id.map(Wish::Remove),
+                _ => id.zip(file()).and_then(|(id, file)| NewMap::new(id, file)).map(|map| Wish::Bring(Box::new(map))),
+            };
+            let country = request["country"].as_str().filter(|country| country.len() == 2).unwrap_or("IE");
+            wish.map_or_else(|| error("not a map"), |wish| output(session.maps(wish, country)))
+        }
         "faces" => output(session.faces()),
         "listen" => {
             let site = number("site").and_then(|site| u8::try_from(site).ok());
@@ -250,6 +264,11 @@ fn event(event: &Event) -> Value {
                 .map(|app| json!({ "package": app.package, "name": app.name, "version": app.version })).collect::<Vec<_>>(),
         }),
         Event::AppsDone { problem } => json!({ "is": "apps_done", "problem": problem }),
+        Event::Maps(maps) => json!({
+            "is": "maps",
+            "maps": maps.iter().map(|map| json!({ "id": map.id.to_string(), "version": map.version })).collect::<Vec<_>>(),
+        }),
+        Event::MapsDone { problem } => json!({ "is": "maps_done", "problem": problem }),
         Event::CourseDone { sure, problem } => json!({ "is": "course_done", "sure": sure, "problem": problem }),
         Event::Faces(faces) => json!({
             "is": "faces",

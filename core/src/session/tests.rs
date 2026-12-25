@@ -52,6 +52,11 @@ struct Watch {
     installer: Installer,
     /// Its words on a route: when it is offered, and once it is there. `None`: silence.
     courses: [Option<u32>; 2],
+    /// The maps on it, what it says to a new one, and how often it is asked before it lists that one
+    maps: Vec<crate::maps::OnWatch>,
+    map_word: u8,
+    map_slow: usize,
+    map_coming: Option<u64>,
     apps: Vec<(String, String)>,
     /// The face it shows, and whether it lets go of it
     face: String,
@@ -92,6 +97,37 @@ impl Watch {
             return Vec::new();
         }
         let answer = self.answer(packet.service, packet.command, &request);
+        if request.value(0x04) == Some(b"in.huawei.mapkit") {
+            if request.int(0x01) == Some(3) {
+                return Vec::new();
+            }
+            let data = request.value(0x07).unwrap();
+            let body = Tlv::parse(&data[1..]).unwrap();
+            let word = match data[0] {
+                3 => {
+                    if let Some(id) = self.map_coming {
+                        if self.map_slow == 0 {
+                            self.maps.push(crate::maps::OnWatch { id, version: 26_122_508 });
+                            self.map_coming = None;
+                        } else {
+                            self.map_slow -= 1;
+                        }
+                    }
+                    Some(crate::maps::tests::maps(&self.maps))
+                }
+                4 => Some(crate::maps::tests::said(4, Tlv::new().with(0x0C, [self.map_word]))),
+                5 => {
+                    let id = body.nested(0x90).unwrap().nested(0x91).unwrap().int(0x09).unwrap();
+                    self.maps.retain(|map| map.id != id);
+                    let one = Tlv::new().with(0x09, id.to_be_bytes()).with(0x12, [0]).serialize();
+                    Some(crate::maps::tests::said(5, Tlv::new().with(0x90, Tlv::new().with(0x91, one).serialize())))
+                }
+                _ => self.told.is_empty().then(|| crate::maps::tests::said(7, Tlv::new())),
+            };
+            self.told.push(request.clone());
+            let word = word.map(|word| self.say(0x34, 0x01, word)).unwrap_or_default();
+            return [self.say(packet.service, packet.command, answer), word].concat();
+        }
         if request.value(0x04) == Some(b"in.huawei.fitness") && request.int(0x01) == Some(3) {
             return Vec::new(); // our word that something has arrived
         }
@@ -136,6 +172,13 @@ impl Watch {
             (0x28, 0x02) if self.installer == Installer::Full => {
                 self.say(0x28, 0x02, Tlv::new().with(0x7F, 140_009u32.to_be_bytes()))
             }
+            (0x28, 0x02) if request.value(0x09) == Some(b"in.huawei.mapkit") => {
+                let name = String::from_utf8(request.value(0x01).unwrap().to_vec()).unwrap();
+                self.map_coming = name.strip_suffix(".bin").unwrap().parse().ok();
+                self.upload_size = request.int(0x02).unwrap() as usize;
+                [self.say(0x28, 0x02, ok), self.say(0x28, 0x03, Tlv::new().with(0x01, [4]))].concat()
+            }
+            (0x28, 0x07) if self.map_coming.is_some() => Vec::new(),
             (0x28, 0x02) if request.value(0x01) == Some(b"byte.bin") => {
                 assert_eq!((request.value(0x03), request.value(0x09)), (Some(&[7][..]), Some(&b"in.huawei.fitness"[..])));
                 self.upload_size = request.int(0x02).unwrap() as usize;
@@ -218,6 +261,7 @@ impl Watch {
                 bits[154 / 8] |= 1 << (154 % 8);
                 bits.resize(40, 0);
                 bits[70 / 8] |= 1 << (70 % 8);
+                bits[201 / 8] |= 1 << (201 % 8);
                 bits[216 / 8] |= 1 << (216 % 8);
                 Tlv::new().with(0x01, bits)
             }
@@ -901,4 +945,58 @@ fn a_watch_without_room_for_a_route_says_so() {
     let (mut session, _) = connected();
     session.support.courses = false;
     assert!(matches!(session.send_course(crate::course::tests::square()).events[..], [Event::CourseDone { problem: Some(_), .. }]));
+}
+
+fn dublin() -> Wish {
+    Wish::Bring(Box::new(NewMap::new(crate::maps::OURS + 5, crate::apps::Upload::new(crate::maps::tests::file())).unwrap()))
+}
+
+#[test]
+fn a_map_comes_to_the_watch_and_goes_again() {
+    let there = crate::maps::OnWatch { id: crate::maps::OURS + 5, version: 26_122_508 };
+    for (plain, slow) in [(false, 0), (true, 2)] {
+        let (mut session, mut watch) = connected();
+        (watch.plain, watch.map_slow) = (plain, slow);
+        let out = session.maps(dublin(), "IE");
+        let mut events = run(&mut session, &mut watch, out);
+        for _ in 0..=slow {
+            let out = session.timed_out();
+            events.extend(run(&mut session, &mut watch, out));
+        }
+        assert_eq!(events[events.len() - 2..], [Event::Maps(vec![there]), Event::MapsDone { problem: None }]);
+        assert_eq!(watch.upload, crate::maps::tests::file());
+        // The same again is not sent a second time
+        let out = session.maps(dublin(), "IE");
+        assert!(!run(&mut session, &mut watch, out).iter().any(|event| matches!(event, Event::AppProgress { .. })));
+        let out = session.maps(Wish::Remove(there.id), "IE");
+        assert!(run(&mut session, &mut watch, out).ends_with(&[Event::Maps(Vec::new()), Event::MapsDone { problem: None }]));
+        let out = session.sync(6000, 9000);
+        assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
+    }
+}
+
+#[test]
+fn says_why_a_map_is_not_there() {
+    let problem = |events: &[Event]| match events.last() {
+        Some(Event::MapsDone { problem: Some(problem) }) => problem.clone(),
+        _ => panic!("{events:?}"),
+    };
+    let (mut session, mut watch) = connected();
+    watch.map_word = 1;
+    let out = session.maps(dublin(), "IE");
+    assert!(problem(&run(&mut session, &mut watch, out)).contains("space"));
+    // It has all of it, but never lists it
+    let (mut session, mut watch) = connected();
+    watch.map_slow = 99;
+    let out = session.maps(dublin(), "IE");
+    let mut events = run(&mut session, &mut watch, out);
+    for _ in 0..5 {
+        let out = session.timed_out();
+        events.extend(run(&mut session, &mut watch, out));
+    }
+    assert!(problem(&events).contains("does not list"));
+    let (mut session, _) = connected();
+    session.maps(Wish::Look, "IE");
+    assert!(problem(&session.timed_out().events).contains("stopped answering"));
+    assert!(NewMap::new(7, crate::apps::Upload::new(crate::maps::tests::file())).is_none(), "a number of Huawei's");
 }

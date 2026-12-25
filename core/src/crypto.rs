@@ -23,6 +23,11 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
     Sha256::digest(data).into()
 }
 
+/// Of something that comes in parts
+pub fn sha256_of(parts: impl Iterator<Item = Vec<u8>>) -> [u8; 32] {
+    parts.fold(Sha256::new(), |sum, part| sum.chain_update(part)).finalize().into()
+}
+
 fn mac(key: &[u8], message: &[u8]) -> Hmac<Sha256> {
     let mut mac = <Hmac<Sha256> as hmac::KeyInit>::new_from_slice(key).expect("HMAC takes any key length");
     mac.update(message);

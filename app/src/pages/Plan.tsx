@@ -4,7 +4,7 @@ import { ACTIVITIES } from '../activities';
 import { feel } from '../haptics';
 import { findWay, search, whereIAm, type Place, type Plan as Planned, type Way } from '../places';
 import { areaOf } from '../area';
-import { saveMap, useSavedMap } from '../offline';
+import { saveMap, useMaps } from '../offline';
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
 import { color } from '../theme';
@@ -116,7 +116,8 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
   const [busy, setBusy] = useState(false);
   const { name } = ACTIVITIES[type];
   const paired = useWatch().syncedAt !== null;
-  const map = useSavedMap();
+  const { kept, going } = useMaps();
+  const area = useMemo(() => plan && areaOf(plan.line).join(), [plan]);
 
   const locate = () => whereIAm().then(setFrom, (error: Error) => setProblem(error.message));
   useEffect(() => void locate(), []);
@@ -161,13 +162,14 @@ export function Plan({ type, open, close }: { type: string; open: Open; close: (
         </Grid>
       )}
       {plan?.way === 'loop' && plan.same_way_back && <Note>There is no other good way back, so it goes back the same way.</Note>}
-      {plan && map?.area === areaOf(plan.line).join() && (
+      {area && going[area] && (
         <Note>
-          {map.failed
+          {going[area].failed
             ? 'The map could not be saved. Without internet you will see the route, but not the streets.'
-            : map.percent < 100 ? `Saving the map for offline, ${map.percent}%` : 'The map of this route is on your phone, also without internet.'}
+            : `Saving the map for offline, ${going[area].percent}%`}
         </Note>
       )}
+      {area && !going[area] && kept.some((one) => one.area === area) && <Note>The map of this route is on your phone, also without internet.</Note>}
       {plan && paired && <ToWatch plan={plan} name={name} />}
       {plan && <Button strong={!paired} title={paired ? 'Start on this phone' : `Start ${name.toLowerCase()}`} onPress={() => start(plan)} />}
       <Button title="Start without a route" onPress={() => start()} />

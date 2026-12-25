@@ -13,6 +13,7 @@ pub mod goals;
 pub mod health;
 pub mod hichain;
 pub mod link;
+pub mod maps;
 pub mod moods;
 pub mod music;
 pub mod packet;

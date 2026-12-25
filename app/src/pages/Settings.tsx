@@ -74,6 +74,10 @@ export function Settings({ open }: { open: Open }) {
         <Tile title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
         <Tile title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
       </Grid>
+      <Section>MAPS</Section>
+      <Grid>
+        <Tile title="Offline maps" value="Any place in the world" onPress={() => open('maps')} />
+      </Grid>
       <Section>APP</Section>
       <Grid>
         <Tile title="Export my data" onPress={() => void save()} />

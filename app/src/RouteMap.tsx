@@ -23,7 +23,7 @@ export function RouteMap({ planned, done = [], here, follow = false, height }: {
   follow?: boolean;
   height: number;
 }) {
-  const style = useMapStyle();
+  const style = useMapStyle(planned.length ? planned : here ? [here] : []);
   const camera = useRef<CameraRef>(null);
   const [ready, setReady] = useState(false);
   const [free, setFree] = useState(false);
