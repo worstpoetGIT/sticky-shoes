@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { dayStart } from '../calc';
-import { saveLifts, useData } from '../data';
+import { dayStart, isGymDay } from '../calc';
+import { saveLifts, skipGym, useData } from '../data';
 import { aimOn, planOn, planText, progress } from '../gym';
 import { feel } from '../haptics';
 import { against, bestOf, doneBefore, findExercise, lastTime, setsOf, setText, volumeOf, type LiftSet } from '../lifts';
@@ -66,7 +66,9 @@ export function Lifts({ day: given, open, close }: { day?: string; open: Open; c
   const how = last && against(own, last.sets);
   const found = findExercise(exercise, lifts, exercise ? 6 : 8);
   const typed = exercise.trim();
-  const earlier = lifts.filter((one) => one.day !== day).sort((a, b) => (a.day < b.day ? 1 : -1));
+  const { gymOff = [] } = settings;
+  const off = gymOff.includes(day);
+  const earlier = [...lifts, ...gymOff.filter((id) => id < today && !lifts.some((one) => one.day === id)).map((id) => ({ day: id, sets: [] as LiftSet[] }))].filter((one) => one.day !== day).sort((a, b) => (a.day < b.day ? 1 : -1));
 
   return (
     <>
@@ -129,6 +131,8 @@ export function Lifts({ day: given, open, close }: { day?: string; open: Open; c
         </>
       ) : (
         <>
+          {off && <Note>Not today. This counts as a normal day, with the goals of one.</Note>}
+          {off && day === today && <Button title="I go to the gym after all" onPress={() => skipGym(day, false)} />}
           {plan.each.length > 0 && (
             <>
               <Section>{day === today ? 'YOUR PLAN FOR TODAY' : 'THE PLAN'}</Section>
@@ -147,6 +151,7 @@ export function Lifts({ day: given, open, close }: { day?: string; open: Open; c
               </Grid>
             </>
           )}
+          {day === today && isGymDay(day, settings) && !sets.length && <Button title="Not today" onPress={() => skipGym(day)} />}
           {besides.length > 0 && (
             <Grid>
               {besides.map((name) => (
@@ -171,7 +176,7 @@ export function Lifts({ day: given, open, close }: { day?: string; open: Open; c
               <Section>EARLIER</Section>
               <Grid>
                 {earlier.slice(0, 30).map((one) => (
-                  <Tile key={one.day} title={longDate(dayStart(one.day))} value={`${inSets(one.sets.length)}, ${number(volumeOf(one.sets))} kg together`} onPress={() => open('lifts', one.day)} />
+                  <Tile key={one.day} title={longDate(dayStart(one.day))} value={one.sets.length ? `${inSets(one.sets.length)}, ${number(volumeOf(one.sets))} kg together` : 'Not today: a normal day'} onPress={() => open('lifts', one.day)} />
                 ))}
               </Grid>
             </>
@@ -197,6 +202,7 @@ export function LiftsCard({ open }: { open: Open }) {
       ) : (
         <Text style={styles.small}>Your sets, next to those of the last time</Text>
       )}
+      {settings.gymOff?.includes(today) && <Text style={styles.small}>Gym: not today</Text>}
       {plan.each.length > 0 && <Text style={[styles.small, { color: plan.done === plan.each.length ? color.green : color.violet }]}>Plan today: {plan.done} of {plan.each.length} done</Text>}
       <Button strong small title="+ Log sets" onPress={() => open('lifts')} />
     </Touch>

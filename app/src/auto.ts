@@ -1,8 +1,9 @@
 // Syncing without a tap: when the app opens, when it closes, and about every 20 minutes in between
 import { AppState } from 'react-native';
 import { cancelWake, maySleep, onWake, stayAwake, wakeIn } from './core';
-import { onWater, reload } from './data';
-import { noted } from './db';
+import { dayId, wearerOf } from './calc';
+import { getData, onData, onWater, reload, todaysGoals } from './data';
+import { note, noted } from './db';
 import { log } from './log';
 import './notices';
 import { check, onDrink, take } from './widgets';
@@ -29,6 +30,11 @@ const BACK = 30;
 let tries = 0;
 const comeBack = () => (tries++ ? Math.min(EVERY, BACK * 2 ** (tries - 2)) : 1);
 
+/** Tapping + and − again and again is one change for the watch */
+const CHANGING = 3000;
+/** What the watch has to know: the goals of today, and height, weight and age */
+const forWatch = () => JSON.stringify([dayId(new Date()), todaysGoals(), wearerOf(getData().settings.profile, new Date().getFullYear())]);
+
 const open = () => AppState.currentState === 'active';
 
 /** `server`: the watch has just been heard */
@@ -36,7 +42,7 @@ type What = 'all' | 'water' | 'server';
 let going: Promise<void> | null = null;
 let signedIn = false;
 /** Something came up during a sync that may have been past it already */
-let again: { why: string; what: What } | null = null;
+let again: { why: string; what: What; long?: boolean } | null = null;
 
 /** One at a time: closing the app during a sync only makes sure that it can finish */
 function auto(why: string, what: What = 'all', long = false) {
@@ -47,7 +53,7 @@ function auto(why: string, what: What = 'all', long = false) {
       going = null;
       const next = again;
       again = null;
-      if (next && signedIn) auto(next.why, next.what);
+      if (next && signedIn) auto(next.why, next.what, next.long);
       else void maySleep().catch(() => {});
     });
 }
@@ -56,17 +62,20 @@ async function everything(why: string, what: What, long: boolean) {
   reload(); // the day may have changed
   take();
   check();
-  if (what === 'all' && !long && isFresh()) what = 'water';
+  if (what === 'all' && !long && isFresh() && noted('for_watch') === forWatch()) what = 'water';
   // With a connection water has gone to the watch already, see pushWater
   const watch = what === 'all' || (what === 'water' && !isLinked());
   log(`Syncing by itself: ${why}${watch ? '' : ', nothing to do on the watch'}`);
   const enough = setTimeout(() => !open() && !isErrand() && !isLinked() && release(), LONGEST);
   try {
     const part = what === 'all' ? 'all' : 'water';
-    if (watch && !(await syncQuietly(part)) && open()) {
+    const telling = forWatch();
+    let told = watch && (await syncQuietly(part));
+    if (watch && !told && open()) {
       await new Promise((done) => setTimeout(done, RETRY));
-      await syncQuietly(part);
+      told = await syncQuietly(part);
     }
+    if (told && part === 'all') note('for_watch', telling);
     await sync();
     // The widget has a few seconds to draw a new drink while iOS still lets the app run
     if (!open() && what === 'server') await new Promise((done) => setTimeout(done, 6000));
@@ -108,6 +117,21 @@ export function syncByItself() {
       else auto(why, 'water');
     }, TAPPING);
   };
+  let changing: ReturnType<typeof setTimeout> | undefined;
+  let tried = noted('for_watch') ?? forWatch();
+  const changes = onData(() => {
+    if (!noted('watch') || forWatch() === tried) return;
+    // A tap on a notification wakes the app only for a moment
+    void stayAwake().catch(() => {});
+    clearTimeout(changing);
+    changing = setTimeout(() => {
+      tried = forWatch();
+      if (noted('for_watch') === tried) return going ? undefined : void maySleep().catch(() => {});
+      const why = 'new goals or a new weight for the watch';
+      if (going) again = { why, what: 'all', long: true };
+      else auto(why, 'all', true);
+    }, CHANGING);
+  });
   const drinks = onDrink(() => water('water from the widget'));
   onWater(() => water('water in the app'));
   // Also when the watch comes back into reach, and then it may have been read a moment ago
@@ -139,6 +163,8 @@ export function syncByItself() {
     watching.remove();
     alarm.remove();
     drinks();
+    changes();
+    clearTimeout(changing);
     clearTimeout(tapping);
     clearTimeout(back);
     onWater(() => {});

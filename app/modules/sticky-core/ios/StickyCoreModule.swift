@@ -85,6 +85,9 @@ public class StickyCoreModule: Module {
     AsyncFunction("noticesAllow") { (promise: Promise) in Ringer.allow { promise.resolve($0) } }
     AsyncFunction("noticesPlan") { (list: [PlannedNotice]) in try await Notices.shared.plan(list) }
     /// The page of the notification that was tapped, once
+    /// Gym days with a tap on "Not today" that the app has not saved yet
+    Function("noticesSkipped") { () -> [String] in Notices.shared.skipped }
+    Function("noticesSaved") { (days: [String]) in Notices.shared.skipped.removeAll { days.contains($0) } }
     Function("noticeTapped") { () -> String? in Notices.shared.take() }
     View(DockView.self) {
       Events("onChoose")

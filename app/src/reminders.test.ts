@@ -36,6 +36,7 @@ test('the gym tells what is still to do, and is quiet once it is done', () => {
   assert.equal(noticesOf(data(plan, { lifts: [{ day: '2026-12-25', sets: [set('Bench press')] }] }), at(6))[0].body, 'Chest and legs. Squat');
   assert.deepEqual(noticesOf(data(plan, { lifts: [{ day: '2026-12-25', sets: [set('Bench press'), set('Squat')] }] }), at(6)), []);
   assert.deepEqual(noticesOf(data(plan), at(19)), [], 'its time is over');
+  assert.deepEqual(noticesOf(data({ ...plan, gymOff: ['2026-12-25'] }), at(6)), [], 'not today');
 });
 
 test('meals as they were planned, until they are eaten', () => {

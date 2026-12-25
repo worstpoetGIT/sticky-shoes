@@ -1,5 +1,5 @@
 // Which notifications come in the next days, from what was planned. Sums only, so that it can be tested without a phone.
-import { dayStart, moveDay } from './calc.ts';
+import { dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data } from './data';
 import { together } from './foods.ts';
 import { aimOn, planOn, progress } from './gym.ts';
@@ -54,7 +54,7 @@ export function noticesOf(data: Data, now: number): Notice[] {
 
     if (week === 1) say('receipt', 'Your Workout Receipt', 'See how your last week went.');
     if (ahead >= DAYS) continue;
-    if (settings.gymDays.includes(week)) {
+    if (isGymDay(day, settings)) {
       const plan = progress(planOn(day, settings), lifts.find((one) => one.day === day)?.sets ?? []);
       const been = activity.some((item) => item.day === day && item.type === 'strength');
       const open = plan.each.filter((one) => !one.done).map(({ name }) => name);

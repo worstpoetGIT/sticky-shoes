@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
-import { dayStart, average, dayId } from '../calc';
+import { isGymDay, average, dayId } from '../calc';
 import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData } from '../data';
 import { proteinGoal, together } from '../foods';
 import { Battery } from '../icons';
@@ -91,7 +91,7 @@ function TargetCard({ open }: { open: Open }) {
   if (!plan || typeof plan === 'string') return null;
   const { eaten } = balance(data);
   const { burn, eat } = dayOf(plan, data);
-  const gym = plan.gym && data.settings.gymDays.includes(dayStart(data.today).getDay());
+  const gym = plan.gym && isGymDay(data.today, data.settings);
   const over = eaten > eat;
   return (
     <Touch name="Target weight" radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>

@@ -1,5 +1,5 @@
 // Goals out of one's own days. Sums only, so that it can be tested without a phone.
-import { dayStart, lastDays, moveDay, type RingGoals } from './calc.ts';
+import { dayStart, lastDays, moveDay, type RingGoals, isGymDay } from './calc.ts';
 import type { Data } from './data';
 import { apart } from './naps.ts';
 
@@ -39,7 +39,7 @@ export function learned({ today, days, sleep, settings }: Data): Learned {
 
   const goalsOf = (kind: 'normal' | 'gym'): RingGoals => {
     const old = settings.goals[kind];
-    const own = known.filter((id) => settings.gymDays.includes(dayStart(id).getDay()) === (kind === 'gym'));
+    const own = known.filter((id) => isGymDay(id, settings) === (kind === 'gym'));
     if (own.length < OF_A_KIND) return old;
     const one = (name: keyof RingGoals) => {
       const { of, step, least, most } = LIMITS[name];

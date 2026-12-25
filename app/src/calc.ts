@@ -113,8 +113,12 @@ export function laps(part: number) {
 /** A day from before any goal was set has none of its own */
 export const hasGoals = (goals?: RingGoals) => !!goals && Object.values(goals).some((goal) => goal > 0);
 
-export const goalsFor = (day: string, goals: { normal: RingGoals; gym: RingGoals }, gymDays: number[]) =>
-  gymDays.includes(dayStart(day).getDay()) ? goals.gym : goals.normal;
+/** `gymOff`: the days on which it was "not today" */
+export type GymWeek = { gymDays: number[]; gymOff?: string[] };
+export const isGymDay = (day: string, { gymDays, gymOff }: GymWeek) => gymDays.includes(dayStart(day).getDay()) && !gymOff?.includes(day);
+
+export const goalsFor = (day: string, settings: GymWeek & { goals: { normal: RingGoals; gym: RingGoals } }) =>
+  isGymDay(day, settings) ? settings.goals.gym : settings.goals.normal;
 
 /** Seconds since 1970, without the pauses */
 export type Span = [number, number];

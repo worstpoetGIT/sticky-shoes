@@ -7,7 +7,7 @@ const part = (value: number | null | undefined, goal: number) => (value && goal 
 
 export function shownOf({ today, days, sleep, water, settings }: Data) {
   const day = days[today];
-  const goals = goalsFor(today, settings.goals, settings.gymDays);
+  const goals = goalsFor(today, settings);
   const nights = apart(sleep.filter((night) => night.day === today)).nights;
   const longest = nights.reduce<(typeof nights)[number] | null>((a, b) => (a && a.asleep >= b.asleep ? a : b), null);
   return {

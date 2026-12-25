@@ -1,5 +1,5 @@
 // What to do on gym days. Sums only, so that it can be tested without a phone.
-import { dayStart } from './calc.ts';
+import { dayStart, isGymDay, type GymWeek } from './calc.ts';
 import { setsOf, type LiftSet } from './lifts.ts';
 
 /** `pictures`: the files of one's own pictures and GIFs, only on this phone */
@@ -9,15 +9,11 @@ export type GymPlan = Record<string, Planned[]>;
 export type GymAims = Record<string, string>;
 
 /** Nothing on a day that is not a gym day */
-export const planOn = (day: string, { gymDays, gymPlan }: { gymDays: number[]; gymPlan?: GymPlan }): Planned[] => {
-  const week = dayStart(day).getDay();
-  return gymDays.includes(week) ? (gymPlan?.[week] ?? []) : [];
-};
+export const planOn = (day: string, settings: GymWeek & { gymPlan?: GymPlan }): Planned[] =>
+  (isGymDay(day, settings) && settings.gymPlan?.[dayStart(day).getDay()]) || [];
 
-export const aimOn = (day: string, { gymDays, gymAims }: { gymDays: number[]; gymAims?: GymAims }): string => {
-  const week = dayStart(day).getDay();
-  return gymDays.includes(week) ? (gymAims?.[week] ?? '') : '';
-};
+export const aimOn = (day: string, settings: GymWeek & { gymAims?: GymAims }): string =>
+  (isGymDay(day, settings) && settings.gymAims?.[dayStart(day).getDay()]) || '';
 
 export const planText = ({ sets, reps, kg }: Pick<Planned, 'sets' | 'reps' | 'kg'>) => `${sets} × ${reps}${kg ? ` · ${kg} kg` : ''}`;
 

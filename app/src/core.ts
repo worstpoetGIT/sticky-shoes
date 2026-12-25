@@ -205,6 +205,8 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   noticesAllow(): Promise<boolean>;
   noticesPlan(list: PlannedNotice[]): Promise<void>;
   noticeTapped(): string | null;
+  noticesSkipped(): string[];
+  noticesSaved(days: string[]): void;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
 export const NativeDock = requireNativeView<ViewProps & { selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }>('StickyCore');
@@ -282,6 +284,9 @@ export const notices = {
   allow: () => native.noticesAllow(),
   /** Takes the place of all that were planned before */
   plan: (list: PlannedNotice[]) => native.noticesPlan(list),
+  /** Gym days with a tap on "Not today". Off the list only once they are saved. */
+  skipped: () => native.noticesSkipped(),
+  saved: (days: string[]) => native.noticesSaved(days),
   /** What the notification that was tapped is about, once */
   tapped: () => native.noticeTapped(),
 };

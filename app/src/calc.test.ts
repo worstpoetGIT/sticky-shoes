@@ -32,8 +32,9 @@ test('calories only count when they fit the total of the watch', () => {
 
 test('goals, resting calories and averages', () => {
   const [normal, gym] = [300, 600].map((move) => ({ move, exercise: 0, stand: 0, steps: 0 }));
-  assert.equal(goalsFor('2026-12-25', { normal, gym }, [5, 6, 0]).move, 600); // a Friday
-  assert.equal(goalsFor('2026-12-24', { normal, gym }, [5, 6, 0]).move, 300);
+  assert.equal(goalsFor('2026-12-25', { goals: { normal, gym }, gymDays: [5, 6, 0] }).move, 600); // a Friday
+  assert.equal(goalsFor('2026-12-25', { goals: { normal, gym }, gymDays: [5], gymOff: ['2026-12-25'] }).move, 300, 'not today');
+  assert.equal(goalsFor('2026-12-24', { goals: { normal, gym }, gymDays: [5, 6, 0] }).move, 300);
   assert.equal(restingCalories({ born: 1996, height: 180, weight: 80, sex: 'male' }, 2026), 1780);
   assert.equal(restingCalories({ born: 0, height: 180, weight: 80, sex: 'male' }, 2026), null);
   assert.equal(average([10, null, 20]), 15);

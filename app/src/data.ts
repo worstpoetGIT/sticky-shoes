@@ -79,6 +79,8 @@ export type Activity = {
 export type Settings = {
   goals: { normal: RingGoals; gym: RingGoals };
   gymDays: number[];
+  /** Gym days on which it was "not today": they count as normal days */
+  gymOff?: string[];
   /** What to do on each of them, by the day of the week, 0 is Sunday */
   gymPlan?: GymPlan;
   gymAims?: GymAims;
@@ -245,7 +247,7 @@ export function saveSettings(change: Partial<Settings>) {
   // Today is judged by the new goals; the days before keep theirs
   const today = data.days[data.today];
   if (today) {
-    const goals = goalsFor(data.today, settings.goals, settings.gymDays);
+    const goals = goalsFor(data.today, settings);
     write('day', data.today, JSON.stringify({ ...today, goals }));
   }
   reload();
@@ -254,12 +256,17 @@ export function saveSettings(change: Partial<Settings>) {
 
 /** What the scales say, once a day. 0 takes it off again. */
 export function saveWeight(kilos: number, day = data.today) {
-  const { weights: old, profile } = data.settings;
+  const { weights: old, profile, target } = data.settings;
   const weights = { ...old };
   if (kilos > 0) weights[day] = kilos;
   else delete weights[day];
   const newest = Object.keys(weights).sort().at(-1);
-  saveSettings({ weights, ...(newest && { profile: { ...profile, weight: weights[newest] } }) });
+  saveSettings({
+    weights,
+    ...(newest && { profile: { ...profile, weight: weights[newest] } }),
+    // A target from before build 21 begins with the first weighing after it
+    ...(target.weight && !target.since && profile.weight && { target: { ...target, since: data.today, from: profile.weight } }),
+  });
 }
 
 /** New goals out of the last weeks: the first as soon as there are enough days, and then every Monday */
@@ -302,7 +309,7 @@ export function saveDay(
   const scale = Number(noted('calorie_scale')) || null;
   const calories = scale && counted.calories !== null ? Math.round(counted.calories * scale) : null;
   const own = data.days[day]?.goals;
-  const goals = own && hasGoals(own) ? own : goalsFor(day, settings.goals, settings.gymDays);
+  const goals = own && hasGoals(own) ? own : goalsFor(day, settings);
   const { stress, moods } = data.days[day] ?? {};
   const kept = data.days[day]?.corrected && byHand(data.days[day]);
   write('minutes', day, JSON.stringify(minutes));
@@ -338,7 +345,7 @@ export function correctDay(day: string, numbers: Partial<Numbers>, goals: Partia
   if (day >= today) return;
   const old: Day = data.days[day] ?? {
     steps: null, calories: null, distance: null, exercise: null, stand: null,
-    goals: goalsFor(day, settings.goals, settings.gymDays), full: true,
+    goals: goalsFor(day, settings), full: true,
   };
   const next = { ...old, ...numbers, goals: { ...old.goals, ...goals } };
   save('day', day, { ...next, ...byHand(next) } satisfies Day);
@@ -355,7 +362,7 @@ function saveMoments<T extends [number, ...unknown[]]>(what: 'stress' | 'moods',
   for (const [day, fresh] of Object.entries(found)) {
     const old: Day = data.days[day] ?? {
       steps: null, calories: null, distance: null, exercise: null, stand: null,
-      goals: goalsFor(day, settings.goals, settings.gymDays), full: false,
+      goals: goalsFor(day, settings), full: false,
     };
     const all = [...new Map([...((old[what] ?? []) as unknown as T[]), ...fresh].map((one) => [one[0], one])).values()].sort((a, b) => a[0] - b[0]);
     if (JSON.stringify(all) !== JSON.stringify(old[what])) write('day', day, JSON.stringify({ ...old, [what]: all }));
@@ -526,13 +533,26 @@ export function saveDrinks(drinks: Drink[]) {
   changed();
 }
 
+/** "Not today", or after all. The goals of that day change with it. */
+export function skipGym(day: string, off = true) {
+  const { gymOff = [] } = data.settings;
+  if (gymOff.includes(day) === off) return;
+  saveSettings({ gymOff: off ? [...gymOff, day].sort() : gymOff.filter((other) => other !== day) });
+  // Tapped after midnight, it is still about the day before
+  const old = data.days[day];
+  if (!old || day === data.today) return;
+  write('day', day, JSON.stringify({ ...old, goals: goalsFor(day, data.settings) }));
+  reload();
+  changed();
+}
+
 /** Without naps, which are no part of the night */
 export const sleepOf = ({ sleep }: Data, day: string) => apart(sleep.filter((night) => night.day === day)).nights;
 export const napsOf = ({ sleep }: Data, day: string) => joined(apart(sleep.filter((night) => night.day === day)).naps);
 /** The average in these seconds, from the readings of every minute */
 export const heartIn = (day: string, start: number, end: number) => heartBetween(day, start, end)?.average ?? null;
 
-export const todaysGoals = () => goalsFor(data.today, data.settings.goals, data.settings.gymDays);
+export const todaysGoals = () => goalsFor(data.today, data.settings);
 
 /** Food against what was burned so far today. Burned is null until the profile is filled in. `measured`: from the scales, not a formula. */
 export function balance(all: Data) {
