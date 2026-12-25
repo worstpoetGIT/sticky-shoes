@@ -1,11 +1,11 @@
 // The fields of Goals and Settings, which someone new also gets one after the other
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { Profile, RingGoals } from '../calc';
+import { dayStart, type Profile, type RingGoals } from '../calc';
 import { useData, type Settings } from '../data';
 import { color } from '../theme';
 import { Card, Choice, Fact, Grid, Label, Note, NumberField, Touch } from '../ui';
-import { PACES, planOf } from '../weight';
+import { MONTHS, monthsOf, planOf, type Plan } from '../weight';
 import { number } from './Today';
 
 export type Edit = { settings: Settings; change: (change: Partial<Settings>) => void };
@@ -13,7 +13,7 @@ export type Edit = { settings: Settings; change: (change: Partial<Settings>) => 
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 const NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BOTTLES = ['250', '500', '750', '1000'] as const;
-const SPEEDS = PACES.map(String);
+const LONG = MONTHS.map(String);
 const SEXES = ['Female', 'Male'] as const;
 
 const RING_GOALS: { key: keyof RingGoals; name: string; unit: string; step: number; most: number; tint: string }[] = [
@@ -125,31 +125,31 @@ export function TargetWeight({ settings, change }: Edit) {
       <Grid>
         <Card>
           <Label>Target, kg</Label>
-          <NumberField decimal value={target.weight} most={400} onDone={(weight) => change({ target: { ...target, weight } })} />
+          <NumberField decimal value={target.weight} most={400} onDone={(weight) => change({ target: { weight, months: monthsOf(target) } })} />
         </Card>
         <Card>
-          <Label>Kilos a week</Label>
-          <Choice options={SPEEDS} chosen={String(target.pace)} onChoose={(pace) => change({ target: { ...target, pace: Number(pace) } })} />
+          <Label>In how many months</Label>
+          <Choice options={LONG} chosen={String(monthsOf(target))} onChoose={(months) => change({ target: { weight: target.weight, months: Number(months) } })} />
         </Card>
         {plan && typeof plan !== 'string' && (
           <>
-            <Fact name="Burn a day" tint={color.red} value={number(plan.burn)} unit="kcal" />
-            <Fact name="Of that, moving" tint={color.red} value={number(plan.move)} unit="kcal" />
-            <Fact name="Eat a day" tint={color.orange} value={number(plan.eat)} unit="kcal" />
+            <Fact name="Eat a day" tint={color.orange} value={`≈${number(plan.eat)}`} unit="kcal" />
+            <Fact name="You burn a day" value={`≈${number(plan.burn)}`} unit="kcal" under="as you live now, nothing extra" />
           </>
         )}
       </Grid>
-      {plan && (
-        <Note>
-          {typeof plan === 'string'
-            ? plan
-            : plan.change
-              ? `${Math.abs(plan.change)} kg to ${plan.change < 0 ? 'lose' : 'gain'}, about ${plan.weeks} ${plan.weeks === 1 ? 'week' : 'weeks'} at ${Number(plan.pace.toFixed(2))} kg a week.`
-              : 'You are at your target. This keeps you there.'}
-        </Note>
-      )}
+      {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan)}</Note>}
     </>
   );
+}
+
+const inMonths = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`;
+function inWords({ change, months, longer, low, until }: Plan) {
+  if (!change) return 'You are at your target. This keeps you there.';
+  const kilos = `${Math.abs(change)} kg to ${change < 0 ? 'lose' : 'gain'}`;
+  const why = low ? 'Your own food goal is too little to keep up for months, so this is more than that. ' : longer ? 'Faster would be too hard on you, so it takes longer than you chose. ' : '';
+  if (!months || !until) return `${kilos}. With your own food goal your weight will not go there. Set it to 0 to follow this target.`;
+  return `${why}${kilos} in about ${inMonths(months)}, around ${dayStart(until).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}. One day over or under changes nothing: only the months count.`;
 }
 
 const Year = ({ value, onDone }: { value: number; onDone: (value: number) => void }) => (

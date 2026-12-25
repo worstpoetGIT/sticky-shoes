@@ -89,21 +89,17 @@ function TargetCard({ open }: { open: Open }) {
   const data = useData();
   const plan = planOf(data);
   if (!plan || typeof plan === 'string') return null;
-  const { moving, eaten } = balance(data);
-  const left = plan.move - moving;
-  const part = (name: string, value: number, of: number, tint: string) => (
-    <View>
-      <Text style={[styles.small, { color: tint }]}>{name}</Text>
-      <Text style={styles.part}>{number(value)}<Text style={styles.small}> of {number(of)} kcal</Text></Text>
-    </View>
-  );
+  const { eaten } = balance(data);
+  const over = eaten > plan.eat;
   return (
     <Touch name="Target weight" radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>
       <CardTitle shape="flame" tint={color.green}>Target {data.settings.target.weight} kg</CardTitle>
-      {left > 0 ? part('Still to burn by moving', left, plan.move, color.red) : part('Burned enough by moving ✓', moving, plan.move, color.green)}
-      {part(eaten <= plan.eat ? 'Left to eat' : 'Eaten too much', Math.abs(plan.eat - eaten), plan.eat, color.orange)}
+      <View>
+        <Text style={[styles.small, { color: over ? color.dim : color.orange }]}>{over ? 'Over for today' : 'Left to eat'}</Text>
+        <Text style={styles.part}>{number(Math.abs(plan.eat - eaten))}<Text style={styles.small}>{' '}{over ? `kcal, of ${number(plan.eat)}` : `of ${number(plan.eat)} kcal`}</Text></Text>
+      </View>
       {plan.change !== 0 && (
-        <Text style={styles.small}>{Math.abs(plan.change)} kg to {plan.change < 0 ? 'lose' : 'gain'}, {plan.weeks} {plan.weeks === 1 ? 'week' : 'weeks'}</Text>
+        <Text style={styles.small}>{Math.abs(plan.change)} kg to {plan.change < 0 ? 'lose' : 'gain'}{plan.months ? `, about ${plan.months} ${plan.months === 1 ? 'month' : 'months'}` : ''}</Text>
       )}
     </Touch>
   );

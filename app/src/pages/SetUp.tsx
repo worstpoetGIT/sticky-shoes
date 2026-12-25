@@ -44,7 +44,7 @@ function Permissions() {
 const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
   { title: 'Permissions', about: 'What Sticky Shoes may use on your phone. You can say no, and change it later.', Fields: Permissions },
   { title: 'About you', about: 'To work out what your body burns.', Fields: AboutYou },
-  { title: 'Target weight', about: 'Your weight goal, and how fast. It gives the calories to burn and to eat each day. Leave it at 0 for none.', Fields: TargetWeight },
+  { title: 'Target weight', about: 'Your weight goal, and in how many months. It gives the calories to eat each day. Leave it at 0 for none.', Fields: TargetWeight },
   { title: 'Daily goals', about: 'What your rings and steps count towards on a normal day.', Fields: (edit) => <Rings {...edit} which="normal" /> },
   {
     title: 'Gym days',

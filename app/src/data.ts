@@ -112,7 +112,7 @@ const START: Settings = {
   food: 0,
   bottle: 750,
   profile: { born: 0, height: 0, weight: 0, sex: '' },
-  target: { weight: 0, pace: 0.5 },
+  target: { weight: 0, months: 6 },
 };
 
 /** The sets of a day are kept among the activities, which the server knows, under an id of their own */

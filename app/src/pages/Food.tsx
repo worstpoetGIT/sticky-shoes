@@ -7,7 +7,7 @@ import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
 import { color } from '../theme';
 import { Button, Card, Choice, Fact, Grid, Head, Note, Section, Tile } from '../ui';
-import { planOf } from '../weight';
+import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { EveryDay, TargetWeight } from './forms';
@@ -41,7 +41,7 @@ function FoodGoals() {
       <Note>Leave food at 0 to follow your target weight.</Note>
       <Section>TARGET WEIGHT</Section>
       <TargetWeight {...edit} />
-      <Note>An estimate, in kcal. When your weight changes, change it in Goals under About you, and the numbers follow. With a food goal, moving is worked out from that.</Note>
+      <Note>An estimate, in kcal. When your weight changes, change it in Goals under About you, and the numbers follow. Moving more than now is welcome, but the plan never needs it.</Note>
     </>
   );
 }
@@ -52,8 +52,7 @@ function Log({ open }: { open: Open }) {
   const [slid, setSlid] = useState<string>();
   const { eaten, burned, resting, moving, aDay, measured } = balance(data);
   const left = burned === null ? null : eaten - burned;
-  const plan = planOf(data);
-  const goal = data.settings.food || (plan && typeof plan !== 'string' ? plan.eat : 0);
+  const goal = eatGoal(data);
   const { meals = [], profile } = data.settings;
   // A meal has its own card
   const before = eatenBefore(data.food.filter((item) => !meals.some((meal) => meal.name === item.name)));

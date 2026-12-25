@@ -6,6 +6,7 @@ import { proteinGoal, together, type Eaten } from '../foods';
 import { feel } from '../haptics';
 import { change, everyDay, isPlanned, menuOf, SLOTS, sumOf, type DayMenu, type FoodPlan, type Slot } from '../menu';
 import { color } from '../theme';
+import { eatGoal } from '../weight';
 import { Button, Card, Choice, Fact, Grid, HALF, Head, Note, Section, Tile, Words } from '../ui';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
@@ -85,8 +86,10 @@ export function AddToMenu({ day, slot, close }: { day: number; slot: Slot; close
 
 /** Breakfast, lunch and dinner for every day of the week */
 export function Menu({ open }: { open: Open }) {
-  const { settings, today } = useData();
-  const { foodPlan = {}, food: goal, profile } = settings;
+  const data = useData();
+  const { settings, today } = data;
+  const { foodPlan = {}, profile } = settings;
+  const goal = eatGoal(data);
   const [short, setShort] = useState<(typeof DAYS)[number]>(() => DAYS[(dayStart(today).getDay() + 6) % 7]);
   const day = weekday(short);
   const menu: DayMenu = foodPlan[day] ?? {};
