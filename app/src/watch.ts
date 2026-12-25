@@ -122,7 +122,8 @@ const free = () =>
 
 /** Without a tap, so without buzzing. Only with a watch that was paired before. False when it did not work. */
 export async function syncQuietly(what: 'all' | 'water' = 'all') {
-  if (showsMap()) return true;
+  // With the connection lost it has to come back, map or not
+  if (showsMap() && linked) return true;
   if (!isAccountId(await accountId()) || !(await watchKey())) return true;
   // One that is going may be past the water already
   if (what === 'water') await free();
@@ -247,7 +248,7 @@ function weatherOver() {
 }
 /** The watch asks again and again: every ten minutes is enough */
 function weatherWanted() {
-  if (!linked || state.phase !== 'off' || Date.now() - weatherAt < 10 * 60_000) return;
+  if (!linked || showsMap() || state.phase !== 'off' || Date.now() - weatherAt < 10 * 60_000) return;
   weatherAt = Date.now();
   linked = false;
   quiet = true;
