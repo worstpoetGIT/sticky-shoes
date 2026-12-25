@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ringer } from '../core';
+import { notices } from '../core';
 import { Button, Head, Note, Section, Status } from '../ui';
 import { phoneFound, ringWatch, useWatch } from '../watch';
 
@@ -8,7 +8,7 @@ export function Find({ close }: { close: () => void }) {
   const { phase, message, find, wanted } = useWatch();
   const [allowed, setAllowed] = useState(true);
   const free = phase === 'off';
-  useEffect(() => void ringer.allowed().then(setAllowed, () => {}), []);
+  useEffect(() => void notices.allowed().then((state) => setAllowed(state === 'yes'), () => {}), []);
 
   return (
     <>
@@ -25,7 +25,7 @@ export function Find({ close }: { close: () => void }) {
         On the watch, swipe down and tap the picture of a phone. This iPhone then rings loudly, also in silent mode, until you open
         the app and tap Found, and at most for a minute. It works while the watch is connected, but not after you swiped the app away.
       </Note>
-      {!allowed && <Button title="Also show a notification" onPress={() => void ringer.allow().then(setAllowed, () => {})} />}
+      {!allowed && <Button title="Also show a notification" onPress={() => void notices.allow().then(setAllowed, () => {})} />}
     </>
   );
 }

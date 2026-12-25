@@ -10,6 +10,7 @@ import { color } from '../theme';
 import { Grid, Head, Section, Status, Tile } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
 import { useWeather } from '../weather';
+import { useNoticesAllowed } from './Reminders';
 import type { Open } from '../../App';
 
 const fail = (error: unknown) => {
@@ -22,6 +23,7 @@ export function Settings({ open }: { open: Open }) {
   const watch = useWatch();
   const { alert } = watch;
   const { area } = useWeather();
+  const { allowed: notified } = useNoticesAllowed();
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
@@ -94,6 +96,7 @@ export function Settings({ open }: { open: Open }) {
       </Grid>
       <Section>APP</Section>
       <Grid>
+        <Tile title="Notifications" value={notified === undefined ? '' : notified === 'yes' ? 'On' : 'Off'} onPress={() => open('reminders')} />
         <Tile title="Export my data" onPress={() => void save()} />
       </Grid>
       <Section>ACCOUNT</Section>

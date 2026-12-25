@@ -4,6 +4,7 @@ import { cancelWake, maySleep, onWake, stayAwake, wakeIn } from './core';
 import { onWater, reload } from './data';
 import { noted } from './db';
 import { log } from './log';
+import './notices';
 import { check, onDrink, take } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';

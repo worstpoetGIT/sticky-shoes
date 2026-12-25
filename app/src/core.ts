@@ -175,7 +175,10 @@ type Card = { paused: boolean; clockFrom: number; seconds: number; metres: numbe
 export type Tap = { do: 'pause' | 'resume' | 'stop'; at: number };
 type Address = { name: string; area: string; lat: number; lon: number };
 
-declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void }> {
+/** `page`: what it is about. `time` in seconds since 1970. */
+type PlannedNotice = { id: string; page: string; title: string; body: string; time: number };
+
+declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void; notice: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
@@ -198,8 +201,10 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   musicAllow(): Promise<boolean>;
   ring(): Promise<string>;
   quiet(): Promise<void>;
-  noticesAllowed(): Promise<boolean>;
+  noticesAllowed(): Promise<'yes' | 'ask' | 'no'>;
   noticesAllow(): Promise<boolean>;
+  noticesPlan(list: PlannedNotice[]): Promise<void>;
+  noticeTapped(): string | null;
 }
 const native = requireNativeModule<StickyCore>('StickyCore');
 export const NativeDock = requireNativeView<ViewProps & { selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }>('StickyCore');
@@ -268,7 +273,16 @@ export const ringer = {
   /** Answers with what happened, for the log */
   ring: () => native.ring(),
   quiet: () => native.quiet(),
-  allowed: () => native.noticesAllowed(),
-  allow: () => native.noticesAllow(),
 };
 export const onMusic = (tell: () => void) => native.addListener('music', tell);
+
+/** Notifications of the phone, see Notices.swift */
+export const notices = {
+  allowed: () => native.noticesAllowed(),
+  allow: () => native.noticesAllow(),
+  /** Takes the place of all that were planned before */
+  plan: (list: PlannedNotice[]) => native.noticesPlan(list),
+  /** What the notification that was tapped is about, once */
+  tapped: () => native.noticeTapped(),
+};
+export const onNotice = (tell: () => void) => native.addListener('notice', tell);

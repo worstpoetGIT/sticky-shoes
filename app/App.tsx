@@ -22,6 +22,8 @@ import { showFood, type FoodView } from './src/foodView';
 import type { Slot } from './src/menu';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
+import { Reminders } from './src/pages/Reminders';
+import { notices, onNotice } from './src/core';
 import { Running } from './src/pages/Running';
 import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
@@ -44,7 +46,7 @@ import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 const TABS = [
@@ -96,6 +98,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
     const [day, slot] = detail!.split(' ');
     return <AddToMenu day={Number(day)} slot={slot as Slot} close={close} />;
   }
+  if (name === 'reminders') return <Reminders close={close} />;
   if (name === 'gym') return <Gym day={Number(detail)} close={close} />;
   if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
   if (name === 'correct') return <Correct day={detail} close={close} />;
@@ -153,6 +156,23 @@ function Pages() {
   useEffect(() => {
     if (wanted && signedIn) open('find');
   }, [wanted]);
+
+  // A notification was tapped, also when that started the app
+  useEffect(() => {
+    if (!signedIn || setUp !== 'yes') return;
+    const go = () => {
+      const about = notices.tapped();
+      if (!about) return;
+      if (about === 'gym') open('lifts');
+      else if (about === 'weigh') open('weight');
+      else if (about === 'receipt') open('insights');
+      else if (about === 'water') select(0);
+      else open('food');
+    };
+    go();
+    const listening = onNotice(go);
+    return () => listening.remove();
+  }, [signedIn, setUp]);
 
   // Once it is out of sight, so that nothing jumps while the pages move
   useEffect(() => {

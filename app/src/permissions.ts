@@ -2,7 +2,7 @@
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 import { Linking } from 'react-native';
-import { live } from './core';
+import { live, notices } from './core';
 
 /** `ask`: not asked yet. After a no, only the settings of the phone can change it. */
 export type Allowed = 'yes' | 'ask' | 'no';
@@ -31,6 +31,13 @@ export const PERMISSIONS = [
     why: 'Shows a running session on your lock screen, with Pause and Stop. iPhone asks once more when the first one appears.',
     look: async (): Promise<Allowed> => (live.allowed() ? 'yes' : 'no'),
     ask: async (): Promise<Allowed> => (live.allowed() ? 'yes' : 'no'),
+  },
+  {
+    id: 'notices',
+    name: 'Notifications',
+    why: 'Reminds you of your gym day and the meals you planned. You choose which ones in Settings.',
+    look: (): Promise<Allowed> => notices.allowed(),
+    ask: async (): Promise<Allowed> => ((await notices.allow()) ? 'yes' : 'no'),
   },
 ] as const;
 

@@ -22,14 +22,14 @@ public class StickyCoreModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("StickyCore")
-    Events("wake", "live", "drink", "music")
+    Events("wake", "live", "drink", "music", "notice")
 
     OnCreate {
       DispatchQueue.main.async { [weak self] in
         Alarm.shared.onWake = { why in self?.sendEvent("wake", ["why": why]) }
         Music.shared.onChange = { self?.sendEvent("music") }
       }
-      self.taps = [(LiveCommand.posted, "live"), (Drinks.heard, "drink")].map { name, event in
+      self.taps = [(LiveCommand.posted, "live"), (Drinks.heard, "drink"), (Notices.tapped, "notice")].map { name, event in
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sendEvent(event) }
       }
       Drinks.listen()
@@ -81,8 +81,11 @@ public class StickyCoreModule: Module {
     }.runOnQueue(.main)
     AsyncFunction("ring") { () -> String in Ringer.shared.ring() }.runOnQueue(.main)
     AsyncFunction("quiet") { Ringer.shared.quiet() }.runOnQueue(.main)
-    AsyncFunction("noticesAllowed") { (promise: Promise) in Ringer.allowed { promise.resolve($0) } }
+    AsyncFunction("noticesAllowed") { (promise: Promise) in Notices.allowed { promise.resolve($0) } }
     AsyncFunction("noticesAllow") { (promise: Promise) in Ringer.allow { promise.resolve($0) } }
+    AsyncFunction("noticesPlan") { (list: [PlannedNotice]) in try await Notices.shared.plan(list) }
+    /// The page of the notification that was tapped, once
+    Function("noticeTapped") { () -> String? in Notices.shared.take() }
     View(DockView.self) {
       Events("onChoose")
       Prop("selected") { (view: DockView, index: Int) in view.choose(index) }

@@ -13,6 +13,7 @@ const SIGNS: Record<(typeof PERMISSIONS)[number]['id'], { shape: Shape; tint: st
   gps: { shape: 'distance', tint: color.orange },
   steps: { shape: 'steps', tint: color.green },
   live: { shape: 'flame', tint: color.red },
+  notices: { shape: 'bell', tint: color.blue },
 };
 
 /** A no is fine too: the app works without, only with less */

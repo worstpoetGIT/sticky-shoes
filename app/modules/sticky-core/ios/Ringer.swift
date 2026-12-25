@@ -13,9 +13,6 @@ final class Ringer {
   private var before: Float?
   private var end: DispatchWorkItem?
 
-  static func allowed(_ done: @escaping (Bool) -> Void) {
-    UNUserNotificationCenter.current().getNotificationSettings { settings in done(settings.authorizationStatus == .authorized) }
-  }
   static func allow(_ done: @escaping (Bool) -> Void) {
     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { yes, _ in done(yes) }
   }

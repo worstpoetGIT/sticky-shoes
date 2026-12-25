@@ -17,6 +17,7 @@ import type { Lifts, LiftSet } from './lifts';
 import type { FoodPlan } from './menu';
 import { log } from './log';
 import { apart, joined } from './naps';
+import type { Reminders } from './reminders';
 import { heights, tidy, type Heart, type RoutePoint } from './route';
 import type { Target } from './weight';
 import type { Drink } from './wrist';
@@ -83,6 +84,8 @@ export type Settings = {
   gymAims?: GymAims;
   /** Breakfast, lunch and dinner */
   foodPlan?: FoodPlan;
+  /** The notifications that are turned on */
+  reminders?: Reminders;
   water: number;
   sleep: number;
   food: number;

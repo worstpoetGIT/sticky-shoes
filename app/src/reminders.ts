@@ -1,0 +1,73 @@
+// Which notifications come in the next days, from what was planned. Sums only, so that it can be tested without a phone.
+import { dayStart, moveDay } from './calc.ts';
+import type { Data } from './data';
+import { together } from './foods.ts';
+import { aimOn, planOn, progress } from './gym.ts';
+import { menuOf, type Slot } from './menu.ts';
+
+/** When they come, in minutes after midnight */
+const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, water: 16 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60 };
+export type Reminder = keyof typeof TIMES;
+/** What can be turned on and off. The three meals are one. */
+export const SWITCHES = [
+  { id: 'meals', name: 'Breakfast, lunch and dinner', about: 'what you planned, until you ate it', first: true, times: ['breakfast', 'lunch', 'dinner'] },
+  { id: 'gym', name: 'Gym day', about: 'your goal and your exercises, on gym days', first: true, times: ['gym'] },
+  { id: 'receipt', name: 'Workout Receipt', about: 'every Monday, for the week before', first: true, times: ['receipt'] },
+  { id: 'water', name: 'Water', about: 'until you reached your goal', first: false, times: ['water'] },
+  { id: 'weigh', name: 'Weigh yourself', about: 'every Friday', first: true, times: ['weigh'] },
+] as const satisfies { id: string; name: string; about: string; first: boolean; times: Reminder[] }[];
+export type Switch = (typeof SWITCHES)[number]['id'];
+/** Only what is different from the usual */
+export type Reminders = { on?: Partial<Record<Switch, boolean>>; at?: Partial<Record<Reminder, number>> };
+
+/** `first`: on until it is turned off. The phone shows none of them before it was allowed to. */
+export const isOn = (reminders: Reminders | undefined, id: Switch) => reminders?.on?.[id] ?? SWITCHES.find((one) => one.id === id)!.first;
+export const timeOf = (reminders: Reminders | undefined, kind: Reminder) => reminders?.at?.[kind] ?? TIMES[kind];
+const switchOf = (kind: Reminder): Switch => SWITCHES.find(({ times }) => (times as readonly Reminder[]).includes(kind))!.id;
+
+/** `time` in seconds since 1970 */
+export type Notice = { id: string; kind: Reminder; title: string; body: string; time: number };
+
+/** iOS keeps no more than 64 */
+const DAYS = 7;
+const MOST = 60;
+/** The receipt comes every week, also when the app was not opened in between */
+const WEEKS = 8;
+const LONG = 160;
+const cut = (text: string) => (text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text);
+
+export function noticesOf(data: Data, now: number): Notice[] {
+  const { settings, today, food, lifts, water, activity } = data;
+  const { reminders } = settings;
+  const found: Notice[] = [];
+  for (let ahead = 0; ahead < WEEKS * 7; ahead++) {
+    const day = moveDay(today, ahead);
+    const week = dayStart(day).getDay();
+    const say = (kind: Reminder, title: string, body: string) => {
+      if (!isOn(reminders, switchOf(kind))) return;
+      // By the clock on the wall, also on the days it is put forward or back
+      const minutes = timeOf(reminders, kind);
+      const time = new Date(dayStart(day));
+      time.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+      if (time.getTime() > now) found.push({ id: `${kind}-${day}`, kind, title, body: cut(body), time: time.getTime() / 1000 });
+    };
+
+    if (week === 1) say('receipt', 'Your Workout Receipt', 'See how your last week went.');
+    if (ahead >= DAYS) continue;
+    if (settings.gymDays.includes(week)) {
+      const plan = progress(planOn(day, settings), lifts.find((one) => one.day === day)?.sets ?? []);
+      const been = activity.some((item) => item.day === day && item.type === 'strength');
+      const open = plan.each.filter((one) => !one.done).map(({ name }) => name);
+      if (!been && (!plan.each.length || open.length)) say('gym', 'Gym day', [aimOn(day, settings), open.join(', ')].filter(Boolean).join('. ') || 'Your gym day goals count today.');
+    }
+    for (const { id, name, words, items, open, done } of menuOf(settings.foodPlan?.[week], food.filter((item) => item.day === day))) {
+      if (done) continue;
+      const kcal = items.length ? `${together(open).calories} kcal` : '';
+      say(id satisfies Slot, name, [words, open.map((item) => item.name).join(', '), kcal].filter(Boolean).join(' · '));
+    }
+    const drunk = water.reduce((sum, drink) => sum + (drink.day === day ? drink.ml : 0), 0);
+    if (settings.water && drunk < settings.water) say('water', 'Time for some water', 'A bottle now makes the rest of the day easier.');
+    if (week === 5 && !settings.weights?.[day]) say('weigh', 'Weigh yourself', 'After the toilet, before you eat or drink. Only the average counts.');
+  }
+  return found.sort((a, b) => a.time - b.time).slice(0, MOST);
+}
