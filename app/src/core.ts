@@ -240,6 +240,12 @@ export const trip = (request: TripRequest) => ask<TripStatus>(request);
 export const tripSaved = () => ask<{ saved: unknown }>({ do: 'trip_save' }).saved;
 export const tripPath = () => ask<TripPath>({ do: 'trip_path' });
 
+/** What the watch draws, in points of its screen, see core/src/view.rs */
+type View = { waiting?: true; way?: number[][]; streets?: number[][]; turn?: [number, 'left' | 'right' | 'back'] | null; planned?: boolean };
+export const tripView = () => ask<View>({ do: 'trip_view' });
+/** A piece of the world map with the streets around a session. They are forgotten when it ends. */
+export const tripStreets = (x: number, y: number, path: string) => void ask({ do: 'trip_streets', x, y, path });
+
 export const live = {
   start: (name: string, symbol: string, card: Card) => native.liveStart(name, symbol, card),
   update: (card: Card) => native.liveUpdate(card),

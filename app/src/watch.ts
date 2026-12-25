@@ -122,6 +122,7 @@ const free = () =>
 
 /** Without a tap, so without buzzing. Only with a watch that was paired before. False when it did not work. */
 export async function syncQuietly(what: 'all' | 'water' = 'all') {
+  if (showsMap()) return true;
   if (!isAccountId(await accountId()) || !(await watchKey())) return true;
   // One that is going may be past the water already
   if (what === 'water') await free();
@@ -505,6 +506,19 @@ function readWorkouts() {
   // Those read before build 5 lack the training load
   const from = noted('loads_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY;
   run(() => core({ do: 'workouts', from, to: seconds(), known: knownWorkouts() }));
+}
+
+/** What a running session answers when our app on the watch asks for its map. Null: none is running. See session.ts. */
+let mapOf: (tapped?: string) => string | null = () => null;
+export const onMap = (answer: typeof mapOf) => void (mapOf = answer);
+/** When the watch last showed it. Meanwhile there is no sync by itself: the map would stand still. */
+let mapAt = 0;
+const showsMap = () => Date.now() - mapAt < 15_000;
+function tellMap(tapped?: string, asked = false) {
+  const text = mapOf(tapped);
+  if (!text && !asked) return;
+  if (text) mapAt = Date.now();
+  if (linked && state.phase === 'off') run(() => core({ do: 'tell_app', message: text ?? '{"t":"end"}' }));
 }
 
 let talking: ReturnType<typeof talk> | null = null;
@@ -956,16 +970,21 @@ function handle(event: CoreEvent) {
       return readMoods();
     case 'app_answer':
       settled();
-      log(`⌚ Water app answered ${event.code}`);
+      if (!showsMap()) log(`⌚ Water app answered ${event.code}`);
       return talking?.answered(event.code);
     case 'app_said': {
       const first = !isAppOpen();
       spokeAt = Date.now();
+      const map = /^\{"t":"map"(?:,"do":"(pause|resume|stop)")?\}$/.exec(event.text);
+      if (map) {
+        if (map[1]) log(`⌚ Map: ${map[1]}`);
+        return tellMap(map[1], true);
+      }
       take(); // tapped on the widget while iOS had this app asleep
       const told = readDrinks(event.text);
       const same = told && isSame(told, waterNow());
       if (first || !same) log(`⌚ Water app: ${event.text}`);
-      if (same) return;
+      if (same) return tellMap();
       if (talking) talking.heard(event.text);
       else if (linked) {
         linked = false;

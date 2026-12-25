@@ -131,6 +131,30 @@ impl Trip {
         &self.parts
     }
 
+    /// Where the wearer is now
+    pub fn here(&self) -> Option<Spot> {
+        self.now.map(|(fix, _)| [fix.lat, fix.lon])
+    }
+
+    /// The plan, how far along each of its corners is, and how far the wearer is
+    pub fn way(&self) -> (&[Spot], &[f64], f64) {
+        (&self.plan, &self.marks, self.along)
+    }
+
+    pub fn is_lost(&self) -> bool {
+        self.beside >= LEFT_AFTER
+    }
+
+    pub fn is_fast(&self) -> bool {
+        self.fastest > 12.0
+    }
+
+    /// The last places since the last pause, the newest at the end
+    pub fn lately(&self) -> Vec<Spot> {
+        let part = self.parts.last().map(Vec::as_slice).unwrap_or_default();
+        part[part.len().saturating_sub(120)..].iter().map(|place| [place.0, place.1]).collect()
+    }
+
     pub fn fix(&mut self, fix: Fix) {
         let started = self.spans.last().map_or(f64::MAX, |span| span.0);
         let good = (0.0..=WORST).contains(&fix.accuracy) && fix.lat.is_finite() && fix.lon.is_finite();

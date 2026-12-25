@@ -11,6 +11,12 @@ import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import type { RoutePoint } from './route';
+import { edges, around } from './area';
+import { tripStreets, tripView } from './core';
+import { freshStyle } from './mapStyle';
+import { duration, tempo } from './route';
+import { onMap } from './watch';
+import { Directory, File, Paths } from 'expo-file-system';
 import type { Plan } from './places';
 
 const TASK = 'session';
@@ -95,8 +101,62 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
   const status = trip({ do: 'trip_fixes', fixes, now: seconds() });
   const last = data.locations[data.locations.length - 1].coords;
   set({ ...session, status, here: [last.longitude, last.latitude], path: pathNow(), problem: undefined });
+  void loadStreets(last.latitude, last.longitude);
   keep();
   tellCard();
+});
+
+/** The streets around, for the map on the watch. Each piece of the map is asked for once in a session. */
+const asked = new Set<string>();
+async function loadStreets(lat: number, lon: number) {
+  const { west, north, east, south } = edges(around(lat, lon, 0.45));
+  for (let x = west; x <= east; x++) {
+    for (let y = north; y <= south; y++) {
+      const name = `${x}-${y}`;
+      if (asked.has(name)) continue;
+      asked.add(name);
+      try {
+        const { tiles } = await freshStyle();
+        const folder = new Directory(Paths.cache, 'session-map');
+        if (!folder.exists) folder.create();
+        const url = tiles.replace('{z}', '14').replace('{x}', String(x)).replace('{y}', String(y));
+        const file = await File.downloadFileAsync(url, new File(folder, name), { idempotent: true });
+        if (session) tripStreets(x, y, decodeURI(file.uri.replace('file://', '')));
+        file.delete();
+      } catch (error) {
+        log(`✗ Streets for the watch: ${error}`);
+        // Without internet for a moment: once more later
+        setTimeout(() => asked.delete(name), 60_000);
+      }
+    }
+  }
+}
+
+/** For our app on the watch. Short names, because the message has to stay small: its other side is map.js there. */
+onMap((tapped) => {
+  if (tapped === 'pause') pause();
+  else if (tapped === 'resume') resume();
+  else if (tapped === 'stop') stop();
+  if (!session || !ACTIVITIES[session.type].outdoor) return null;
+  const { type } = session;
+  const status = trip({ do: 'trip_status', now: seconds() });
+  const { waiting, way, streets, turn, planned } = tripView();
+  const km = status.metres / 1000;
+  const fast = km > 0.05 ? tempo(ACTIVITIES[type].tempo ?? 'pace', km, status.seconds) : null;
+  return JSON.stringify({
+    t: 'nav',
+    p: way,
+    r: streets,
+    ...(turn && { k: turn }),
+    ...(waiting && { w: 1 }),
+    ...(planned === false && { b: 1 }),
+    ...(status.off_trail && { o: 1 }),
+    ...(status.paused && { z: 1 }),
+    d: `${km.toFixed(2)} km`,
+    a: fast ? `${fast.value}${fast.unit === 'km/h' ? ' km/h' : ' /km'}` : '',
+    c: duration(status.seconds),
+    g: status.to_go === null ? '' : `${(status.to_go / 1000).toFixed(1)} km left`,
+  });
 });
 
 const pathNow = () => tripPath().parts.map((part) => part.map(([lat, lon]) => [lon, lat] as [number, number]));
@@ -122,6 +182,7 @@ const fail = (error: unknown) => {
 export function begin(type: string, plan?: Plan) {
   if (session) return;
   const started = seconds();
+  asked.clear();
   const status = trip({ do: 'trip_start', plan: plan?.line ?? [], fastest: fastest(type), now: started });
   set({ type, started, plan, status, path: [] });
   keep(true);

@@ -156,7 +156,7 @@ fn off_line(spot: Spot, a: Spot, b: Spot) -> f64 {
 }
 
 /// Without the points that change nothing to the eye
-fn simple(line: &[Spot], off: f64) -> Vec<Spot> {
+pub(crate) fn simple(line: &[Spot], off: f64) -> Vec<Spot> {
     if line.len() < 3 {
         return line.to_vec();
     }
@@ -197,7 +197,7 @@ fn ring_in(ring: &[Spot], x: f64, y: f64) -> Vec<Spot> {
 }
 
 /// The parts of a line inside a square of one tile
-fn line_in(line: &[Spot], x: f64, y: f64) -> Vec<Vec<Spot>> {
+pub(crate) fn line_in(line: &[Spot], x: f64, y: f64) -> Vec<Vec<Spot>> {
     let mut parts: Vec<Vec<Spot>> = Vec::new();
     let mut going = false;
     for pair in line.windows(2) {
@@ -241,6 +241,49 @@ fn without_holes(outer: &[Spot], holes: &[Vec<Spot>]) -> Vec<Spot> {
         ring.splice(at + 1..at + 1, cut);
     }
     ring
+}
+
+/// The streets of one piece, for the map of a session. The larger the lower the number, latitude and longitude.
+pub fn streets_of(x: u32, y: u32, bytes: &[u8]) -> Vec<(u8, Vec<[f64; 2]>)> {
+    let mut found = Vec::new();
+    for (field, value) in Wire(bytes) {
+        let (3, Value::Bytes(bytes)) = (field, value) else { continue };
+        let layer = layer(bytes);
+        if layer.name != "transportation" {
+            continue;
+        }
+        for feature in &layer.features {
+            let (mut tags, mut commands) = (Vec::new(), Vec::new());
+            for (field, value) in Wire(feature) {
+                match (field, value) {
+                    (2, Value::Bytes(bytes)) => tags = numbers(bytes),
+                    (4, Value::Bytes(bytes)) => commands = numbers(bytes),
+                    _ => {}
+                }
+            }
+            let tag = |name: &str| {
+                let pair = tags.as_chunks::<2>().0.iter().find(|pair| layer.keys.get(pair[0] as usize) == Some(&name));
+                pair.and_then(|pair| layer.values.get(pair[1] as usize)).copied().unwrap_or_default()
+            };
+            let rank = match tag("class") {
+                "motorway" | "trunk" | "primary" => 0,
+                "secondary" | "tertiary" => 1,
+                "minor" => 2,
+                "path" if !matches!(tag("subclass"), "corridor" | "platform") => 3,
+                "track" => 3,
+                _ => continue,
+            };
+            let all = f64::from(1u32 << SOURCE);
+            for line in shapes(&commands, layer.extent).iter().flat_map(|line| line_in(line, 0.0, 0.0)) {
+                let place = |spot: &Spot| {
+                    let down = std::f64::consts::PI * (1.0 - 2.0 * (f64::from(y) + spot.1) / all);
+                    [down.sinh().atan().to_degrees(), (f64::from(x) + spot.0) / all * 360.0 - 180.0]
+                };
+                found.push((rank, simple(&line, PIXEL / 4.0).iter().map(place).collect()));
+            }
+        }
+    }
+    found
 }
 
 /// First and last zoom at which it is shown
@@ -846,6 +889,16 @@ mod tests {
         assert!(tile(&file, 14, 5, 4) > 2 && file.len() < 5000);
         let ring = without_holes(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)], &[vec![(0.2, 0.2), (0.2, 0.4), (0.4, 0.4), (0.4, 0.2), (0.2, 0.2)]]);
         assert!((area(&ring) / 2.0 - 0.96).abs() < 1e-9);
+    }
+
+    #[test]
+    fn streets_for_the_map_of_a_session() {
+        let line = [9, step(0), step(0), 10, step(4096), 0];
+        let found = streets_of(8000, 5300, &one("transportation", &[("class", "minor")], 2, &line));
+        assert_eq!((found.len(), found[0].0, found[0].1.len()), (1, 2, 2));
+        let [[lat, west], [_, east]] = found[0].1[..] else { panic!("{found:?}") };
+        assert!((west - (8000.0 / 16384.0 * 360.0 - 180.0)).abs() < 1e-9 && (east - west - 360.0 / 16384.0).abs() < 1e-9 && (53.0..54.0).contains(&lat), "{lat}");
+        assert!(streets_of(1, 1, b"nonsense").is_empty());
     }
 
     #[test]
