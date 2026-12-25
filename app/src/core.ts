@@ -28,6 +28,10 @@ export type CoreEvent =
   | { is: 'apps'; apps: WatchApp[] }
   | { is: 'apps_done'; problem: string | null }
   /** A route was sent. `sure`: the watch said that it has it. */
+  /** The watch's answer to turning its message about reached goals on or off. Null: silence. */
+  | { is: 'alert_answer'; on: boolean; code: number | null }
+  /** The same was changed on the watch */
+  | { is: 'watch_alert'; on: boolean }
   /** The watch's answers to turning "Raise to wake" off and on again. Null: silence. */
   | { is: 'raise_set'; off: number | null; on: number | null }
   | { is: 'maps'; maps: { id: string; version: number }[] }
@@ -125,6 +129,7 @@ type Request =
   /** See `line` and `heights` of a plan */
   /** `id`: a number, as text because it is too large for JavaScript. `country`: two letters. */
   | { do: 'raise_to_wake' }
+  | { do: 'alert'; on: boolean; now: number }
   | { do: 'maps'; country?: string }
   | { do: 'send_map'; id: string; path: string; country?: string }
   | { do: 'remove_map'; id: string; country?: string }

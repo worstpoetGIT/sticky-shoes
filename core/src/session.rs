@@ -129,6 +129,10 @@ pub enum Event {
     Apps(Vec<Installed>),
     /// Listing, installing or removing has ended, well when there is no problem
     AppsDone { problem: Option<String> },
+    /// The watch's answer to turning its message about reached goals on or off. `None`: silence.
+    AlertAnswered { on: bool, code: Option<u64> },
+    /// It was turned on or off on the watch
+    WatchAlert { on: bool },
     /// The watch's answers to turning "Raise to wake" off and on again. `None`: silence.
     RaiseSet { off: Option<u64>, on: Option<u64> },
     /// The maps on the watch
@@ -229,6 +233,7 @@ enum Stage {
     /// Off first. `off`: what the watch said to that.
     RaiseOff,
     RaiseOn { off: Option<u64> },
+    Alert { on: bool },
     Faces(Look),
     /// Until this moment, in milliseconds
     Moods { sequence: u16, to: u64, found: Vec<Mood> },
@@ -358,6 +363,10 @@ impl Session {
         self.send(out, water_app::SERVICE, water_app::MESSAGE, moods::request(self.messages, last + 1000, to), 10)
     }
 
+    pub fn set_alert(&mut self, on: bool, now: u32) -> Output {
+        self.begin(Stage::Alert { on }, goals::SERVICE, goals::CONFIG, goals::alert_request(on, now))
+    }
+
     /// Turns "Raise to wake" off and then on, so that a watch which only believes it is on has something to change
     pub fn raise_to_wake(&mut self) -> Output {
         self.begin(Stage::RaiseOff, link::SERVICE, RAISE_TO_WAKE, Tlv::new().with(0x01, [0]))
@@ -425,6 +434,10 @@ impl Session {
                 Ok(())
             }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
+            Stage::Alert { on } => {
+                self.settle(&mut out, Event::AlertAnswered { on, code: None });
+                Ok(())
+            }
             Stage::Maps(_) => self.maps_silent(&mut out),
             Stage::RaiseOff | Stage::RaiseOn { .. } => self.raise_answered(&mut out, None),
             Stage::Course(_) => {
@@ -520,6 +533,7 @@ impl Session {
             Stage::Course(_) => "route",
             Stage::Maps(_) => "maps",
             Stage::RaiseOff | Stage::RaiseOn { .. } => "raise to wake",
+            Stage::Alert { .. } => "goal message",
             Stage::Faces(_) => "watch faces",
             Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
@@ -541,7 +555,7 @@ impl Session {
             Stage::Totals { .. } => (health::SERVICE, health::TOTALS),
             Stage::Count => (health::SERVICE, health::SAMPLE_COUNT),
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
-            Stage::Goal { .. } => (goals::SERVICE, goals::CONFIG),
+            Stage::Goal { .. } | Stage::Alert { .. } => (goals::SERVICE, goals::CONFIG),
             Stage::Person => (health::SERVICE, health::PERSON),
             Stage::RaiseOff | Stage::RaiseOn { .. } => (link::SERVICE, RAISE_TO_WAKE),
             Stage::FileOpen { .. } => (files::SERVICE, files::OPEN),
@@ -597,7 +611,7 @@ impl Session {
         if phone_info {
             return self.answer_phone_info(&body, out);
         }
-        if matches!(self.stage, Stage::Goal { .. }) && !goals::is_about_goals(&body)
+        if matches!(self.stage, Stage::Goal { .. } | Stage::Alert { .. }) && !goals::is_about_goals(&body)
             || matches!(self.stage, Stage::Emotion { .. }) && !calibration::is_about_emotions(&body)
         {
             self.overheard(packet, out); // another part of the watch using the same command
@@ -769,11 +783,13 @@ impl Session {
             return;
         }
         let goals = if packet.service == goals::SERVICE { goals::read(&body) } else { Vec::new() };
-        if goals.is_empty() {
+        let alert = goals::read_alert(&body).filter(|_| packet.service == goals::SERVICE);
+        if goals.is_empty() && alert.is_none() {
             let (service, command) = (packet.service, packet.command);
             out.events.push(Event::Other { service, command, body: body.serialize() });
         }
         out.events.extend(goals.into_iter().map(|(goal, value)| Event::WatchGoal { goal, value }));
+        out.events.extend(alert.map(|on| Event::WatchAlert { on }));
     }
 
     fn advance(&mut self, reply: Tlv, out: &mut Output) -> Result<(), Failure> {
@@ -795,6 +811,7 @@ impl Session {
                     | Stage::Goal { .. }
                     | Stage::Person
                     | Stage::RaiseOff
+                    | Stage::Alert { .. }
                     | Stage::RaiseOn { .. }
                     | Stage::Faces(_)
                     | Stage::Listening { .. }
@@ -907,6 +924,10 @@ impl Session {
             }
             Stage::Person => {
                 self.settle(out, Event::PersonAnswered(reply.int(0x7F).or(Some(SUCCESS))));
+                Ok(())
+            }
+            Stage::Alert { on } => {
+                self.settle(out, Event::AlertAnswered { on, code: Some(code.unwrap_or(SUCCESS)) });
                 Ok(())
             }
             stage @ (Stage::RaiseOff | Stage::RaiseOn { .. }) => {

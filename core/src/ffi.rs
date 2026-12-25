@@ -3,7 +3,7 @@
 //! Requests are `{"do": "start" | "receive" | "timeout" | "sync" | "goals" | "sleep" | "stress" | "workouts" |
 //! "ping_app" | "tell_app" | "device_id" | "package" | "apps" | "install" | "remove_app" |
 //! "faces" | "show_face" | "music" | "course" | "maps" | "send_map" |
-//! "remove_map" | "raise_to_wake", ...}`, and `trip_...` for a session that the phone records.
+//! "remove_map" | "raise_to_wake" | "alert", ...}`, and `trip_...` for a session that the phone records.
 //! Bytes travel as base64, which is also what the Bluetooth library speaks.
 
 use std::ffi::{CStr, CString, c_char};
@@ -215,6 +215,10 @@ fn call(request: &[u8]) -> Value {
         "stress_on" => number("now").map_or_else(|| error("no time"), |now| output(session.stress_on(now as u32))),
         "stress_score" => output(session.stress_score()),
         "listen_stop" => output(session.listen_stop()),
+        "alert" => match (request["on"].as_bool(), number("now")) {
+            (Some(on), Some(now)) => output(session.set_alert(on, now as u32)),
+            _ => error("incomplete alert"),
+        },
         "raise_to_wake" => output(session.raise_to_wake()),
         "stress_off" => output(session.stress_off()),
         "show_face" => match (request["id"].as_str(), request["version"].as_str()) {
@@ -302,6 +306,8 @@ fn event(event: &Event) -> Value {
                 .map(|app| json!({ "package": app.package, "name": app.name, "version": app.version })).collect::<Vec<_>>(),
         }),
         Event::AppsDone { problem } => json!({ "is": "apps_done", "problem": problem }),
+        Event::AlertAnswered { on, code } => json!({ "is": "alert_answer", "on": on, "code": code }),
+        Event::WatchAlert { on } => json!({ "is": "watch_alert", "on": on }),
         Event::RaiseSet { off, on } => json!({ "is": "raise_set", "off": off, "on": on }),
         Event::Maps(maps) => json!({
             "is": "maps",

@@ -41,6 +41,7 @@ struct Watch {
     session_key: Option<Vec<u8>>,
     asked: Vec<(u8, u8)>,
     goals: Vec<(Goal, u64)>,
+    alerts: Vec<bool>,
     told: Vec<Tlv>,
     /// Sends file blocks without encryption, as some watches do
     plain: bool,
@@ -355,6 +356,7 @@ impl Watch {
                 .with(0x02, *b"hw.health.emotion"),
             (0x37, 0x01) => {
                 self.goals.extend(goals::read(request));
+                self.alerts.extend(goals::read_alert(request));
                 ok.with(0x01, *b"in.huawei.motion").with(0x02, *b"hw.sport.config")
             }
             _ => ok,
@@ -1023,4 +1025,24 @@ fn raise_to_wake_is_turned_off_and_on() {
     session.timed_out();
     assert_eq!(session.timed_out().events, [Event::RaiseSet { off: None, on: None }]);
     assert!(matches!(session.stage, Stage::Ready));
+}
+
+#[test]
+fn the_message_about_goals_is_turned_off_and_on() {
+    let (mut session, mut watch) = connected();
+    for on in [false, true] {
+        let out = session.set_alert(on, 1_798_000_060);
+        let events = run(&mut session, &mut watch, out);
+        assert_eq!(events, [Event::AlertAnswered { on, code: Some(SUCCESS) }]);
+    }
+    assert_eq!((watch.alerts, watch.goals), (vec![false, true], vec![]));
+    // Some watches never answer to these
+    session.set_alert(false, 1_798_000_060);
+    assert_eq!(session.timed_out().events, [Event::AlertAnswered { on: false, code: None }]);
+    // Changed on the watch itself
+    let own = goals::alert_request(false, 1);
+    let changed = Tlv::new().with(0x01, *b"in.huawei.motion").with(0x02, *b"hw.sport.config").with(0x83, own.value(0x83).unwrap());
+    let body = link::seal(&changed, watch.session_key.as_ref().unwrap(), &Watch::link()).unwrap();
+    let packet = Packet { service: goals::SERVICE, command: goals::CONFIG, body: body.serialize() };
+    assert_eq!(session.receive(&packet.serialize()).events, [Event::WatchAlert { on: false }]);
 }

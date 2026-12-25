@@ -7,8 +7,8 @@ import { music } from '../core';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
-import { Grid, Head, Section, Tile } from '../ui';
-import { syncWatch, useWatch } from '../watch';
+import { Grid, Head, Section, Status, Tile } from '../ui';
+import { setAlert, syncWatch, useWatch } from '../watch';
 import type { Open } from '../../App';
 
 const fail = (error: unknown) => {
@@ -19,6 +19,7 @@ const fail = (error: unknown) => {
 export function Settings({ open }: { open: Open }) {
   const { email } = useAccount();
   const watch = useWatch();
+  const { alert } = watch;
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
@@ -73,6 +74,15 @@ export function Settings({ open }: { open: Open }) {
         <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
         <Tile title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
         <Tile title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
+      </Grid>
+      <Section>MESSAGES ON YOUR WATCH</Section>
+      {(alert.going || alert.message !== '') && <Status failed={alert.failed && !alert.going}>{alert.going ? watch.message : alert.message}</Status>}
+      <Grid>
+        <Tile
+          title="Goal reached"
+          value={alert.on === null ? 'Tap to turn off' : alert.on ? 'On' : 'Off'}
+          onPress={watch.phase === 'off' ? () => setAlert(alert.on === false) : undefined}
+        />
       </Grid>
       <Section>MAPS</Section>
       <Grid>

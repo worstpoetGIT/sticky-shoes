@@ -33,6 +33,8 @@ type WatchState = {
   faces: Asked<WatchFace>;
   /** The numbers of the maps on the watch, see mapId */
   maps: Asked<string>;
+  /** Whether the watch tells when a goal is reached, as last set. Null: never set here. */
+  alert: { on: boolean | null; going: boolean; message: string; failed: boolean };
   /** Turning "Raise to wake" off and on */
   raise: { going: boolean; message: string; failed: boolean };
   /** Bringing a planned route to the watch. `name`: which one. */
@@ -51,6 +53,7 @@ let state: WatchState = {
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
   maps: { list: JSON.parse(noted('watch_maps') ?? 'null'), going: false, message: '', failed: false },
+  alert: { on: noted('watch_alert') === null ? null : noted('watch_alert') === '1', going: false, message: '', failed: false },
   raise: { going: false, message: '', failed: false },
   route: { going: false, message: '', failed: false, name: '' },
   rest: { on: noted('stress_on') === '1', going: false, message: '', failed: false, left: null, rate: null },
@@ -131,12 +134,13 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps' | 'raise';
+  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps' | 'raise' | 'alert';
   request:
     | { do: 'apps' | 'faces' | 'listen' | 'stress_off' | 'raise_to_wake' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
     | { do: 'show_face'; id: string; version: string }
+    | { do: 'alert'; on: boolean; now: number }
     | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
     | { do: 'maps' | 'remove_map' | 'send_map'; id: string; path: string; country?: string };
   start: string;
@@ -166,6 +170,14 @@ export const removeApp = (app: WatchApp) =>
 export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
+
+function keepAlert(on: boolean) {
+  note('watch_alert', on ? '1' : '0');
+  set({ alert: { ...state.alert, on } });
+}
+/** Whether the watch tells when a goal is reached */
+export const setAlert = (on: boolean) =>
+  go({ about: 'alert', request: { do: 'alert', on, now: seconds() }, start: 'Telling the watch…', done: `Turned ${on ? 'on' : 'off'} on your watch.` });
 
 /** For a watch that stays on its always-on display although "Raise to show watch face" is chosen */
 export const repairRaise = () =>
@@ -907,6 +919,22 @@ function handle(event: CoreEvent) {
         feel.failed();
       }
       return finish(); // and stays connected
+    case 'alert_answer': {
+      const { on, code } = event;
+      const refused = code !== null && code !== 100_000;
+      log(`${code === 100_000 ? '✓' : '✗'} Message about reached goals ${on ? 'on' : 'off'}: ${code === null ? 'no answer from the watch' : `the watch answered ${code}`}`);
+      if (!refused) keepAlert(on);
+      errandOver(
+        refused ? `Your watch did not take it (code ${code}).` : code === null ? 'Sent, but your watch did not confirm it. Look on the watch whether it changed.' : (errand?.done ?? ''),
+        refused,
+      );
+      if (refused) feel.failed();
+      quiet = quiet || refused;
+      return finish(); // and stays connected
+    }
+    case 'watch_alert':
+      keepAlert(event.on);
+      return log(`⌚ Message about reached goals, set on the watch: ${event.on ? 'on' : 'off'}`);
     case 'raise_set': {
       const said = (code: number | null) => (code === null ? 'no answer' : `code ${code}`);
       const good = event.on === 100_000;

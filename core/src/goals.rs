@@ -59,9 +59,20 @@ impl Goal {
     }
 }
 
+/// Whether the watch tells when a goal is reached
+const REACHED: u32 = 900_200_011;
+
 pub fn request(goal: Goal, value: u32, now: u32) -> Tlv {
-    let data = Tlv::new().with(0x01, now.to_be_bytes()).with(0x02, (value * goal.scale()).to_be_bytes());
-    let config = Tlv::new().with(0x05, goal.id().to_be_bytes()).with(0x06, [1]).with(0x07, data.serialize());
+    config(goal.id(), value * goal.scale(), now)
+}
+
+pub fn alert_request(on: bool, now: u32) -> Tlv {
+    config(REACHED, on.into(), now)
+}
+
+fn config(id: u32, value: u32, now: u32) -> Tlv {
+    let data = Tlv::new().with(0x01, now.to_be_bytes()).with(0x02, value.to_be_bytes());
+    let config = Tlv::new().with(0x05, id.to_be_bytes()).with(0x06, [1]).with(0x07, data.serialize());
     Tlv::new()
         .with(0x01, PHONE_SIDE)
         .with(0x02, WATCH_SIDE)
@@ -75,15 +86,23 @@ pub fn is_about_goals(message: &Tlv) -> bool {
 
 /// Goals named in a message from the watch, with their values.
 pub fn read(message: &Tlv) -> Vec<(Goal, u64)> {
+    let goal = |id| Goal::ALL.into_iter().find(|goal| u64::from(goal.id()) == id);
+    values(message).into_iter().filter_map(|(id, value)| goal(id).map(|goal| (goal, value / u64::from(goal.scale())))).collect()
+}
+
+/// Whether it tells when a goal is reached. `None`: the message is not about that.
+pub fn read_alert(message: &Tlv) -> Option<bool> {
+    values(message).into_iter().find(|(id, _)| *id == u64::from(REACHED)).map(|(_, value)| value != 0)
+}
+
+fn values(message: &Tlv) -> Vec<(u64, u64)> {
     let Some(list) = message.nested(0x83) else { return Vec::new() };
     list.items
         .iter()
         .filter(|item| item.0 == 0x84)
         .filter_map(|(_, value)| {
             let config = Tlv::parse(value).ok()?;
-            let id = config.int(0x05)?;
-            let goal = Goal::ALL.into_iter().find(|goal| u64::from(goal.id()) == id)?;
-            Some((goal, config.nested(0x07)?.int(0x02)? / u64::from(goal.scale())))
+            Some((config.int(0x05)?, config.nested(0x07)?.int(0x02)?))
         })
         .collect()
 }
@@ -110,7 +129,11 @@ mod tests {
     #[test]
     fn reads_back_what_it_writes() {
         for goal in Goal::ALL {
-            assert_eq!(read(&request(goal, 12, 1)), [(goal, 12)]);
+            assert_eq!((read(&request(goal, 12, 1)), read_alert(&request(goal, 12, 1))), (vec![(goal, 12)], None));
+        }
+        for on in [true, false] {
+            let message = alert_request(on, 1);
+            assert_eq!((read(&message), read_alert(&message)), (vec![], Some(on)));
         }
     }
 
