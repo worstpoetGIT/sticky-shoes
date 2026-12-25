@@ -50,6 +50,8 @@ struct Watch {
     upload: Vec<u8>,
     upload_size: usize,
     installer: Installer,
+    /// What "Raise to wake" was set to
+    raise: Vec<u64>,
     /// Its words on a route: when it is offered, and once it is there. `None`: silence.
     courses: [Option<u32>; 2],
     /// The maps on it, what it says to a new one, and how often it is asked before it lists that one
@@ -267,6 +269,10 @@ impl Watch {
             }
             (1, 0x08) => Tlv::new().with(0x01, [85]),
             (7, 0x02) => ok,
+            (1, 0x09) => {
+                self.raise.push(request.int(0x01).unwrap());
+                ok
+            }
             (7, 0x03) => {
                 let part = Tlv::new().with(0x05, 4661u16.to_be_bytes()).with(0x06, [115]).serialize();
                 Tlv::new().with(0x81, Tlv::new().with(0x83, part).serialize())
@@ -999,4 +1005,22 @@ fn says_why_a_map_is_not_there() {
     session.maps(Wish::Look, "IE");
     assert!(problem(&session.timed_out().events).contains("stopped answering"));
     assert!(NewMap::new(7, crate::apps::Upload::new(crate::maps::tests::file())).is_none(), "a number of Huawei's");
+}
+
+#[test]
+fn raise_to_wake_is_turned_off_and_on() {
+    let (mut session, mut watch) = connected();
+    let out = session.raise_to_wake();
+    let yes = Some(SUCCESS);
+    assert_eq!(run(&mut session, &mut watch, out), [Event::RaiseSet { off: yes, on: yes }]);
+    assert_eq!(watch.raise, [0, 1]);
+    // Silence to the first does not leave it turned off
+    session.raise_to_wake();
+    let out = session.timed_out();
+    assert_eq!(run(&mut session, &mut watch, out), [Event::RaiseSet { off: None, on: yes }]);
+    assert_eq!(watch.raise.last(), Some(&1));
+    session.raise_to_wake();
+    session.timed_out();
+    assert_eq!(session.timed_out().events, [Event::RaiseSet { off: None, on: None }]);
+    assert!(matches!(session.stage, Stage::Ready));
 }

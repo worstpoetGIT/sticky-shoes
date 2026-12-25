@@ -33,6 +33,8 @@ type WatchState = {
   faces: Asked<WatchFace>;
   /** The numbers of the maps on the watch, see mapId */
   maps: Asked<string>;
+  /** Turning "Raise to wake" off and on */
+  raise: { going: boolean; message: string; failed: boolean };
   /** Bringing a planned route to the watch. `name`: which one. */
   route: { going: boolean; message: string; failed: boolean; name: string };
   /** Whether the watch measures stress by itself, as far as we know. `left`: seconds of listening to the heart. */
@@ -49,6 +51,7 @@ let state: WatchState = {
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
   maps: { list: JSON.parse(noted('watch_maps') ?? 'null'), going: false, message: '', failed: false },
+  raise: { going: false, message: '', failed: false },
   route: { going: false, message: '', failed: false, name: '' },
   rest: { on: noted('stress_on') === '1', going: false, message: '', failed: false, left: null, rate: null },
 };
@@ -128,9 +131,9 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps';
+  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps' | 'raise';
   request:
-    | { do: 'apps' | 'faces' | 'listen' | 'stress_off' }
+    | { do: 'apps' | 'faces' | 'listen' | 'stress_off' | 'raise_to_wake' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
     | { do: 'show_face'; id: string; version: string }
@@ -163,6 +166,10 @@ export const removeApp = (app: WatchApp) =>
 export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
+
+/** For a watch that stays on its always-on display although "Raise to show watch face" is chosen */
+export const repairRaise = () =>
+  go({ about: 'raise', request: { do: 'raise_to_wake' }, start: 'Turning Raise to wake off and on…', done: 'Your watch took it. Lower your arm, wait for the always-on display, and raise it.' });
 
 const country = () => countryOf(Intl.DateTimeFormat().resolvedOptions().locale)?.country;
 export const listMaps = () =>
@@ -900,6 +907,15 @@ function handle(event: CoreEvent) {
         feel.failed();
       }
       return finish(); // and stays connected
+    case 'raise_set': {
+      const said = (code: number | null) => (code === null ? 'no answer' : `code ${code}`);
+      const good = event.on === 100_000;
+      log(`${good ? '✓' : '✗'} Raise to wake: off ${said(event.off)}, on ${said(event.on)}`);
+      errandOver(good ? (errand?.done ?? '') : event.on === null ? 'Your watch did not answer to that.' : `Your watch did not take it (code ${event.on}).`, !good);
+      if (!good) feel.failed();
+      quiet = quiet || !good;
+      return finish(); // and stays connected
+    }
     case 'maps':
       log(`⌚ Maps: ${event.maps.length}`);
       note('watch_maps', JSON.stringify(event.maps.map((map) => map.id)));

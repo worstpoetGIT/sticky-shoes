@@ -11,7 +11,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "18",
+      "buildNumber": "19",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false

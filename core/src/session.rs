@@ -40,6 +40,8 @@ const EXPAND_CAPABILITY: u8 = 0x37;
 /// Weeks of them. More is a watch that repeats itself.
 const MOST_MOODS: usize = 3000;
 const SETUP_STATUS: u8 = 0x3E;
+/// Whether the watch face comes up when the arm is raised
+const RAISE_TO_WAKE: u8 = 0x09;
 const ACCOUNT_SERVICE: u8 = 0x1A;
 const COUNTRY: u8 = 0x0A;
 const ACCOUNT: u8 = 0x05;
@@ -127,6 +129,8 @@ pub enum Event {
     Apps(Vec<Installed>),
     /// Listing, installing or removing has ended, well when there is no problem
     AppsDone { problem: Option<String> },
+    /// The watch's answers to turning "Raise to wake" off and on again. `None`: silence.
+    RaiseSet { off: Option<u64>, on: Option<u64> },
     /// The maps on the watch
     Maps(Vec<OnWatch>),
     /// Looking, bringing or removing has ended, well when there is no problem
@@ -222,6 +226,9 @@ enum Stage {
     Remove(String),
     Course(Box<Sending>),
     Maps(Box<Mapping>),
+    /// Off first. `off`: what the watch said to that.
+    RaiseOff,
+    RaiseOn { off: Option<u64> },
     Faces(Look),
     /// Until this moment, in milliseconds
     Moods { sequence: u16, to: u64, found: Vec<Mood> },
@@ -351,6 +358,21 @@ impl Session {
         self.send(out, water_app::SERVICE, water_app::MESSAGE, moods::request(self.messages, last + 1000, to), 10)
     }
 
+    /// Turns "Raise to wake" off and then on, so that a watch which only believes it is on has something to change
+    pub fn raise_to_wake(&mut self) -> Output {
+        self.begin(Stage::RaiseOff, link::SERVICE, RAISE_TO_WAKE, Tlv::new().with(0x01, [0]))
+    }
+
+    /// `code` is `None` when the watch stayed silent. It goes on either way: it must not end up turned off.
+    fn raise_answered(&mut self, out: &mut Output, code: Option<u64>) -> Result<(), Failure> {
+        if let Stage::RaiseOn { off } = self.stage {
+            self.settle(out, Event::RaiseSet { off, on: code });
+            return Ok(());
+        }
+        self.stage = Stage::RaiseOn { off: code };
+        self.send(out, link::SERVICE, RAISE_TO_WAKE, Tlv::new().with(0x01, [1]), 6)
+    }
+
     fn begin(&mut self, stage: Stage, service: u8, command: u8, request: Tlv) -> Output {
         let mut out = Output::default();
         if matches!(self.stage, Stage::Ready) {
@@ -404,6 +426,7 @@ impl Session {
             }
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => self.apps_timed_out(&mut out),
             Stage::Maps(_) => self.maps_silent(&mut out),
+            Stage::RaiseOff | Stage::RaiseOn { .. } => self.raise_answered(&mut out, None),
             Stage::Course(_) => {
                 self.course_silent(&mut out);
                 Ok(())
@@ -496,6 +519,7 @@ impl Session {
             Stage::Apps(_) | Stage::Install(_) | Stage::Remove(_) => "apps",
             Stage::Course(_) => "route",
             Stage::Maps(_) => "maps",
+            Stage::RaiseOff | Stage::RaiseOn { .. } => "raise to wake",
             Stage::Faces(_) => "watch faces",
             Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
@@ -519,6 +543,7 @@ impl Session {
             Stage::Samples { .. } => (health::SERVICE, health::SAMPLES),
             Stage::Goal { .. } => (goals::SERVICE, goals::CONFIG),
             Stage::Person => (health::SERVICE, health::PERSON),
+            Stage::RaiseOff | Stage::RaiseOn { .. } => (link::SERVICE, RAISE_TO_WAKE),
             Stage::FileOpen { .. } => (files::SERVICE, files::OPEN),
             Stage::FileInfo { .. } => (files::SERVICE, files::INFO),
             Stage::FileBlock { .. } => (files::SERVICE, files::BLOCK),
@@ -769,6 +794,8 @@ impl Session {
                     | Stage::Negotiate
                     | Stage::Goal { .. }
                     | Stage::Person
+                    | Stage::RaiseOff
+                    | Stage::RaiseOn { .. }
                     | Stage::Faces(_)
                     | Stage::Listening { .. }
                     | Stage::Emotion { .. }
@@ -881,6 +908,10 @@ impl Session {
             Stage::Person => {
                 self.settle(out, Event::PersonAnswered(reply.int(0x7F).or(Some(SUCCESS))));
                 Ok(())
+            }
+            stage @ (Stage::RaiseOff | Stage::RaiseOn { .. }) => {
+                self.stage = stage;
+                self.raise_answered(out, reply.int(0x7F).or(Some(SUCCESS)))
             }
             Stage::Faces(look) => self.faces_message(out, look, Some(&reply)),
             Stage::Listening { beats } => {
