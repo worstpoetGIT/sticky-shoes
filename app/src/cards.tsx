@@ -33,8 +33,7 @@ export const TODAY: Record<string, CardOf> = {
 export const HISTORY: Record<string, CardOf> = {
   week: { name: 'Last 7 days', shape: 'flame', tint: color.red, wide: true },
   chart: { name: 'Chart', shape: 'steps', tint: color.green, wide: true },
-  insights: { name: 'Insights', shape: 'bulb', tint: color.orange, wide: true },
-  records: { name: 'Personal records', shape: 'star', tint: color.orange, wide: true },
+  insights: { name: 'Workout Receipt', shape: 'receipt', tint: color.orange, wide: true },
   activities: { name: 'Activities', shape: 'run', tint: color.orange, wide: true },
 };
 export const KINDS: Record<string, CardOf> = Object.fromEntries(

@@ -8,9 +8,10 @@ import { setText } from '../lifts';
 import { color } from '../theme';
 import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Section, Status, Tile, Touch } from '../ui';
 import type { Open } from '../../App';
+import { newestRecord, Records, recordsOf } from './Records';
 import { number } from './Today';
 
-const VIEWS = ['Week', 'Month', 'Year'] as const;
+const VIEWS = ['Week', 'Month', 'Year', 'Records'] as const;
 const date = (id: string) => dayStart(id).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const weekday = (index: number) => ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][index];
@@ -27,7 +28,7 @@ function against(one: Shown, part: Part) {
   return change === 0 ? `as the ${part.toLowerCase()} before` : `${amount(one, Math.abs(change))} ${change > 0 ? 'more' : 'less'}`;
 }
 
-/** What a week or a month was like, against the one before it, and the wrap of the year */
+/** The Workout Receipt: what a week or a month was like against the one before it, the wrap of the year, and the personal records */
 export function Insights({ open, close }: { open: Open; close: () => void }) {
   const data = useData();
   const [view, setView] = useState<(typeof VIEWS)[number]>('Week');
@@ -38,9 +39,9 @@ export function Insights({ open, close }: { open: Open; close: () => void }) {
   };
   return (
     <>
-      <Head title="Insights"><Button small title="Done" onPress={close} /></Head>
+      <Head title="Workout Receipt"><Button small title="Done" onPress={close} /></Head>
       <Choice options={VIEWS} chosen={view} onChoose={choose} />
-      {view === 'Year' ? <Years data={data} open={open} /> : <Period data={data} part={view} range={moved ?? newestOf(data, view)} onMove={setMoved} />}
+      {view === 'Records' ? <Records open={open} /> : view === 'Year' ? <Years data={data} open={open} /> : <Period data={data} part={view} range={moved ?? newestOf(data, view)} onMove={setMoved} />}
     </>
   );
 }
@@ -122,12 +123,14 @@ export function InsightsCard({ open }: { open: Open }) {
   const data = useData();
   const range = newestOf(data, 'Week');
   const { headline, over } = useMemo(() => insightOf(data, 'Week', range), [data]);
+  const record = useMemo(() => newestRecord(recordsOf(data), data.today), [data.activity, data.days, data.lifts]);
   return (
-    <Touch name={`Insights. ${headline}`} radius={22} onPress={() => open('insights')} style={styles.wide}>
-      <CardTitle shape="bulb" tint={color.orange}>Insights</CardTitle>
+    <Touch name={`Workout Receipt. ${headline} ${record}`} radius={22} onPress={() => open('insights')} style={styles.wide}>
+      <CardTitle shape="receipt" tint={color.orange}>Workout Receipt</CardTitle>
       <View style={styles.words}>
         <Text style={styles.line}>{headline || (over ? 'Your last week' : 'Your week so far')}</Text>
         <Text style={styles.dim}>{titleOf('Week', range)}</Text>
+        {record !== '' && <Text style={styles.record}>★  {record}</Text>}
       </View>
     </Touch>
   );
@@ -144,5 +147,6 @@ const styles = StyleSheet.create({
   wide: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 10 },
   words: { gap: 4 },
   line: { color: color.text, fontSize: 15, lineHeight: 19, fontWeight: '700' },
+  record: { color: color.orange, fontSize: 14, fontWeight: '600', marginTop: 4 },
   year: { color: color.text, fontSize: 38, fontWeight: '800', letterSpacing: -1 },
 });

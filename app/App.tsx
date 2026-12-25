@@ -36,7 +36,6 @@ import { WatchApps } from './src/pages/WatchApps';
 import { Weight } from './src/pages/Weight';
 import { Find } from './src/pages/Find';
 import { Maps } from './src/pages/Maps';
-import { Records } from './src/pages/Records';
 import { Weather } from './src/pages/Weather';
 import { WatchFaces } from './src/pages/WatchFaces';
 import { Wrap } from './src/pages/Wrap';
@@ -45,7 +44,7 @@ import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'records' | 'gym' | 'menu';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 const TABS = [
@@ -103,7 +102,6 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'insights') return <Insights open={open} close={close} />;
   if (name === 'weather') return <Weather close={close} />;
   if (name === 'find') return <Find close={close} />;
-  if (name === 'records') return <Records open={open} close={close} />;
   if (name === 'maps') return <Maps close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
   return <Watch close={close} />;

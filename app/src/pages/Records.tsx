@@ -5,7 +5,7 @@ import { routeOf, useData, type Data } from '../data';
 import { personalOf, type Personal } from '../records';
 import { duration, type RoutePoint } from '../route';
 import { color } from '../theme';
-import { Button, CardTitle, Grid, HALF, Head, Note, Section, Touch } from '../ui';
+import { Grid, HALF, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
 import { number } from './Today';
 
@@ -48,15 +48,14 @@ const Card = ({ one, today, open }: { one: Personal; today: string; open: Open }
   </Touch>
 );
 
-/** The best so far, of whoever is signed in */
-export function Records({ open, close }: { open: Open; close: () => void }) {
+/** The best so far, of whoever is signed in. A part of the Workout Receipt. */
+export function Records({ open }: { open: Open }) {
   const data = useData();
   const all = useMemo(() => recordsOf(data), [data.activity, data.days, data.lifts]);
   const [lifts, moves] = [all.filter(isLift), all.filter((one) => !isLift(one))];
   const cards = (list: Personal[]) => <Grid>{list.map((one) => <Card key={one.id} one={one} today={data.today} open={open} />)}</Grid>;
   return (
     <>
-      <Head title="Records"><Button small title="Done" onPress={close} /></Head>
       {moves.length > 0 && cards(moves)}
       {lifts.length > 0 && <Section>STRENGTH</Section>}
       {lifts.length > 0 && cards(lifts)}
@@ -66,28 +65,18 @@ export function Records({ open, close }: { open: Open; close: () => void }) {
   );
 }
 
-/** On History */
-export function RecordsCard({ open }: { open: Open }) {
-  const data = useData();
-  const all = useMemo(() => recordsOf(data), [data.activity, data.days, data.lifts]);
-  const newest = all.filter((one) => isNew(one, data.today)).sort((a, b) => (a.day < b.day ? 1 : -1));
-  return (
-    <Touch radius={22} onPress={() => open('records')} style={styles.wide}>
-      <CardTitle shape="star" tint={color.orange}>Personal records</CardTitle>
-      <Text style={styles.line}>
-        {newest.length ? `New: ${newest[0].name.toLowerCase()}, ${amount(newest[0])}` : all.length ? `${all.length} so far` : 'None yet'}
-      </Text>
-      {newest.length > 1 && <Text style={styles.dim}>{`and ${newest.length - 1} more this week`}</Text>}
-    </Touch>
-  );
+/** The newest record of this week in a few words, or how many there are */
+export function newestRecord(all: Personal[], today: string): string {
+  const newest = all.filter((one) => isNew(one, today)).sort((a, b) => (a.day < b.day ? 1 : -1));
+  if (!newest.length) return all.length ? `${all.length} personal records` : '';
+  const more = newest.length > 1 ? `, and ${newest.length - 1} more` : '';
+  return `New record: ${newest[0].name.toLowerCase()}, ${amount(newest[0])}${more}`;
 }
 
 const styles = StyleSheet.create({
   card: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 4 },
-  wide: { width: '100%', backgroundColor: color.card, borderRadius: 22, padding: 16, gap: 6 },
   name: { color: color.soft, fontSize: 14, fontWeight: '600' },
   value: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  line: { color: color.text, fontSize: 16, fontWeight: '700' },
   dim: { color: color.dim, fontSize: 13 },
   fresh: { color: color.orange, fontWeight: '700' },
 });

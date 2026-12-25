@@ -15,7 +15,6 @@ import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } fr
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
 import { InsightsCard } from './Insights';
-import { RecordsCard } from './Records';
 import { bpm, clock, fraction, longDate } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -129,7 +128,6 @@ export function History({ open }: { open: Open }) {
           // It starts anew when something else is shown
           chart: <Chart key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} onChoose={setMetric} open={open} />,
           insights: <InsightsCard open={open} />,
-          records: <RecordsCard open={open} />,
           activities: (
             <>
               <View style={styles.between}>
