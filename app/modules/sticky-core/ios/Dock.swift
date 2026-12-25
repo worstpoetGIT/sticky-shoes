@@ -24,12 +24,12 @@ enum DockIcon: Int, CaseIterable {
   static let blue = UIColor(red: 0.078, green: 0.529, blue: 1.000, alpha: 1)
   static let gold = UIColor(red: 0.945, green: 0.769, blue: 0.212, alpha: 1)
   static let green = UIColor(red: 0.204, green: 0.878, blue: 0.478, alpha: 1)
-  static let orange = UIColor(red: 1.000, green: 0.624, blue: 0.102, alpha: 1)
+  static let rice = UIColor(red: 0.682, green: 0.271, blue: 0.071, alpha: 1)
 
   /// In white, or in its colours
   func draw(in rect: CGRect, coloured: Bool) {
     guard let context = UIGraphicsGetCurrentContext() else { return }
-    let side: CGFloat = self == .rings ? 32 : self == .target ? 282 : 24
+    let side: CGFloat = self == .rings || self == .food ? 32 : self == .target ? 282 : 24
     context.saveGState()
     context.translateBy(x: rect.minX, y: rect.minY)
     context.scaleBy(x: rect.width / side, y: rect.height / side)
@@ -48,6 +48,15 @@ enum DockIcon: Int, CaseIterable {
       }
       return path
     }
+    /// The start, then curves of three points each
+    func curved(_ points: [[CGFloat]]) -> UIBezierPath {
+      let path = UIBezierPath()
+      path.move(to: CGPoint(x: points[0][0], y: points[0][1]))
+      for part in points.dropFirst() {
+        path.addCurve(to: CGPoint(x: part[4], y: part[5]), controlPoint1: CGPoint(x: part[0], y: part[1]), controlPoint2: CGPoint(x: part[2], y: part[3]))
+      }
+      return path
+    }
     switch self {
     case .rings:
       for (radius, colour) in [(12.6, DockIcon.red), (8.4, DockIcon.leaf), (4.2, DockIcon.blue)] {
@@ -61,15 +70,27 @@ enum DockIcon: Int, CaseIterable {
       line(through([(3, 11.5), (9, 6.5), (13, 9.5), (20, 3.5)]), DockIcon.red, 2.2)
       line(through([(15.5, 3), (20.5, 3), (20.5, 8)]), DockIcon.red, 2.2)
     case .food:
-      line(through([(7, 3), (7, 21)]), DockIcon.orange, 2.2)
-      let fork = through([(4, 3), (4, 8)])
-      fork.addArc(withCenter: CGPoint(x: 7, y: 8), radius: 3, startAngle: .pi, endAngle: 0, clockwise: false)
-      fork.addLine(to: CGPoint(x: 10, y: 3))
-      line(fork, DockIcon.orange, 2.2)
-      let knife = through([(17, 21), (17, 14), (14, 14)])
-      knife.addCurve(to: CGPoint(x: 17, y: 3), controlPoint1: CGPoint(x: 14, y: 8), controlPoint2: CGPoint(x: 15, y: 4))
-      knife.close()
-      line(knife, DockIcon.orange, 2.2)
+      let outline: [[[CGFloat]]] = [
+        [[2.7, 16], [2.8, 19.6, 3.5, 22.6, 4.9, 24.3], [9.2, 27.3, 21.8, 27.7, 26.2, 25.3], [28.6, 22.4, 29.7, 17.2, 29.4, 12.9]],
+        [[2.7, 16], [9, 19.6, 20.5, 19.6, 29.4, 12.9]],
+        [[2.7, 16], [1.6, 13.7, 2.1, 11.2, 4.1, 10.6], [4, 8.8, 5.7, 7.6, 7.4, 7.9], [8.1, 6.1, 10.1, 5.2, 11.7, 5.8], [12.9, 3.9, 15.4, 3.6, 16.9, 4.8], [18.5, 3.9, 20.6, 4.5, 21.3, 6], [23.2, 5.7, 24.8, 6.9, 25, 8.4], [27, 8.3, 28.3, 9.7, 27.9, 11.2], [28.9, 11.4, 29.4, 12, 29.4, 12.9]],
+      ]
+      let grains: [[[CGFloat]]] = [
+        [[7.4, 11.6], [6.9, 12.4, 6.8, 13.2, 7.1, 14.1]],
+        [[11.2, 9.4], [11.9, 8.8, 12.6, 8.6, 13.5, 8.6]],
+        [[11.4, 12.6], [11.5, 13.7, 12.1, 14.5, 13.1, 14.9]],
+        [[17.2, 8.8], [18.2, 8.8, 19, 9.1, 19.7, 9.7]],
+        [[16.6, 12.3], [16.8, 13.4, 17.5, 14, 18.6, 14.1]],
+        [[22, 12.9], [22.7, 12.6, 23.2, 12.1, 23.4, 11.3]],
+      ]
+      let foot: [[CGFloat]] = [[9.4, 27.4], [13.4, 27.9, 17.6, 27.9, 21.4, 27.4], [21.5, 28.3, 21.5, 29.2, 21.3, 30.1], [17.5, 30.9, 13, 30.9, 9.6, 30], [9.3, 29.2, 9.3, 28.2, 9.4, 27.4]]
+      for part in outline { line(curved(part), DockIcon.rice, 2.2) }
+      for grain in grains { line(curved(grain), DockIcon.rice, 1.8) }
+      let base = curved(foot)
+      base.close()
+      (coloured ? DockIcon.rice : .white).setFill()
+      base.fill()
+      line(base, DockIcon.rice, 1)
     case .target:
       // It has more lines than the others, so it is a little bigger
       context.translateBy(x: 141, y: 141)

@@ -54,10 +54,12 @@ export const TargetIcon = () => (
   </Svg>
 );
 
-/** The same numbers are in Dock.swift */
+/** A bowl of rice, after a picture. The same numbers are in Dock.swift. */
 export const FoodIcon = () => (
-  <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke={color.orange} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-    <Path d="M7 3V21M4 3V8A3 3 0 0 0 10 8V3M17 21V14H14C14 8 15 4 17 3Z" />
+  <Svg width={33} height={33} viewBox="0 0 32 32" fill="none" stroke="#ae4512" strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M2.7 16C2.8 19.6 3.5 22.6 4.9 24.3C9.2 27.3 21.8 27.7 26.2 25.3C28.6 22.4 29.7 17.2 29.4 12.9M2.7 16C9 19.6 20.5 19.6 29.4 12.9M2.7 16C1.6 13.7 2.1 11.2 4.1 10.6C4 8.8 5.7 7.6 7.4 7.9C8.1 6.1 10.1 5.2 11.7 5.8C12.9 3.9 15.4 3.6 16.9 4.8C18.5 3.9 20.6 4.5 21.3 6C23.2 5.7 24.8 6.9 25 8.4C27 8.3 28.3 9.7 27.9 11.2C28.9 11.4 29.4 12 29.4 12.9" strokeWidth={2.2} />
+    <Path d="M7.4 11.6C6.9 12.4 6.8 13.2 7.1 14.1M11.2 9.4C11.9 8.8 12.6 8.6 13.5 8.6M11.4 12.6C11.5 13.7 12.1 14.5 13.1 14.9M17.2 8.8C18.2 8.8 19 9.1 19.7 9.7M16.6 12.3C16.8 13.4 17.5 14 18.6 14.1M22 12.9C22.7 12.6 23.2 12.1 23.4 11.3" strokeWidth={1.8} />
+    <Path d="M9.4 27.4C13.4 27.9 17.6 27.9 21.4 27.4C21.5 28.3 21.5 29.2 21.3 30.1C17.5 30.9 13 30.9 9.6 30C9.3 29.2 9.3 28.2 9.4 27.4Z" fill="#ae4512" strokeWidth={1} />
   </Svg>
 );
 
