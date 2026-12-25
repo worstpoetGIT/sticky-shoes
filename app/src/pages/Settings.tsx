@@ -10,8 +10,6 @@ import { color } from '../theme';
 import { Grid, Head, Section, Status, Tile } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
 import { useWeather } from '../weather';
-import { openPhoneSettings } from '../permissions';
-import { startsAlone } from '../session';
 import type { Open } from '../../App';
 
 const fail = (error: unknown) => {
@@ -24,14 +22,6 @@ export function Settings({ open }: { open: Open }) {
   const watch = useWatch();
   const { alert } = watch;
   const { area } = useWeather();
-  const [alone, setAlone] = useState<boolean | null>(null);
-  useEffect(() => void startsAlone().then(setAlone, () => {}), []);
-  // iOS asks only once. After that only its own settings can change it.
-  const allowAlone = async () => {
-    const yes = await startsAlone(true).catch(() => false);
-    setAlone(yes);
-    if (!yes) openPhoneSettings();
-  };
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
@@ -83,11 +73,6 @@ export function Settings({ open }: { open: Open }) {
         <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
         <Tile title="Weather" value={area ? ('here' in area ? 'Where you are' : area.name) : 'Off'} onPress={() => open('weather')} />
         <Tile title="Find watch or phone" onPress={() => open('find')} />
-        <Tile
-          title="Start runs from the watch"
-          value={alone === null ? '' : alone ? 'Allowed' : 'Needs Location: Always'}
-          onPress={alone ? undefined : () => void allowAlone()}
-        />
         <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
         <Tile title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />
         <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />

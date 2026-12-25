@@ -20,6 +20,7 @@ pub struct Workout {
     pub calories: Option<u64>,
     /// Metres
     pub distance: Option<u64>,
+    pub steps: Option<u64>,
     pub heart: Option<Heart>,
     /// Beats a minute, evenly over the time it lasted. Empty when the watch does not give them.
     pub beats: Vec<u8>,
@@ -96,6 +97,7 @@ pub fn totals(reply: &Tlv) -> Option<Workout> {
         seconds: known(0x12),
         calories: known(0x06),
         distance: known(0x07),
+        steps: known(0x08).filter(|steps| (1..200_000).contains(steps)),
         heart,
         load: known(0x0D).filter(|load| (1..=5000).contains(load)),
         recovery: known(0x11).filter(|minutes| (1..=7 * 24 * 60).contains(minutes)),

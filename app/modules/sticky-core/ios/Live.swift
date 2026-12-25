@@ -10,10 +10,13 @@ struct LiveState: Record {
   @Field var seconds = 0.0
   @Field var metres: Double?
   @Field var toGo: Double?
+  @Field var guide: String?
+  @Field var sign: String?
 
   var content: ActivityContent<LiveAttributes.ContentState> {
     let state = LiveAttributes.ContentState(
-      paused: paused, clockFrom: Date(timeIntervalSince1970: clockFrom), seconds: seconds, metres: metres, toGo: toGo)
+      paused: paused, clockFrom: Date(timeIntervalSince1970: clockFrom), seconds: seconds, metres: metres, toGo: toGo,
+      guide: guide, sign: sign)
     return ActivityContent(state: state, staleDate: nil)
   }
 }

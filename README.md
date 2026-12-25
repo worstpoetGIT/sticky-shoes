@@ -39,11 +39,13 @@ app and on the lock screen. The counting is in `core/src/trip.rs`. Planning need
 - a [Valhalla](https://github.com/valhalla/valhalla) with the map of your country, at the address in `VALHALLA`;
 - the names of places, made with `scripts/build-places.py`, in the file in `PLACES`.
 
-A planned route can be sent to the watch, which keeps it under Routes and shows the way during a workout. The map around
-it is saved on the phone, so that it is there without internet. The format of the route is from Gadgetbridge.
+During a planned session the phone leads the way: an arrow that turns with it, the metres to the next turn, and the turn on
+the lock screen (`core/src/lead.rs`). The map around the route is saved on the phone, so that it is there without internet.
+A workout that also ran on the watch keeps the numbers of the watch.
 
-Street maps for the watch are made on the phone from the same map, for any place in the world (`core/src/streets.rs`). Their
-format was worked out by Me7c7 in [HDataResearch](https://codeberg.org/Me7c7/HDataResearch) (MIT).
+The core can also send routes and street maps to the watch (`course.rs`, `streets.rs`), which the app does not use now. The
+format of the routes is from Gadgetbridge, that of the maps was worked out by Me7c7 in
+[HDataResearch](https://codeberg.org/Me7c7/HDataResearch) (MIT).
 
 The way you took stays on your phone. Your start and destination go to the server to find a route and are not kept.
 

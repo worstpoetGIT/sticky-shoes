@@ -60,10 +60,20 @@ pub struct Status {
     pub off_trail: bool,
 }
 
-fn metres(a: Spot, b: Spot) -> f64 {
+pub(crate) fn metres(a: Spot, b: Spot) -> f64 {
     let north = (b[0] - a[0]) * 111_320.0;
     let east = (b[1] - a[1]) * 111_320.0 * a[0].to_radians().cos();
     north.hypot(east)
+}
+
+/// The nearest place on a straight piece, and which part of it lies before that place
+fn foot(ends: [Spot; 2], here: Spot) -> (Spot, f64) {
+    let flat = here[0].to_radians().cos();
+    let line = [(ends[1][0] - ends[0][0]), (ends[1][1] - ends[0][1]) * flat];
+    let me = [(here[0] - ends[0][0]), (here[1] - ends[0][1]) * flat];
+    let long = line[0] * line[0] + line[1] * line[1];
+    let part = if long > 0.0 { ((me[0] * line[0] + me[1] * line[1]) / long).clamp(0.0, 1.0) } else { 0.0 };
+    ([ends[0][0] + part * (ends[1][0] - ends[0][0]), ends[0][1] + part * (ends[1][1] - ends[0][1])], part)
 }
 
 impl Trip {
@@ -131,28 +141,29 @@ impl Trip {
         &self.parts
     }
 
-    /// Where the wearer is now
-    pub fn here(&self) -> Option<Spot> {
-        self.now.map(|(fix, _)| [fix.lat, fix.lon])
+    /// The plan, and how far along each of its corners is
+    pub fn plan(&self) -> (&[Spot], &[f64]) {
+        (&self.plan, &self.marks)
     }
 
-    /// The plan, how far along each of its corners is, and how far the wearer is
-    pub fn way(&self) -> (&[Spot], &[f64], f64) {
-        (&self.plan, &self.marks, self.along)
+    /// Where the wearer is now, how far along the plan the nearest place of it is, and the metres to there.
+    /// Newer than `along`, which waits until enough was walked to be counted.
+    pub fn place(&self) -> Option<(Spot, f64, f64)> {
+        let (fix, _) = self.now?;
+        let here = [fix.lat, fix.lon];
+        if let Some(along) = self.on_trail(fix) {
+            return Some((here, along, 0.0));
+        }
+        let feet = self.plan.windows(2).zip(self.marks.windows(2)).map(|(ends, marks)| {
+            let (foot, part) = foot([ends[0], ends[1]], here);
+            (marks[0] + part * (marks[1] - marks[0]), metres(foot, here))
+        });
+        let (along, off) = feet.min_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((here, along, off))
     }
 
     pub fn is_lost(&self) -> bool {
         self.beside >= LEFT_AFTER
-    }
-
-    pub fn is_fast(&self) -> bool {
-        self.fastest > 12.0
-    }
-
-    /// The last places since the last pause, the newest at the end
-    pub fn lately(&self) -> Vec<Spot> {
-        let part = self.parts.last().map(Vec::as_slice).unwrap_or_default();
-        part[part.len().saturating_sub(120)..].iter().map(|place| [place.0, place.1]).collect()
     }
 
     pub fn fix(&mut self, fix: Fix) {
@@ -224,12 +235,7 @@ impl Trip {
                 if to < *window.start() || from > *window.end() {
                     continue;
                 }
-                let flat = here[0].to_radians().cos();
-                let line = [(ends[1][0] - ends[0][0]), (ends[1][1] - ends[0][1]) * flat];
-                let me = [(here[0] - ends[0][0]), (here[1] - ends[0][1]) * flat];
-                let long = line[0] * line[0] + line[1] * line[1];
-                let part = if long > 0.0 { ((me[0] * line[0] + me[1] * line[1]) / long).clamp(0.0, 1.0) } else { 0.0 };
-                let foot = [ends[0][0] + part * (ends[1][0] - ends[0][0]), ends[0][1] + part * (ends[1][1] - ends[0][1])];
+                let (foot, part) = foot([ends[0], ends[1]], here);
                 let off = metres(foot, here);
                 let along = from + part * (to - from);
                 // After the turning point the way there and the way back are equally near: onwards is likelier

@@ -13,6 +13,9 @@ struct LiveAttributes: ActivityAttributes {
     var seconds: Double
     var metres: Double?
     var toGo: Double?
+    /// What comes next on a planned way, and an SF Symbol for it
+    var guide: String?
+    var sign: String?
 
     func changed(paused now: Bool, at time: Date) -> ContentState {
       guard now != paused else { return self }

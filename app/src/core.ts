@@ -1,4 +1,5 @@
 // The Rust core, see core/src/ffi.rs
+import type { Lead } from './lead';
 import { NativeModule, requireNativeModule, requireNativeView } from 'expo';
 import type { ViewProps } from 'react-native';
 import type { Heart, RoutePoint } from './route';
@@ -28,7 +29,6 @@ export type CoreEvent =
   | { is: 'app_progress'; sending: boolean; percent: number }
   | { is: 'apps'; apps: WatchApp[] }
   | { is: 'apps_done'; problem: string | null }
-  /** A route was sent. `sure`: the watch said that it has it. */
   /** The watch wants to know the weather */
   | { is: 'weather_asked' }
   | { is: 'weather_done'; problem: string | null }
@@ -45,7 +45,6 @@ export type CoreEvent =
   | { is: 'raise_set'; off: number | null; on: number | null }
   | { is: 'maps'; maps: { id: string; version: number }[] }
   | { is: 'maps_done'; problem: string | null }
-  | { is: 'course_done'; sure: boolean; problem: string | null }
   | { is: 'faces'; faces: WatchFace[] }
   | { is: 'faces_done'; problem: string | null }
   /** While the heart is listened to: beats so far, and beats a minute lately */
@@ -97,6 +96,7 @@ export type WatchWorkout = {
   load: number | null;
   /** Minutes */
   recovery: number | null;
+  steps: number | null;
   route: RoutePoint[];
   /** The watch has a route, but it could not be read this time */
   route_missing: boolean;
@@ -146,9 +146,7 @@ type Request =
   | { do: 'find_watch'; ring: boolean }
   | { do: 'alert'; on: boolean; now: number }
   | { do: 'maps'; country?: string }
-  | { do: 'send_map'; id: string; path: string; country?: string }
   | { do: 'remove_map'; id: string; country?: string }
-  | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
   | ({ do: 'music' } & Omit<Playing, 'source'>)
   | { do: 'tell_app'; message: string }
   | ({ do: 'person' } & Wearer)
@@ -173,7 +171,7 @@ type TripRequest =
 type TripPath = { spans: [number, number | null][]; parts: RoutePoint[][] };
 
 /** The card on the lock screen, see Live.swift */
-type Card = { paused: boolean; clockFrom: number; seconds: number; metres: number | null; toGo: number | null };
+type Card = { paused: boolean; clockFrom: number; seconds: number; metres: number | null; toGo: number | null; guide: string | null; sign: string | null };
 export type Tap = { do: 'pause' | 'resume' | 'stop'; at: number };
 type Address = { name: string; area: string; lat: number; lon: number };
 
@@ -228,23 +226,12 @@ export const core = (request: Request) => ask<Output>(request);
 export const readPackage = (file: string) => ask<{ package: string; version: string }>({ do: 'package', file });
 export const newDeviceId = () => ask<{ id: string }>({ do: 'device_id' }).id;
 
-/** A street map for the watch, see core/src/streets.rs. Pieces of the world map come from files, by their number at zoom 14. */
-export const streets = {
-  start: (name: string, edges: { west: number; north: number; east: number; south: number }) => void ask({ do: 'streets_start', name, ...edges }),
-  piece: (x: number, y: number, path: string) => void ask({ do: 'streets_piece', x, y, path }),
-  finish: (path: string, version: number) => ask<{ size: number }>({ do: 'streets_finish', path, version }).size,
-  stop: () => void ask({ do: 'streets_stop' }),
-};
-
 export const trip = (request: TripRequest) => ask<TripStatus>(request);
 export const tripSaved = () => ask<{ saved: unknown }>({ do: 'trip_save' }).saved;
 export const tripPath = () => ask<TripPath>({ do: 'trip_path' });
 
-/** What the watch draws, in points of its screen, see core/src/view.rs */
-type View = { waiting?: true; way?: number[][]; streets?: number[][]; turn?: [number, 'left' | 'right' | 'back'] | null; planned?: boolean };
-export const tripView = () => ask<View>({ do: 'trip_view' });
-/** A piece of the world map with the streets around a session. They are forgotten when it ends. */
-export const tripStreets = (x: number, y: number, path: string) => void ask({ do: 'trip_streets', x, y, path });
+/** Which way to go along the plan, see core/src/lead.rs */
+export const tripLead = () => ask<Lead>({ do: 'trip_lead' });
 
 export const live = {
   start: (name: string, symbol: string, card: Card) => native.liveStart(name, symbol, card),

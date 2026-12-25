@@ -11,7 +11,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "20",
+      "buildNumber": "21",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -61,7 +61,6 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "With Always you can start a run on your watch while this iPhone stays locked in your pocket. Sticky Shoes only looks where you are during a session.",
           "locationWhenInUsePermission": "Sticky Shoes shows where you are on the map, measures the way you go during a session, and gets the weather for your watch.",
           "isIosBackgroundLocationEnabled": true
         }

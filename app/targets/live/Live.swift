@@ -73,6 +73,21 @@ private struct Distance: View {
   }
 }
 
+/// The next turn of a planned way
+private struct Guide: View {
+  let state: Shown
+
+  var body: some View {
+    if let guide = state.guide, !state.paused {
+      HStack(spacing: 10) {
+        if let sign = state.sign { Image(systemName: sign).font(.title2.weight(.bold)).foregroundStyle(blue) }
+        Text(guide).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+        Spacer(minLength: 0)
+      }
+    }
+  }
+}
+
 struct LiveSession: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: LiveAttributes.self) { context in
@@ -88,6 +103,7 @@ struct LiveSession: Widget {
           Spacer()
           Distance(state: context.state)
         }
+        Guide(state: context.state)
         Buttons(state: context.state)
       }
       .padding(16)
@@ -103,14 +119,19 @@ struct LiveSession: Widget {
           }
         }
         DynamicIslandExpandedRegion(.trailing) { Distance(state: context.state) }
-        DynamicIslandExpandedRegion(.bottom) { Buttons(state: context.state) }
+        DynamicIslandExpandedRegion(.bottom) {
+          VStack(spacing: 10) {
+            Guide(state: context.state)
+            Buttons(state: context.state)
+          }
+        }
       } compactLeading: {
-        Image(systemName: context.state.paused ? "pause.fill" : context.attributes.symbol).foregroundStyle(blue)
+        Image(systemName: context.state.paused ? "pause.fill" : context.state.sign ?? context.attributes.symbol).foregroundStyle(blue)
       } compactTrailing: {
         // The clock takes all the room it can get
         Clock(state: context.state).frame(maxWidth: 52)
       } minimal: {
-        Image(systemName: context.state.paused ? "pause.fill" : context.attributes.symbol).foregroundStyle(blue)
+        Image(systemName: context.state.paused ? "pause.fill" : context.state.sign ?? context.attributes.symbol).foregroundStyle(blue)
       }
     }
   }

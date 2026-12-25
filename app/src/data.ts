@@ -64,8 +64,9 @@ export type Activity = {
   recovery?: number | null;
   /** The watch has a route that is not here yet */
   partial?: true;
+  /** The watch's own count, or that of the phone. Null: there is none. */
+  steps?: number | null;
   /** The rest only comes with a session that this phone recorded */
-  steps?: number;
   spans?: Span[];
   /** Kilometres of the way that was planned */
   planned?: number;
@@ -222,6 +223,12 @@ export function zonesIn({ beats, time, seconds, minutes }: Activity): Zones | nu
   return beats ? zonesOf(beats, seconds ?? minutes * 60, born ? new Date(time).getFullYear() - born : null) : null;
 }
 
+/** On foot, from the readings of every minute, for when the workout itself has none. The pauses are in it. */
+export function stepsAround({ type, day, time, end, steps }: Activity): number | null {
+  if (steps || !end || !['run', 'walk', 'mountain'].includes(ACTIVITIES[type].shape)) return null;
+  return Math.round(during(minutesOf(day), dayStart(day).getTime() / 1000, [[time / 1000, end / 1000]]).steps) || null;
+}
+
 export function saveSettings(change: Partial<Settings>) {
   const settings = { ...data.settings, ...change };
   write('settings', 'all', JSON.stringify(settings));
@@ -347,9 +354,9 @@ function saveMoments<T extends [number, ...unknown[]]>(what: 'stress' | 'moods',
   changed();
 }
 
-/** When the workouts began that are here in full. Those from before build 5 lack the training load. */
+/** When the workouts began that are here in full. Those from before build 21 lack the steps. */
 export function knownWorkouts() {
-  const partial = new Set(data.activity.filter((item) => item.partial || (item.load === undefined && !item.spans)).map((item) => item.id));
+  const partial = new Set(data.activity.filter((item) => item.partial || ((item.load === undefined || item.steps === undefined) && !item.spans)).map((item) => item.id));
   return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
 }
 
@@ -371,12 +378,19 @@ type Recorded = {
 export function saveSession(entry: Recorded | { id: string; steps: number }): string {
   if ('id' in entry) {
     const old = data.activity.find((item) => item.id === entry.id);
-    if (old && !old.watched) save('activity', old.id, { ...old, id: undefined, steps: entry.steps });
+    if (old?.spans && !old.watched) save('activity', old.id, { ...old, id: undefined, steps: entry.steps });
     return entry.id;
   }
   const { type, started, ended, seconds, metres, spans, points, planned } = entry;
-  const id = `phone-${Math.round(started)}`;
   const path = tidy(points);
+  // The watch has brought the same one already: its numbers count, and one session must not become two
+  const same = ACTIVITIES[type].outdoor && data.activity.find((item) => item.id.startsWith('watch-') && item.km > 0 && together(item, started, ended));
+  if (same) {
+    if (path.length > 1 && routeOf(same.id).length < 2) writeHere('route', same.id, JSON.stringify(path));
+    changed();
+    return same.id;
+  }
+  const id = `phone-${Math.round(started)}`;
   if (path.length > 1) writeHere('route', id, JSON.stringify(path));
   const km = Math.round(metres / 10) / 100;
   const { weight } = data.settings.profile;
@@ -431,8 +445,12 @@ export function completeSessions() {
   changed();
 }
 
+/** Whether both are the same session: for more than half of the shorter one they ran together. In seconds. */
+const together = ({ time, end }: Activity, start: number, stop: number) =>
+  !!end && Math.min(end / 1000, stop) - Math.max(time / 1000, start) > 0.5 * Math.min(stop - start, (end - time) / 1000);
+
 export function saveWorkout(workout: WatchWorkout) {
-  const { start, end, kind, seconds, calories, distance, heart, load, recovery, route, route_missing } = workout;
+  const { start, end, kind, seconds, calories, distance, heart, load, recovery, steps, route, route_missing } = workout;
   const beats = workout.beats.length ? { beats: thinned(workout.beats) } : {};
   const id = `watch-${start}`;
   const day = dayId(new Date(start * 1000));
@@ -440,32 +458,38 @@ export function saveWorkout(workout: WatchWorkout) {
   // Here already, and perhaps changed by hand: only what was missing is added
   const old = data.activity.find((item) => item.id === id);
   if (old && !old.partial) {
-    save('activity', id, { ...old, id: undefined, load, recovery, ...beats });
+    save('activity', id, { ...old, id: undefined, load, recovery, steps, ...beats });
     return changed();
   }
-  // Started on the watch and on the phone: one session, not two. That of the phone knows the pauses.
-  const both = data.activity.find(
-    (item) => item.spans && item.end && Math.min(item.end / 1000, end) - Math.max(item.time / 1000, start) > 0.5 * Math.min(end - start, item.end / 1000 - item.time / 1000),
-  );
-  if (both) {
-    if (path.length > 1 && routeOf(both.id).length < 2) writeHere('route', both.id, JSON.stringify(path));
-    write('activity', id, null);
-    save('activity', both.id, { ...both, id: undefined, load, recovery, ...beats });
-    return changed();
-  }
-  if (path.length > 1) writeHere('route', id, JSON.stringify(path));
-  write('activity', id, JSON.stringify({
+  const numbers = {
     day,
     time: start * 1000,
     end: end * 1000,
-    type: activityFromWatch(kind),
     minutes: Math.max(1, Math.round((seconds ?? end - start) / 60)),
     seconds: seconds ?? end - start,
     km: Math.round((distance ?? 0) / 10) / 100,
     calories: calories ?? 0,
     heart: heart ?? heartBetween(day, start, end),
+  };
+  // Started on the watch and on the phone: one session, not two
+  const both = data.activity.find((item) => item.spans && together(item, start, end));
+  if (both) {
+    // Outside, the watch measured it with its own GPS and the phone only showed the way
+    const measured = !!ACTIVITIES[both.type].outdoor && !!distance;
+    if (path.length > 1 && (measured || routeOf(both.id).length < 2)) writeHere('route', both.id, JSON.stringify(path));
+    write('activity', id, null);
+    save('activity', both.id, {
+      ...both, id: undefined, ...(measured && { ...numbers, watched: true as const }), load, recovery, steps: steps ?? both.steps, ...beats,
+    });
+    return changed();
+  }
+  if (path.length > 1) writeHere('route', id, JSON.stringify(path));
+  write('activity', id, JSON.stringify({
+    ...numbers,
+    type: activityFromWatch(kind),
     load,
     recovery,
+    steps,
     ...beats,
     ...(route_missing && { partial: true }),
   } satisfies Activity));

@@ -175,12 +175,87 @@ private struct TodayView: View {
   }
 }
 
+// MARK: Lock screen
+
+/// Whole circles, and in one colour: iOS takes the colours of the wallpaper there
+private struct LockRings: View {
+  let parts: [Double]
+
+  var body: some View {
+    GeometryReader { space in
+      let size = min(space.size.width, space.size.height)
+      let line = 0.115 * size
+      ZStack {
+        ForEach(0..<3, id: \.self) { index in
+          let part = index < parts.count ? parts[index] : 0
+          let style = StrokeStyle(lineWidth: line, lineCap: .round)
+          let across = size - line - Double(index) * 2 * 1.3 * line
+          ZStack {
+            Circle().stroke(.white.opacity(0.25), style: style)
+            if part > 0.005 {
+              Circle().trim(from: 0, to: min(part, 1)).rotation(.degrees(-90)).stroke(.white, style: style).widgetAccentable()
+            }
+          }
+          .frame(width: across, height: across)
+        }
+      }
+      .frame(width: space.size.width, height: space.size.height)
+    }
+  }
+}
+
+private struct LockView: View {
+  let moment: Moment
+  let wide: Bool
+
+  private func percent(_ index: Int) -> String {
+    guard let rings = moment.shown?.rings, index < rings.count else { return "–" }
+    return "\(Int((rings[index] * 100).rounded(.down)))%"
+  }
+
+  var body: some View {
+    let rings = LockRings(parts: moment.shown?.rings ?? [])
+    if wide {
+      HStack(spacing: 10) {
+        rings.aspectRatio(1, contentMode: .fit)
+        VStack(alignment: .leading, spacing: 1) {
+          ForEach(Array(["Move", "Exercise", "Stand"].enumerated()), id: \.offset) { index, name in
+            HStack(spacing: 5) {
+              Text(name).foregroundStyle(.secondary)
+              Text(percent(index)).fontWeight(.bold).monospacedDigit()
+            }
+          }
+        }
+        .font(.system(size: 14))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+      }
+    } else {
+      rings.accessibilityLabel("Move \(percent(0)), exercise \(percent(1)), stand \(percent(2))")
+    }
+  }
+}
+
+private struct TodayAnywhere: View {
+  @Environment(\.widgetFamily) private var family
+  let moment: Moment
+
+  @ViewBuilder var body: some View {
+    switch family {
+    case .accessoryCircular: LockView(moment: moment, wide: false)
+    case .accessoryRectangular: LockView(moment: moment, wide: true)
+    default: TodayView(moment: moment)
+    }
+  }
+}
+
 struct TodayWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "today", provider: Moments()) { TodayView(moment: $0).behind { Color.black } }
+    StaticConfiguration(kind: "today", provider: Moments()) { TodayAnywhere(moment: $0).behind { Color.black } }
       .configurationDisplayName("Today")
       .description("Your rings, sleep, steps and distance.")
-      .supportedFamilies([.systemMedium])
+      .supportedFamilies([.systemMedium, .accessoryCircular, .accessoryRectangular])
       .contentMarginsDisabled()
   }
 }

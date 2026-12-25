@@ -1,26 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
-import { around, forWatch, mapId, type Area } from '../area';
+import { around, type Area } from '../area';
+import { noted } from '../db';
 import { removeMap, saveArea, useMaps } from '../offline';
 import { search, type Place } from '../places';
 import { color } from '../theme';
 import { Button, Card, Choice, Field, Grid, Head, Label, Note, Section, Status, Touch } from '../ui';
-import { listMaps, release, removeWatchMap, useWatch } from '../watch';
-import { bringMap, mapNames, useMaking } from '../watchMap';
+import { listMaps, removeWatchMap, useWatch } from '../watch';
 
 const SIZES = ['Town', 'City', 'Region'] as const;
 /** Kilometres to every side */
 const KM: Record<(typeof SIZES)[number], number> = { Town: 6, City: 15, Region: 28 };
 
-const watchArea = (area: string) => forWatch(area.split(',').map(Number) as Area);
-
 /** Any place in the world on the phone, to be there without internet */
 export function Maps({ close }: { close: () => void }) {
   const { kept, going } = useMaps();
   const { phase, message, maps, syncedAt } = useWatch();
-  const making = useMaking();
-  const free = phase === 'off' && !(making && !making.problem);
-  const names = mapNames();
+  const free = phase === 'off';
+  // From the time when our app sent maps. The watch only tells their numbers.
+  const names: Record<string, string> = JSON.parse(noted('watch_map_names') ?? '{}');
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,23 +89,15 @@ export function Maps({ close }: { close: () => void }) {
               <Text style={styles.name}>{one.name}</Text>
               <Label>{one.bytes ? `${Math.max(1, Math.round(one.bytes / 1e6))} MB` : 'Saved'}</Label>
             </View>
-            {syncedAt !== null && !maps.list?.includes(mapId(watchArea(one.area).join())) && (
-              <Button small title="To the watch" disabled={!free} onPress={() => void bringMap(watchArea(one.area), one.name!)} />
-            )}
             <Button small title="Remove" tint={color.red} onPress={() => remove(one.area, one.name!)} />
           </Card>
         ))}
       </Grid>
       {!chosen.length && !now.length && <Note>No maps yet. The map around a route you plan is saved by itself.</Note>}
-      {syncedAt !== null && (
+      {syncedAt !== null && maps.list?.length !== 0 && (
         <>
           <Section>ON YOUR WATCH</Section>
-          {making ? (
-            <Status failed={making.problem !== ''}>{making.problem || `Making the map for your watch, ${making.percent}%`}</Status>
-          ) : (maps.going || maps.message !== '') && (
-            <Status failed={maps.failed && !maps.going}>{maps.going ? message : maps.message}</Status>
-          )}
-          {maps.going && <Button title="Stop" onPress={release} />}
+          {(maps.going || maps.message !== '') && <Status failed={maps.failed && !maps.going}>{maps.going ? message : maps.message}</Status>}
           <Grid>
             {maps.list?.map((id) => (
               <Card key={id} style={styles.map}>
@@ -116,9 +106,8 @@ export function Maps({ close }: { close: () => void }) {
               </Card>
             ))}
           </Grid>
-          {maps.list?.length === 0 && <Note>No maps on your watch</Note>}
           <Button title={maps.list ? 'Look again' : 'See the maps on your watch'} disabled={!free} onPress={listMaps} />
-          <Note>A city takes a few minutes. Keep Sticky Shoes open and the watch close by. The watch gets up to 15 km around the middle.</Note>
+          <Note>Maps from earlier versions. Your watch does not need them any more.</Note>
         </>
       )}
       <Note>Maps © OpenMapTiles, data from OpenStreetMap.</Note>

@@ -334,6 +334,7 @@ impl Watch {
                     .with(0x05, 7800u32.to_be_bytes())
                     .with(0x06, 210u32.to_be_bytes())
                     .with(0x07, [0xFF; 4])
+                    .with(0x08, 2431u32.to_be_bytes())
                     .with(0x0D, 118u32.to_be_bytes())
                     .with(0x11, 960u16.to_be_bytes())
                     .with(0x12, 1750u32.to_be_bytes())
@@ -613,6 +614,7 @@ fn a_workout_comes_with_its_heart_rate_and_route() {
         kind: Some(140),
         seconds: Some(1750),
         calories: Some(210),
+        steps: Some(2431),
         heart: Some(Heart { low: 88, high: 164, average: Some(128) }),
         beats: vec![88, 120, 164, 140],
         load: Some(118),

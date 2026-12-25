@@ -24,7 +24,7 @@ pub mod streets;
 pub mod stress;
 pub mod tlv;
 pub mod trip;
-pub mod view;
+pub mod lead;
 pub mod water_app;
 pub mod weather;
 pub mod workouts;

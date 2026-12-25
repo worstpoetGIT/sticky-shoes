@@ -11,7 +11,7 @@ import { begin, useSession } from '../session';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, HALF, Head, Label, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
-import { bpm } from './Today';
+import { bpm, number } from './Today';
 
 const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open }) => {
   const { shape, tint, tempo } = ACTIVITIES[item.type];
@@ -25,6 +25,7 @@ const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open })
         <Text style={styles.main}>{item.km ? `${item.km.toFixed(2)} km` : time}</Text>
         {pace !== '' && <Text style={styles.pace}>{pace}</Text>}
         <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}{item.km ? ` · ${time}` : ''}</Text>
+        {!!item.steps && <Text style={styles.dim}>{number(item.steps)} steps</Text>}
         <Text style={styles.dim}>{[item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}</Text>
       </View>
     </Touch>

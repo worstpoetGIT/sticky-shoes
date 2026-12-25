@@ -45,8 +45,6 @@ type WatchState = {
   alert: { on: boolean | null; going: boolean; message: string; failed: boolean };
   /** Turning "Raise to wake" off and on */
   raise: { going: boolean; message: string; failed: boolean };
-  /** Bringing a planned route to the watch. `name`: which one. */
-  route: { going: boolean; message: string; failed: boolean; name: string };
   /** Whether the watch measures stress by itself, as far as we know. `left`: seconds of listening to the heart. */
   rest: { on: boolean; going: boolean; message: string; failed: boolean; left: number | null; rate: number | null };
 };
@@ -66,7 +64,6 @@ let state: WatchState = {
   wanted: false,
   alert: { on: noted('watch_alert') === null ? null : noted('watch_alert') === '1', going: false, message: '', failed: false },
   raise: { going: false, message: '', failed: false },
-  route: { going: false, message: '', failed: false, name: '' },
   rest: { on: noted('stress_on') === '1', going: false, message: '', failed: false, left: null, rate: null },
 };
 const listeners = new Set<() => void>();
@@ -122,8 +119,6 @@ const free = () =>
 
 /** Without a tap, so without buzzing. Only with a watch that was paired before. False when it did not work. */
 export async function syncQuietly(what: 'all' | 'water' = 'all') {
-  // With the connection lost it has to come back, map or not
-  if (showsMap() && linked) return true;
   if (!isAccountId(await accountId()) || !(await watchKey())) return true;
   // One that is going may be past the water already
   if (what === 'water') await free();
@@ -147,7 +142,7 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest' | 'route' | 'maps' | 'raise' | 'alert' | 'sky' | 'find';
+  about: 'apps' | 'faces' | 'rest' | 'maps' | 'raise' | 'alert' | 'sky' | 'find';
   request:
     | { do: 'apps' | 'faces' | 'listen' | 'stress_off' | 'raise_to_wake' }
     | { do: 'install'; file: string }
@@ -156,8 +151,7 @@ type Errand = {
     | { do: 'weather'; weather: Weather }
     | { do: 'find_watch'; ring: boolean }
     | { do: 'alert'; on: boolean; now: number }
-    | { do: 'course'; name: string; line: [number, number][]; heights: [number, number][] }
-    | { do: 'maps' | 'remove_map' | 'send_map'; id: string; path: string; country?: string };
+    | { do: 'maps' | 'remove_map'; id: string; path: string; country?: string };
   start: string;
   done: string;
   /** Only the score of this minute is wanted */
@@ -248,7 +242,7 @@ function weatherOver() {
 }
 /** The watch asks again and again: every ten minutes is enough */
 function weatherWanted() {
-  if (!linked || showsMap() || state.phase !== 'off' || Date.now() - weatherAt < 10 * 60_000) return;
+  if (!linked || state.phase !== 'off' || Date.now() - weatherAt < 10 * 60_000) return;
   weatherAt = Date.now();
   linked = false;
   quiet = true;
@@ -272,18 +266,8 @@ export const repairRaise = () =>
 const country = () => countryOf(Intl.DateTimeFormat().resolvedOptions().locale)?.country;
 export const listMaps = () =>
   go({ about: 'maps', request: { do: 'maps', id: '', path: '', country: country() }, start: 'Looking which maps are on your watch…', done: '' });
-/** `path`: a file made by `streets` in core.ts */
-export const sendMap = (id: string, path: string, name: string) =>
-  go({ about: 'maps', request: { do: 'send_map', id, path, country: country() }, start: `Getting ready to send ${name}…`, done: `${name} is on your watch.` });
 export const removeWatchMap = (id: string, name: string) =>
   go({ about: 'maps', request: { do: 'remove_map', id, path: '', country: country() }, start: `Removing ${name}…`, done: `${name} is gone from your watch.` });
-
-/** The watch keeps it under Routes, and shows the way during a workout */
-export function sendRoute(name: string, { line, heights = [] }: { line: [number, number][]; heights?: [number, number][] }) {
-  if (state.phase !== 'off') return;
-  set({ route: { ...state.route, name } });
-  go({ about: 'route', request: { do: 'course', name, line, heights }, start: 'Offering the route to your watch…', done: 'The route is on your watch.' });
-}
 
 /** Seconds of heartbeats that the watch wants to know before it measures stress by itself */
 export const LISTEN = 60;
@@ -504,34 +488,9 @@ function readMoods() {
 
 function readWorkouts() {
   set({ message: 'Reading your workouts…' });
-  // Those read before build 5 lack the training load
-  const from = noted('loads_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY;
+  // Those read before build 21 lack the steps
+  const from = noted('steps_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY;
   run(() => core({ do: 'workouts', from, to: seconds(), known: knownWorkouts() }));
-}
-
-/** What a running session answers when our app on the watch asks for its map. Null: none is running. See session.ts. */
-export type MapAsk = { do?: 'pause' | 'resume' | 'stop' | 'list' | 'go'; /** Which route of the list, none for a run without one */ r?: string; k?: 'run' | 'walk' };
-let mapOf: (ask: MapAsk) => string | null = () => null;
-export const onMap = (answer: typeof mapOf) => void (mapOf = answer);
-/** When the watch last showed it. Meanwhile there is no sync by itself: the map would stand still. */
-let mapAt = 0;
-const showsMap = () => Date.now() - mapAt < 15_000;
-const WORDS = ['pause', 'resume', 'stop', 'list', 'go'];
-/** Null when it is about something else */
-function mapAsk(text: string): MapAsk | null {
-  if (!text.startsWith('{"t":"map"')) return null;
-  try {
-    const { do: what, r, k } = JSON.parse(text);
-    return { ...(WORDS.includes(what) && { do: what }), ...(typeof r === 'string' && { r }), k: k === 'walk' ? 'walk' : 'run' };
-  } catch {
-    return {};
-  }
-}
-function tellMap(ask: MapAsk = {}, asked = false) {
-  const text = mapOf(ask);
-  if (!text && !asked) return;
-  if (text && ask.do !== 'list') mapAt = Date.now();
-  if (linked && state.phase === 'off') run(() => core({ do: 'tell_app', message: text ?? '{"t":"end"}' }));
 }
 
 let talking: ReturnType<typeof talk> | null = null;
@@ -568,7 +527,7 @@ function waterNow() {
 export function isFresh() {
   const ago = Date.now() - Number(noted('synced_at') ?? 0);
   // Not with a build that has to look at everything once more
-  return ago >= 0 && ago < FRESH && dayId(new Date(Date.now() - ago)) === dayId(new Date()) && !!noted('loads_read');
+  return ago >= 0 && ago < FRESH && dayId(new Date(Date.now() - ago)) === dayId(new Date()) && !!noted('steps_read');
 }
 
 function waterDone(problem: string) {
@@ -660,7 +619,7 @@ let asked: Partial<Record<GoalName, number>> = {};
 
 let told = -1;
 function tellProgress(sending: boolean, percent: number) {
-  const message = sending ? `Sending, ${percent}%` : errand?.about === 'maps' ? 'The watch is reading the map…' : `The watch is installing it, ${percent}%`;
+  const message = sending ? `Sending, ${percent}%` : `The watch is installing it, ${percent}%`;
   set({ message });
   const step = Math.floor(percent / 10) + (sending ? 0 : 100);
   if (step !== told) log(message);
@@ -972,7 +931,7 @@ function handle(event: CoreEvent) {
       log('✓ Workouts read');
       completeSessions();
       note('workouts_read', String(seconds()));
-      note('loads_read', '1');
+      note('steps_read', '1');
       return void bringWeather();
     case 'skipped':
       settled();
@@ -983,21 +942,18 @@ function handle(event: CoreEvent) {
       return readMoods();
     case 'app_answer':
       settled();
-      if (!showsMap()) log(`⌚ Water app answered ${event.code}`);
+      log(`⌚ Water app answered ${event.code}`);
       return talking?.answered(event.code);
     case 'app_said': {
       const first = !isAppOpen();
       spokeAt = Date.now();
-      const map = mapAsk(event.text);
-      if (map) {
-        if (map.do) log(`⌚ Map: ${map.do}`);
-        return tellMap(map, true);
-      }
       take(); // tapped on the widget while iOS had this app asleep
       const told = readDrinks(event.text);
-      const same = told && isSame(told, waterNow());
+      // From a version that also had a map. Nothing would end a talk that begins with it.
+      if (!told) return log(`⌚ Water app, not understood: ${event.text}`);
+      const same = isSame(told, waterNow());
       if (first || !same) log(`⌚ Water app: ${event.text}`);
-      if (same) return tellMap();
+      if (same) return;
       if (talking) talking.heard(event.text);
       else if (linked) {
         linked = false;
@@ -1007,7 +963,7 @@ function handle(event: CoreEvent) {
         bringWaterTogether(event.text);
       } else {
         // Before its turn: kept here now, and confirmed when the water is brought together
-        saveDrinks(told?.e ?? []);
+        saveDrinks(told.e);
         unanswered = true;
       }
       return;
@@ -1101,14 +1057,6 @@ function handle(event: CoreEvent) {
         feel.failed();
       }
       return finish(); // and stays connected
-    case 'course_done': {
-      const { sure, problem } = event;
-      log(`${problem ? '✗' : '✓'} Route for the watch: ${problem ?? (sure ? 'the watch has it' : 'sent, but not confirmed')}`);
-      errandOver(problem ?? (sure ? errand?.done : null) ?? 'Sent, but your watch did not confirm it. Look whether it is there.', problem !== null);
-      if (problem !== null) feel.failed();
-      quiet = quiet || problem !== null;
-      return finish(); // and stays connected
-    }
     case 'beats':
       return heard(event.rate);
     case 'stress_answer':

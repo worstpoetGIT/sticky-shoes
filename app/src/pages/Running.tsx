@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { duration, tempo } from '../route';
+import { Arrow } from '../Arrow';
 import { RouteMap } from '../RouteMap';
 import { pause, resume, stop, useSession } from '../session';
 import { color } from '../theme';
-import { Button, Card, CardTitle, Fact, Grid, Head, Note, Touch } from '../ui';
+import { Button, Card, CardTitle, Choice, Fact, Grid, Head, Note, Touch } from '../ui';
 import type { Open } from '../../App';
 
 const NOTHING: [number, number][] = [];
+const VIEWS = ['Arrow', 'Map'] as const;
 
 /** Seconds so far, counted here so that it moves every second without asking the core */
 export function useClock(session: ReturnType<typeof useSession>) {
@@ -27,6 +29,7 @@ export function useClock(session: ReturnType<typeof useSession>) {
 export function Running({ open, close }: { open: Open; close: () => void }) {
   const session = useSession();
   const seconds = useClock(session);
+  const [view, setView] = useState<(typeof VIEWS)[number]>('Arrow');
   const planned = useMemo(() => session?.plan?.line.map(([lat, lon]) => [lon, lat] as [number, number]) ?? NOTHING, [session?.plan]);
   // It was stopped on the lock screen
   useEffect(() => {
@@ -34,7 +37,7 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
   }, [!session]);
   if (!session) return <Head title="Session" />;
 
-  const { type, status, plan, path, here, problem } = session;
+  const { type, status, plan, path, here, problem, lead } = session;
   const { name, shape, tint, outdoor, tempo: kind = 'pace' } = ACTIVITIES[type];
   const km = status.metres / 1000;
   const fast = km > 0.05 ? tempo(kind, km, seconds) : null;
@@ -55,9 +58,10 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
   return (
     <>
       <Head over={plan ? `To ${plan.to}` : 'Session'} title={name}><Button small title="Hide" onPress={close} /></Head>
-      {outdoor && <RouteMap planned={planned} done={path} here={here} follow height={380} />}
+      {plan && <Choice options={VIEWS} chosen={view} onChoose={setView} />}
+      {plan && view === 'Arrow' && <Arrow lead={lead ?? { planned: true, waiting: true }} />}
+      {outdoor && !(plan && view === 'Arrow') && <RouteMap planned={planned} done={path} here={here} follow height={380} />}
       {problem && <Text style={styles.problem}>{problem}</Text>}
-      {status.off_trail && <Text style={styles.warning}>You are off the planned route. Your real way is still being measured.</Text>}
       <Grid>
         <Card>
           <CardTitle shape={shape} tint={tint}>{status.paused ? 'Paused' : outdoor && !here ? 'Waiting for GPS…' : 'Running'}</CardTitle>
@@ -78,7 +82,7 @@ export function Running({ open, close }: { open: Open; close: () => void }) {
         </Touch>
         <Touch radius={30} onPress={finish} style={styles.button}><Text style={[styles.buttonText, { color: color.red }]}>Stop</Text></Touch>
       </View>
-      <Note>{outdoor ? 'You can lock your phone. ' : ''}Pause and Stop are on the lock screen too. Nothing counts during a pause.</Note>
+      <Note>{plan ? 'With the phone locked, the next turn is on your lock screen. ' : outdoor ? 'You can lock your phone. ' : ''}Pause and Stop are on the lock screen too. Nothing counts during a pause.</Note>
     </>
   );
 }
@@ -87,7 +91,6 @@ const styles = StyleSheet.create({
   clock: { color: color.text, fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   paused: { color: color.orange },
   problem: { color: color.red, fontSize: 14, marginHorizontal: 4 },
-  warning: { color: color.orange, fontSize: 14, marginHorizontal: 4 },
   buttons: { flexDirection: 'row', gap: 10 },
   button: { flex: 1, height: 60, borderRadius: 30, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 19, fontWeight: '700' },

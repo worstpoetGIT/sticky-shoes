@@ -6,8 +6,8 @@ import { noted } from './db';
 import { log } from './log';
 import { shownOf } from './shown';
 
-/** iOS draws a widget only some 40 times a day for an app that is not open, and water must always be among them */
-const OFTEN = 45 * 60_000;
+/** iOS draws a widget only some 40 to 70 times a day while the app is not open. A little less than the time between two syncs, so that each can show the rings. */
+const OFTEN = 19 * 60_000;
 let last = '';
 let lastWater = '';
 let lastRest = '';

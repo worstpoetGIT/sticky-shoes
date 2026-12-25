@@ -6,15 +6,14 @@ import { dayStart } from '../calc';
 import { dropRoute, getData, keepRoute, myRoutes, routeOf } from '../data';
 import { feel } from '../haptics';
 import { findWay, search, whereIAm, type Place, type Plan as Planned, type Way } from '../places';
-import { areaOf, forWatch, mapId } from '../area';
-import { bringMap, useMaking } from '../watchMap';
+import { areaOf } from '../area';
 import { planOf, readGpx } from '../own';
 import { saveMap, useMaps } from '../offline';
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
 import { color } from '../theme';
-import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Section, Status, Touch } from '../ui';
-import { sendRoute, useWatch } from '../watch';
+import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
+import { useWatch } from '../watch';
 import type { Open } from '../../App';
 
 const WAYS = ['One way', 'There and back', 'Loop'] as const;
@@ -84,41 +83,7 @@ function PlaceField({ label, chosen, near, onChoose, hint }: {
   );
 }
 
-/** As it is called in the list on the watch */
 const titleOf = ({ to, way, own }: Planned) => own ? to : `${to}${{ one: '', back: ' and back', loop: ' loop' }[way]}`;
-
-/** On the watch, and then what to tap there */
-function ToWatch({ plan, name, onSend }: { plan: Planned; name: string; onSend: () => void }) {
-  const { phase, message, route, maps } = useWatch();
-  const making = useMaking();
-  const area = useMemo(() => forWatch(areaOf(plan.line)), [plan]);
-  const id = mapId(area.join());
-  const mapThere = maps.list?.includes(id);
-  const title = titleOf(plan);
-  const mine = route.name === title && (route.going || route.message !== '');
-  const there = mine && !route.going && !route.failed;
-  return (
-    <>
-      <Button strong title={there ? 'Send it again' : 'Send to your watch'} disabled={phase !== 'off'} onPress={() => { onSend(); sendRoute(title, plan); }} />
-      {phase !== 'off' && !route.going && <Status>Syncing first, one moment…</Status>}
-      {mine && <Status failed={route.failed && !route.going}>{route.going ? message : route.message}</Status>}
-      {there && (
-        <Card style={styles.whole}>
-          <Label>On your watch</Label>
-          {['Open Workout', `Choose ${name}`, 'Swipe up to More, then Routes', title, 'Turn on navigation, and start'].map((step, at) => (
-            <Text key={step} style={styles.step}><Text style={styles.dim}>{at + 1}  </Text>{step}</Text>
-          ))}
-          {plan.way !== 'one' && <Text style={styles.dim}>The line on the watch ends 60 m before your start. Otherwise the watch would think at the start that you have arrived.</Text>}
-        </Card>
-      )}
-      {!mapThere && <Button title="Send the streets around it too" disabled={phase !== 'off' || (making !== null && !making.problem)} onPress={() => void bringMap(area, title)} />}
-      {making?.id === id ? (
-        <Status failed={making.problem !== ''}>{making.problem || `Making the map for your watch, ${making.percent}%`}</Status>
-      ) : (maps.going || (maps.failed && maps.message !== '')) && <Status failed={maps.failed && !maps.going}>{maps.going ? message : maps.message}</Status>}
-      {mapThere && <Note>The streets around this route are on your watch.</Note>}
-    </>
-  );
-}
 
 /** The path of an earlier workout */
 function earlier(id: string): Planned | null {
@@ -183,7 +148,7 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
   const here = useMemo(() => (from && !plan ? ([from.lon, from.lat] as [number, number]) : undefined), [from, plan]);
   const start = (chosen?: Planned) => {
     if (chosen) keep(chosen);
-    begin(type, chosen && { ...chosen, heights: undefined }); // only the watch draws those
+    begin(type, chosen && { ...chosen, heights: undefined });
     close();
     open('running');
   };
@@ -216,8 +181,8 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
         </Note>
       )}
       {area && !going[area] && kept.some((one) => one.area === area) && <Note>The map of this route is on your phone, also without internet.</Note>}
-      {plan && paired && <ToWatch plan={plan} name={name} onSend={() => keep(plan)} />}
-      {plan && <Button strong={!paired} title={paired ? 'Start on this phone' : `Start ${name.toLowerCase()}`} onPress={() => start(plan)} />}
+      {plan && <Button strong title="Show me the way" onPress={() => start(plan)} />}
+      {plan && paired && <Note>{`Start ${name} on your watch too: it measures with its own GPS, and its numbers count. This phone only shows the way.`}</Note>}
       <Button title={own ? 'Open another route file' : 'Open a route file (GPX)'} onPress={() => void choose()} />
       {own && <Button title="Choose places instead" onPress={() => { setOwn(null); if (!from) void locate(); }} />}
       <Button title="Start without a route" onPress={() => start()} />
@@ -234,7 +199,7 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
           </Card>
         ))}
       </Grid>
-      {mine.length > 0 && <Note>Routes you sent, started or opened from a file. They stay on this phone.</Note>}
+      {mine.length > 0 && <Note>Routes you started or opened from a file. They stay on this phone.</Note>}
     </>
   );
 }
@@ -245,8 +210,6 @@ const styles = StyleSheet.create({
   place: { minHeight: 46, justifyContent: 'center', gap: 1 },
   placeName: { color: color.text, fontSize: 16, fontWeight: '600' },
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
-  whole: { width: '100%' },
   spread: { justifyContent: 'space-between' },
-  step: { color: color.text, fontSize: 15 },
   problem: { color: color.red, fontSize: 14, marginHorizontal: 4 },
 });

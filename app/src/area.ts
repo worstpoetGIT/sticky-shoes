@@ -33,13 +33,6 @@ export function around(lat: number, lon: number, km: number): Area {
   return [rounded(Math.max(-180, lon - across)), rounded(Math.max(-85, lat - up)), rounded(Math.min(180, lon + across)), rounded(Math.min(85, lat + up))];
 }
 
-/** The middle of it, when it is larger: a watch gets a map of a city in minutes, but not a whole region */
-export function forWatch(area: Area, km = 15): Area {
-  const [west, south, east, north] = area;
-  const middle = around((south + north) / 2, (west + east) / 2, km);
-  return north - south > middle[3] - middle[1] + 0.001 ? middle : area;
-}
-
 /** Whether all of these lie in the area. Longitude, latitude. */
 export const holds = ([west, south, east, north]: Area, points: [number, number][]) =>
   points.length > 0 && points.every(([lon, lat]) => lon >= west && lon <= east && lat >= south && lat <= north);
@@ -62,13 +55,6 @@ export function edges([west, south, east, north]: Area) {
   const across = (lon: number) => inside(((lon + 180) / 360) * all);
   const down = (lat: number) => inside(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * all);
   return { west: across(west), north: down(north), east: across(east), south: down(south) };
-}
-
-/** A number for the watch, always the same for the same area, and above all of Huawei's (2^60). As text: it is too large for JavaScript. */
-export function mapId(area: string): string {
-  let sum = 0xcbf29ce484222325n;
-  for (const letter of area) sum = BigInt.asUintN(64, (sum ^ BigInt(letter.charCodeAt(0))) * 0x100000001b3n);
-  return String((1n << 60n) + (sum >> 5n));
 }
 
 /** As much detail as fits: a very long ride gets a coarser map, instead of hundreds of megabytes */

@@ -22,14 +22,12 @@ use crate::music::Playing;
 use crate::apps::Upload;
 use crate::session::{Config, Event, Failure, NewMap, Output, Session, Wish, new_device_id};
 use crate::sleep::Night;
-use crate::streets::{Streets, streets_of};
-use crate::view::{self, Street};
+use crate::lead;
+use crate::streets::Streets;
 use crate::trip::{Fix, Trip};
 use crate::workouts::Workout;
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
-/// The streets around a session, for the map on the watch
-static AROUND: Mutex<Vec<Street>> = Mutex::new(Vec::new());
 static STREETS: Mutex<Option<Streets>> = Mutex::new(None);
 static TRIP: Mutex<Option<Trip>> = Mutex::new(None);
 
@@ -73,16 +71,8 @@ fn trip(action: &str, request: &Value) -> Value {
             Ok(saved) => *slot = Some(saved),
             Err(_) => return error("this session cannot be read"),
         },
-        "streets" => {
-            let place = (request["x"].as_u64(), request["y"].as_u64(), std::fs::read(request["path"].as_str().unwrap_or_default()));
-            let (Some(x), Some(y), Ok(bytes)) = place else { return error("no piece") };
-            let mut around = AROUND.lock().unwrap_or_else(PoisonError::into_inner);
-            around.extend(streets_of(x as u32, y as u32, &bytes));
-            return json!({ "count": around.len() });
-        }
         "end" => {
             *slot = None;
-            AROUND.lock().unwrap_or_else(PoisonError::into_inner).clear();
             return json!({});
         }
         _ => {}
@@ -95,7 +85,7 @@ fn trip(action: &str, request: &Value) -> Value {
         }
         "pause" => trip.pause(now),
         "resume" => trip.resume(now),
-        "view" => return view::view(trip, &AROUND.lock().unwrap_or_else(PoisonError::into_inner)),
+        "lead" => return lead::lead(trip),
         "save" => return json!({ "saved": trip }),
         "path" => return json!({ "spans": trip.spans(), "parts": trip.parts() }),
         _ => {}
@@ -390,7 +380,7 @@ fn workout(workout: &Workout) -> Value {
         "start": workout.start, "end": workout.end, "kind": workout.kind, "seconds": workout.seconds,
         "calories": workout.calories, "distance": workout.distance,
         "heart": workout.heart.map(|heart| json!({ "low": heart.low, "high": heart.high, "average": heart.average })),
-        "beats": workout.beats, "load": workout.load, "recovery": workout.recovery,
+        "beats": workout.beats, "load": workout.load, "recovery": workout.recovery, "steps": workout.steps,
         "route": workout.route.iter()
             .map(|point| json!([point.latitude, point.longitude, point.altitude, point.time])).collect::<Vec<_>>(),
         "route_missing": workout.route_missing,
