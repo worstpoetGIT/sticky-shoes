@@ -54,6 +54,13 @@ export const TargetIcon = () => (
   </Svg>
 );
 
+/** The same numbers are in Dock.swift */
+export const FoodIcon = () => (
+  <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke={color.orange} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M7 3V21M4 3V8A3 3 0 0 0 10 8V3M17 21V14H14C14 8 15 4 17 3Z" />
+  </Svg>
+);
+
 export const GearIcon = () => (
   <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke={color.blue} strokeWidth={2.2} strokeLinejoin="round">
     <Path d={gear} />

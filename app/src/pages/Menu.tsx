@@ -17,14 +17,9 @@ const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
 const weekday = (short: (typeof DAYS)[number]) => (DAYS.indexOf(short) + 1) % 7;
 const save = (make: (plan: FoodPlan) => FoodPlan) => saveSettings({ foodPlan: make(getData().settings.foodPlan ?? {}) });
 
-/** On Goals */
-export function MenuTile({ open }: { open: Open }) {
-  const { foodPlan = {} } = useData().settings;
-  const days = NAMES.filter((_, day) => isPlanned(foodPlan[day])).length;
-  return <Tile title="Food for the week" value={days ? `${days} of 7 days planned` : 'Breakfast, lunch and dinner for every day'} onPress={() => open('menu')} />;
-}
+const itemsOf = (plan: FoodPlan, day: number, slot: Slot) => plan[day]?.[slot]?.items ?? [];
 
-/** On Food: what is planned for today, logged with one tap */
+/** On top of the log: what is planned for today, logged with one tap */
 export function MenuToday() {
   const { settings, food, today } = useData();
   const menu = menuOf(settings.foodPlan?.[dayStart(today).getDay()], food.filter((item) => item.day === today));
@@ -61,46 +56,46 @@ export function MenuToday() {
   );
 }
 
+/** Puts food into one meal of one day */
+export function AddToMenu({ day, slot, close }: { day: number; slot: Slot; close: () => void }) {
+  const { foodPlan = {}, meals = [] } = useData().settings;
+  const { name } = SLOTS.find(({ id }) => id === slot)!;
+  const items = itemsOf(foodPlan, day, slot);
+  const add = (more: Eaten) => {
+    const { name, calories, protein } = more;
+    const kept = { name, calories, ...(protein !== undefined && { protein }) };
+    save((plan) => change(plan, day, slot, { items: [...itemsOf(plan, day, slot), kept] }));
+    feel.done();
+  };
+  return (
+    <>
+      <Head over={`${NAMES[day]}, ${name}`} title="Add food"><Button small title="Done" onPress={close} /></Head>
+      {items.length > 0 && <Note>{`${items.map((item) => item.name).join(', ')}. ${inside(together(items))}.`}</Note>}
+      {meals.length > 0 && (
+        <>
+          <Section>YOUR MEALS</Section>
+          <Grid>{meals.map((meal) => <Tile key={meal.id} title={meal.name} value={inside(together(meal.items))} onPress={() => add({ name: meal.name, ...together(meal.items) })} />)}</Grid>
+          <Section>OR ONE FOOD</Section>
+        </>
+      )}
+      <FoodForm ask="What will you eat?" button={`Add to ${name.toLowerCase()}`} onSave={add} />
+    </>
+  );
+}
+
 /** Breakfast, lunch and dinner for every day of the week */
-export function Menu({ close }: { close: () => void }) {
+export function Menu({ open }: { open: Open }) {
   const { settings, today } = useData();
-  const { foodPlan = {}, meals = [], food: goal, profile } = settings;
+  const { foodPlan = {}, food: goal, profile } = settings;
   const [short, setShort] = useState<(typeof DAYS)[number]>(() => DAYS[(dayStart(today).getDay() + 6) % 7]);
-  const [adding, setAdding] = useState<Slot>();
   const day = weekday(short);
   const menu: DayMenu = foodPlan[day] ?? {};
   const sum = sumOf(menu);
   const wanted = proteinGoal(profile.weight);
-  const itemsOf = (plan: FoodPlan, slot: Slot) => plan[day]?.[slot]?.items ?? [];
-  const add = (slot: Slot, items: Eaten[]) => {
-    const kept = items.map(({ name, calories, protein }) => ({ name, calories, ...(protein !== undefined && { protein }) }));
-    save((plan) => change(plan, day, slot, { items: [...itemsOf(plan, slot), ...kept] }));
-    feel.done();
-  };
-
-  if (adding) {
-    const { name } = SLOTS.find(({ id }) => id === adding)!;
-    const items = itemsOf(foodPlan, adding);
-    return (
-      <>
-        <Head over={`${NAMES[day]}, ${name}`} title="Add food"><Button small title="Done" onPress={() => setAdding(undefined)} /></Head>
-        {items.length > 0 && <Note>{`${items.map((item) => item.name).join(', ')}. ${inside(together(items))}.`}</Note>}
-        {meals.length > 0 && (
-          <>
-            <Section>YOUR MEALS</Section>
-            <Grid>{meals.map((meal) => <Tile key={meal.id} title={meal.name} value={inside(together(meal.items))} onPress={() => add(adding, [{ name: meal.name, ...together(meal.items) }])} />)}</Grid>
-          </>
-        )}
-        <Section>OR ONE FOOD</Section>
-        <FoodForm ask="What will you eat?" button={`Add to ${name.toLowerCase()}`} onSave={(item) => add(adding, [item])} />
-      </>
-    );
-  }
-
   const take = (slot: Slot, at: number, name: string) =>
     Alert.alert(`Remove ${name}?`, undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => save((plan) => change(plan, day, slot, { items: itemsOf(plan, slot).filter((_, other) => other !== at) })) },
+      { text: 'Remove', style: 'destructive', onPress: () => save((plan) => change(plan, day, slot, { items: itemsOf(plan, day, slot).filter((_, other) => other !== at) })) },
     ]);
   const whole = () => {
     const others = NAMES.some((_, other) => other !== day && isPlanned(foodPlan[other]));
@@ -118,7 +113,6 @@ export function Menu({ close }: { close: () => void }) {
 
   return (
     <>
-      <Head over="Food for the week" title={NAMES[day]}><Button small title="Done" onPress={close} /></Head>
       <Choice options={DAYS} chosen={short} onChoose={setShort} />
       {sum && (
         <Grid>
@@ -140,12 +134,12 @@ export function Menu({ close }: { close: () => void }) {
           />
           <Grid>
             {menu[id]?.items?.map((item, at) => <Tile key={`${at} ${item.name}`} title={item.name} value={inside(item)} onPress={() => take(id, at, item.name)} />)}
-            <Tile title="+ Add food" value="with calories, to log it with one tap" tint={color.blue} onPress={() => setAdding(id)} />
+            <Tile title="+ Add food" value="with calories, to log it with one tap" tint={color.blue} onPress={() => open('menu', `${day} ${id}`)} />
           </Grid>
         </View>
       ))}
       {isPlanned(menu) && <Button title={`Use ${NAMES[day]} for the whole week`} onPress={whole} />}
-      <Note>Write it in your own words, or add food with calories. On the day itself the plan is on your Food page. Tap a food here to remove it.</Note>
+      <Note>Write it in your own words, or add food with calories. On the day itself the plan is in your Log. Tap a food here to remove it.</Note>
     </>
   );
 }

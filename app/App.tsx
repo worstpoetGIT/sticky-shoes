@@ -6,7 +6,7 @@ import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimate
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { syncByItself } from './src/auto';
 import { Footer } from './src/Footer';
-import { ChartIcon, GearIcon, RingsIcon, TargetIcon } from './src/icons';
+import { ChartIcon, FoodIcon, GearIcon, RingsIcon, TargetIcon } from './src/icons';
 import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
 import { Correct } from './src/pages/Correct';
@@ -17,7 +17,9 @@ import { History, leftHistory } from './src/pages/History';
 import { Insights } from './src/pages/Insights';
 import { Lifts } from './src/pages/Lifts';
 import { Meal } from './src/pages/Meal';
-import { Menu } from './src/pages/Menu';
+import { AddToMenu } from './src/pages/Menu';
+import { showFood, type FoodView } from './src/foodView';
+import type { Slot } from './src/menu';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
 import { Running } from './src/pages/Running';
@@ -43,12 +45,13 @@ import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'food' | 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'records' | 'gym' | 'menu';
-export type Open = (page: Page | 'goals', detail?: string) => void;
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'records' | 'gym' | 'menu';
+export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 const TABS = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
   { name: 'History', Icon: ChartIcon, Screen: History },
+  { name: 'Food', Icon: FoodIcon, Screen: Food },
   { name: 'Goals', Icon: TargetIcon, Screen: Goals },
   { name: 'Settings', Icon: GearIcon, Screen: Settings },
 ];
@@ -76,7 +79,6 @@ function Scroll({ children }: { children: ReactNode }) {
 const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; open: Open }) => <Scroll><Screen open={open} /></Scroll>);
 
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
-  if (name === 'food') return <Food open={open} close={close} />;
   if (name === 'activity') return <Activity type={detail} open={open} close={close} />;
   if (name === 'plan') return <Plan type={detail!.split(' ')[0]} again={detail!.split(' ')[1]} open={open} close={close} />;
   if (name === 'running') return <Running open={open} close={close} />;
@@ -91,7 +93,10 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'readiness') return <Readiness close={close} />;
   if (name === 'stress') return <Stress close={close} />;
   if (name === 'meal') return <Meal id={detail} close={close} />;
-  if (name === 'menu') return <Menu close={close} />;
+  if (name === 'menu') {
+    const [day, slot] = detail!.split(' ');
+    return <AddToMenu day={Number(day)} slot={slot as Slot} close={close} />;
+  }
   if (name === 'gym') return <Gym day={Number(detail)} close={close} />;
   if (name === 'lifts') return <Lifts day={detail} open={open} close={close} />;
   if (name === 'correct') return <Correct day={detail} close={close} />;
@@ -132,6 +137,10 @@ function Pages() {
     scroller.current?.scrollTo({ x: index * width, animated: true });
   }, [width]);
   const open: Open = useCallback((next, detail) => {
+    if (next === 'food') {
+      showFood((detail as FoodView) ?? 'Log');
+      return select(TABS.findIndex((tab) => tab.name === 'Food'));
+    }
     if (next === 'goals') return select(TABS.findIndex((tab) => tab.name === 'Goals'));
     Keyboard.dismiss();
     setPages((all) => {

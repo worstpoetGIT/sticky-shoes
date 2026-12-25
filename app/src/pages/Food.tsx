@@ -1,20 +1,52 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { balance, remove, saveFood, useData } from '../data';
+import { balance, remove, saveFood, saveSettings, useData } from '../data';
+import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
 import { eatenBefore, proteinGoal, together } from '../foods';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
 import { color } from '../theme';
-import { Button, Card, Fact, Grid, Head, Note, Section, Tile } from '../ui';
+import { Button, Card, Choice, Fact, Grid, Head, Note, Section, Tile } from '../ui';
 import { planOf } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
+import { EveryDay, TargetWeight } from './forms';
 import { inside } from './Meal';
-import { MenuToday } from './Menu';
+import { Menu, MenuToday } from './Menu';
 import { calibration } from './Weight';
 import { clock, longDate, number } from './Today';
 
-export function Food({ open, close }: { open: Open; close: () => void }) {
+/** What was eaten, what is planned, and what to reach: all about food in one tab */
+export function Food({ open }: { open: Open }) {
+  const view = useFoodView();
+  return (
+    <>
+      <Head over={longDate(new Date())} title="Food" />
+      <Choice options={FOOD_VIEWS} chosen={view} onChoose={showFood} />
+      {view === 'Log' ? <Log open={open} /> : view === 'Plan' ? <Menu open={open} /> : <FoodGoals />}
+    </>
+  );
+}
+
+function FoodGoals() {
+  const { settings } = useData();
+  const edit = { settings, change: saveSettings };
+  const wanted = proteinGoal(settings.profile.weight);
+  return (
+    <>
+      <Section>EVERY DAY</Section>
+      <EveryDay {...edit} only={['food']}>
+        {wanted > 0 && <Fact name="Protein" value={number(wanted)} unit="g" under="1.6 g for every kilo you weigh" />}
+      </EveryDay>
+      <Note>Leave food at 0 to follow your target weight.</Note>
+      <Section>TARGET WEIGHT</Section>
+      <TargetWeight {...edit} />
+      <Note>An estimate, in kcal. When your weight changes, change it in Goals under About you, and the numbers follow. With a food goal, moving is worked out from that.</Note>
+    </>
+  );
+}
+
+function Log({ open }: { open: Open }) {
   const data = useData();
   const [editing, setEditing] = useState<(typeof data.food)[number]>();
   const [slid, setSlid] = useState<string>();
@@ -40,9 +72,6 @@ export function Food({ open, close }: { open: Open; close: () => void }) {
 
   return (
     <>
-      <Head over={longDate(new Date())} title="Food">
-        <Button small title="Done" onPress={close} />
-      </Head>
       <Grid>
         <Fact name="Moving" tint={color.red} value={number(moving)} unit="kcal" />
         {resting !== null && <Fact name={measured ? 'At rest' : 'At rest, estimate'} value={`${measured ? '' : '≈'}${number(resting)}`} unit="kcal" />}

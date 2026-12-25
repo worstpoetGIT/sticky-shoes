@@ -98,7 +98,7 @@ function TargetCard({ open }: { open: Open }) {
     </View>
   );
   return (
-    <Touch name="Target weight" radius={22} onPress={() => open('goals')} style={styles.opens}>
+    <Touch name="Target weight" radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>
       <CardTitle shape="flame" tint={color.green}>Target {data.settings.target.weight} kg</CardTitle>
       {left > 0 ? part('Still to burn by moving', left, plan.move, color.red) : part('Burned enough by moving ✓', moving, plan.move, color.green)}
       {part(eaten <= plan.eat ? 'Left to eat' : 'Eaten too much', Math.abs(plan.eat - eaten), plan.eat, color.orange)}

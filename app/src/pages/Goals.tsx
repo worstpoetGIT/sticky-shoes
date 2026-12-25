@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { saveSettings, useData } from '../data';
-import { Choice, Grid, Head, Note, Section } from '../ui';
+import { Choice, Head, Note, Section } from '../ui';
 import type { Open } from '../../App';
-import { AboutYou, EveryDay, GymDays, Rings, TargetWeight } from './forms';
+import { AboutYou, EveryDay, GymDays, Rings } from './forms';
 import { GymPlans } from './Gym';
-import { MenuTile } from './Menu';
 
 const SETS = ['Normal days', 'Gym days'] as const;
 
@@ -30,15 +29,10 @@ export function Goals({ open }: { open: Open }) {
           : 'Tap a number to type it. The goals of the day go to your watch at the next sync. A goal of 0 is not sent.'}
       </Note>
       <Section>EVERY DAY</Section>
-      <EveryDay {...edit} />
-      <Section>FOOD PLAN</Section>
-      <Grid><MenuTile open={open} /></Grid>
+      <EveryDay {...edit} only={['water', 'sleep']} />
       <Section>ABOUT YOU</Section>
       <AboutYou {...edit} />
-      <Note>Used to estimate what you burn at rest and your exercise minutes.</Note>
-      <Section>TARGET WEIGHT</Section>
-      <TargetWeight {...edit} />
-      <Note>An estimate, in kcal. Change your weight above when it changes, and the numbers follow. With a food goal, moving is worked out from that.</Note>
+      <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food.</Note>
     </>
   );
 }

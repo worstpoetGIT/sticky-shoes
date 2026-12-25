@@ -16,14 +16,15 @@ import UIKit
 
 /// The same drawings as in src/icons.tsx
 enum DockIcon: Int, CaseIterable {
-  case rings, chart, target, gear
+  case rings, chart, food, target, gear
 
-  static let names = ["Today", "History", "Goals", "Settings"]
+  static let names = ["Today", "History", "Food", "Goals", "Settings"]
   static let red = UIColor(red: 1.000, green: 0.176, blue: 0.176, alpha: 1)
   static let leaf = UIColor(red: 0.149, green: 0.600, blue: 0.149, alpha: 1)
   static let blue = UIColor(red: 0.078, green: 0.529, blue: 1.000, alpha: 1)
   static let gold = UIColor(red: 0.945, green: 0.769, blue: 0.212, alpha: 1)
   static let green = UIColor(red: 0.204, green: 0.878, blue: 0.478, alpha: 1)
+  static let orange = UIColor(red: 1.000, green: 0.624, blue: 0.102, alpha: 1)
 
   /// In white, or in its colours
   func draw(in rect: CGRect, coloured: Bool) {
@@ -59,6 +60,16 @@ enum DockIcon: Int, CaseIterable {
       }
       line(through([(3, 11.5), (9, 6.5), (13, 9.5), (20, 3.5)]), DockIcon.red, 2.2)
       line(through([(15.5, 3), (20.5, 3), (20.5, 8)]), DockIcon.red, 2.2)
+    case .food:
+      line(through([(7, 3), (7, 21)]), DockIcon.orange, 2.2)
+      let fork = through([(4, 3), (4, 8)])
+      fork.addArc(withCenter: CGPoint(x: 7, y: 8), radius: 3, startAngle: .pi, endAngle: 0, clockwise: false)
+      fork.addLine(to: CGPoint(x: 10, y: 3))
+      line(fork, DockIcon.orange, 2.2)
+      let knife = through([(17, 21), (17, 14), (14, 14)])
+      knife.addCurve(to: CGPoint(x: 17, y: 3), controlPoint1: CGPoint(x: 14, y: 8), controlPoint2: CGPoint(x: 15, y: 4))
+      knife.close()
+      line(knife, DockIcon.orange, 2.2)
     case .target:
       // It has more lines than the others, so it is a little bigger
       context.translateBy(x: 141, y: 141)
