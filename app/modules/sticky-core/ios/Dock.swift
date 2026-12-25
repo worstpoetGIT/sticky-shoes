@@ -24,7 +24,7 @@ enum DockIcon: Int, CaseIterable {
   static let blue = UIColor(red: 0.078, green: 0.529, blue: 1.000, alpha: 1)
   static let gold = UIColor(red: 0.945, green: 0.769, blue: 0.212, alpha: 1)
   static let green = UIColor(red: 0.204, green: 0.878, blue: 0.478, alpha: 1)
-  static let rice = UIColor(red: 0.682, green: 0.271, blue: 0.071, alpha: 1)
+  static let brown = UIColor(red: 0.682, green: 0.271, blue: 0.071, alpha: 1)
 
   /// In white, or in its colours
   func draw(in rect: CGRect, coloured: Bool) {
@@ -70,27 +70,12 @@ enum DockIcon: Int, CaseIterable {
       line(through([(3, 11.5), (9, 6.5), (13, 9.5), (20, 3.5)]), DockIcon.red, 2.2)
       line(through([(15.5, 3), (20.5, 3), (20.5, 8)]), DockIcon.red, 2.2)
     case .food:
-      let outline: [[[CGFloat]]] = [
-        [[2.7, 16], [2.8, 19.6, 3.5, 22.6, 4.9, 24.3], [9.2, 27.3, 21.8, 27.7, 26.2, 25.3], [28.6, 22.4, 29.7, 17.2, 29.4, 12.9]],
-        [[2.7, 16], [9, 19.6, 20.5, 19.6, 29.4, 12.9]],
-        [[2.7, 16], [1.6, 13.7, 2.1, 11.2, 4.1, 10.6], [4, 8.8, 5.7, 7.6, 7.4, 7.9], [8.1, 6.1, 10.1, 5.2, 11.7, 5.8], [12.9, 3.9, 15.4, 3.6, 16.9, 4.8], [18.5, 3.9, 20.6, 4.5, 21.3, 6], [23.2, 5.7, 24.8, 6.9, 25, 8.4], [27, 8.3, 28.3, 9.7, 27.9, 11.2], [28.9, 11.4, 29.4, 12, 29.4, 12.9]],
+      let parts: [[[CGFloat]]] = [
+        [[24.54, 12.73], [28.48, 14.42, 27.81, 16.79, 22.99, 18.22], [18.17, 19.65, 10.79, 19.66, 5.92, 18.25], [1.05, 16.84, 0.3, 14.47, 4.17, 12.77], [8.05, 11.07, 15.29, 10.6, 20.9, 11.68]],
+        [[1.7, 15.2], [1.7, 22.3, 7.4, 27.9, 14.4, 27.9], [21.4, 27.9, 27.1, 22.3, 27.1, 15.2]],
+        [[14.82, 19.3], [18.62, 14.53, 22.43, 9.77, 26.23, 5.01], [26.84, 4.25, 27.94, 4.13, 28.69, 4.73], [29.45, 5.34, 29.57, 6.44, 28.97, 7.19], [25.84, 11.11, 22.71, 15.03, 19.58, 18.94]],
       ]
-      let grains: [[[CGFloat]]] = [
-        [[7.4, 11.6], [6.9, 12.4, 6.8, 13.2, 7.1, 14.1]],
-        [[11.2, 9.4], [11.9, 8.8, 12.6, 8.6, 13.5, 8.6]],
-        [[11.4, 12.6], [11.5, 13.7, 12.1, 14.5, 13.1, 14.9]],
-        [[17.2, 8.8], [18.2, 8.8, 19, 9.1, 19.7, 9.7]],
-        [[16.6, 12.3], [16.8, 13.4, 17.5, 14, 18.6, 14.1]],
-        [[22, 12.9], [22.7, 12.6, 23.2, 12.1, 23.4, 11.3]],
-      ]
-      let foot: [[CGFloat]] = [[9.4, 27.4], [13.4, 27.9, 17.6, 27.9, 21.4, 27.4], [21.5, 28.3, 21.5, 29.2, 21.3, 30.1], [17.5, 30.9, 13, 30.9, 9.6, 30], [9.3, 29.2, 9.3, 28.2, 9.4, 27.4]]
-      for part in outline { line(curved(part), DockIcon.rice, 2.2) }
-      for grain in grains { line(curved(grain), DockIcon.rice, 1.8) }
-      let base = curved(foot)
-      base.close()
-      (coloured ? DockIcon.rice : .white).setFill()
-      base.fill()
-      line(base, DockIcon.rice, 1)
+      for part in parts { line(curved(part), DockIcon.brown, 2.1) }
     case .target:
       // It has more lines than the others, so it is a little bigger
       context.translateBy(x: 141, y: 141)
