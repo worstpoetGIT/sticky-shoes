@@ -509,15 +509,27 @@ function readWorkouts() {
 }
 
 /** What a running session answers when our app on the watch asks for its map. Null: none is running. See session.ts. */
-let mapOf: (tapped?: string) => string | null = () => null;
+export type MapAsk = { do?: 'pause' | 'resume' | 'stop' | 'list' | 'go'; /** Which route of the list, none for a run without one */ r?: string; k?: 'run' | 'walk' };
+let mapOf: (ask: MapAsk) => string | null = () => null;
 export const onMap = (answer: typeof mapOf) => void (mapOf = answer);
 /** When the watch last showed it. Meanwhile there is no sync by itself: the map would stand still. */
 let mapAt = 0;
 const showsMap = () => Date.now() - mapAt < 15_000;
-function tellMap(tapped?: string, asked = false) {
-  const text = mapOf(tapped);
+const WORDS = ['pause', 'resume', 'stop', 'list', 'go'];
+/** Null when it is about something else */
+function mapAsk(text: string): MapAsk | null {
+  if (!text.startsWith('{"t":"map"')) return null;
+  try {
+    const { do: what, r, k } = JSON.parse(text);
+    return { ...(WORDS.includes(what) && { do: what }), ...(typeof r === 'string' && { r }), k: k === 'walk' ? 'walk' : 'run' };
+  } catch {
+    return {};
+  }
+}
+function tellMap(ask: MapAsk = {}, asked = false) {
+  const text = mapOf(ask);
   if (!text && !asked) return;
-  if (text) mapAt = Date.now();
+  if (text && ask.do !== 'list') mapAt = Date.now();
   if (linked && state.phase === 'off') run(() => core({ do: 'tell_app', message: text ?? '{"t":"end"}' }));
 }
 
@@ -975,10 +987,10 @@ function handle(event: CoreEvent) {
     case 'app_said': {
       const first = !isAppOpen();
       spokeAt = Date.now();
-      const map = /^\{"t":"map"(?:,"do":"(pause|resume|stop)")?\}$/.exec(event.text);
+      const map = mapAsk(event.text);
       if (map) {
-        if (map[1]) log(`⌚ Map: ${map[1]}`);
-        return tellMap(map[1], true);
+        if (map.do) log(`⌚ Map: ${map.do}`);
+        return tellMap(map, true);
       }
       take(); // tapped on the widget while iOS had this app asleep
       const told = readDrinks(event.text);

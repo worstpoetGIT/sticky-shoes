@@ -6,7 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import { useSyncExternalStore } from 'react';
 import { ACTIVITIES } from './activities';
 import { live, onLiveTap, trip, tripPath, tripSaved, type TripStatus } from './core';
-import { saveSession } from './data';
+import { myRoutes, saveSession } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -15,6 +15,7 @@ import { edges, around } from './area';
 import { tripStreets, tripView } from './core';
 import { freshStyle } from './mapStyle';
 import { duration, tempo } from './route';
+import { AppState } from 'react-native';
 import { onMap } from './watch';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { Plan } from './places';
@@ -132,11 +133,33 @@ async function loadStreets(lat: number, lon: number) {
   }
 }
 
+const MOST_ROUTES = 4;
+/** The newest of My routes, to start one from the watch */
+const routeList = () =>
+  JSON.stringify({ t: 'routes', e: myRoutes().slice(0, MOST_ROUTES).map(({ id, plan: { to, way, km, own } }) => [id, `${to}${own ? '' : { one: '', back: ' and back', loop: ' loop' }[way]}`.slice(0, 26), km.toFixed(1)]) });
+
+/** Whether GPS may be turned on while the app sleeps: then a run can begin on the watch alone */
+export async function startsAlone(ask = false): Promise<boolean> {
+  if (ask) await Location.requestForegroundPermissionsAsync();
+  const { granted } = await (ask ? Location.requestBackgroundPermissionsAsync() : Location.getBackgroundPermissionsAsync());
+  note('always', granted ? '1' : '0');
+  return granted;
+}
+
 /** For our app on the watch. Short names, because the message has to stay small: its other side is map.js there. */
-onMap((tapped) => {
+onMap(({ do: tapped, r, k }) => {
   if (tapped === 'pause') pause();
   else if (tapped === 'resume') resume();
   else if (tapped === 'stop') stop();
+  else if (tapped === 'list' && !session) return routeList();
+  else if (tapped === 'go' && !session) {
+    // A sleeping app may only turn GPS on with this permission. It is known from the last time the app was open.
+    if (AppState.currentState !== 'active' && noted('always') !== '1') return JSON.stringify({ t: 'no', m: 'Set Location to Always on the iPhone' });
+    const plan = myRoutes().find(({ id }) => id === r)?.plan;
+    if (r && !plan) return routeList();
+    begin(k === 'walk' ? 'outdoor_walk' : 'outdoor_run', plan && { ...plan, heights: undefined });
+    log('Started from the watch');
+  }
   if (!session || !ACTIVITIES[session.type].outdoor) return null;
   const { type } = session;
   const status = trip({ do: 'trip_status', now: seconds() });
@@ -268,3 +291,5 @@ function goOn() {
 
 onLiveTap(answerTaps);
 goOn();
+void startsAlone().catch(() => {});
+AppState.addEventListener('change', (now) => now === 'active' && void startsAlone().catch(() => {}));
