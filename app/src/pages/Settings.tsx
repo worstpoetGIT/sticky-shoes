@@ -9,7 +9,7 @@ import { accountId } from '../store';
 import { color } from '../theme';
 import { Grid, Head, Section, Status, Tile } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
-import { useWeather } from '../weather';
+import { chosenArea, nameOfArea, useWeather } from '../weather';
 import { useYumYum } from '../yumyum';
 import { useNoticesAllowed } from './Reminders';
 import type { Open } from '../../App';
@@ -24,7 +24,8 @@ export function Settings({ open }: { open: Open }) {
   const yum = useYumYum();
   const watch = useWatch();
   const { alert } = watch;
-  const { area } = useWeather();
+  useWeather();
+  const area = chosenArea();
   const { allowed: notified } = useNoticesAllowed();
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
@@ -75,7 +76,7 @@ export function Settings({ open }: { open: Open }) {
       <Grid>
         <Tile title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
-        <Tile title="Weather" value={area ? ('here' in area ? 'Where you are' : area.name) : 'Off'} onPress={() => open('weather')} />
+        <Tile title="Weather" value={area ? nameOfArea(area) : 'Off'} onPress={() => open('weather')} />
         <Tile title="Find watch or phone" onPress={() => open('find')} />
         <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
         <Tile title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />

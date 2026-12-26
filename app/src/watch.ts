@@ -35,8 +35,6 @@ type WatchState = {
   faces: Asked<WatchFace>;
   /** The numbers of the maps on the watch, see mapId */
   maps: Asked<string>;
-  /** Bringing the weather to the watch */
-  sky: { going: boolean; message: string; failed: boolean };
   /** Finding the watch. `ringing`: it does now, as far as we know. */
   find: { ringing: boolean; going: boolean; message: string; failed: boolean };
   /** The watch looks for this phone */
@@ -59,7 +57,6 @@ let state: WatchState = {
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
   faces: { list: JSON.parse(noted('watch_faces') ?? 'null'), going: false, message: '', failed: false },
   maps: { list: JSON.parse(noted('watch_maps') ?? 'null'), going: false, message: '', failed: false },
-  sky: { going: false, message: '', failed: false },
   find: { ringing: false, going: false, message: '', failed: false },
   wanted: false,
   alert: { on: noted('watch_alert') === null ? null : noted('watch_alert') === '1', going: false, message: '', failed: false },
@@ -142,13 +139,12 @@ let quiet = false;
 let onlyWater = false;
 
 type Errand = {
-  about: 'apps' | 'faces' | 'rest' | 'maps' | 'raise' | 'alert' | 'sky' | 'find';
+  about: 'apps' | 'faces' | 'rest' | 'maps' | 'raise' | 'alert' | 'find';
   request:
     | { do: 'apps' | 'faces' | 'listen' | 'stress_off' | 'raise_to_wake' }
     | { do: 'install'; file: string }
     | { do: 'remove_app'; package: string }
     | { do: 'show_face'; id: string; version: string }
-    | { do: 'weather'; weather: Weather }
     | { do: 'find_watch'; ring: boolean }
     | { do: 'alert'; on: boolean; now: number }
     | { do: 'maps' | 'remove_map'; id: string; path: string; country?: string };
@@ -179,9 +175,6 @@ export const removeApp = (app: WatchApp) =>
 export const listFaces = () => go({ about: 'faces', request: { do: 'faces' }, start: 'Looking which faces are on your watch…', done: '' });
 export const showFace = ({ id, version }: WatchFace, name: string) =>
   go({ about: 'faces', request: { do: 'show_face', id, version }, start: `Changing to ${name}…`, done: `Your watch shows ${name}.` });
-
-export const sendWeather = (weather: Weather) =>
-  go({ about: 'sky', request: { do: 'weather', weather }, start: 'Sending the weather…', done: `The weather of ${weather.place} is on your watch.` });
 
 export const ringWatch = (ring: boolean) =>
   go({ about: 'find', request: { do: 'find_watch', ring }, start: ring ? 'Reaching your watch…' : 'Telling the watch…', done: ring ? 'Your watch rings now.' : 'Your watch is quiet again.' });
@@ -242,13 +235,18 @@ function weatherOver() {
 }
 /** The watch asks again and again: every ten minutes is enough */
 function weatherWanted() {
-  if (!linked || state.phase !== 'off' || Date.now() - weatherAt < 10 * 60_000) return;
+  if (Date.now() - weatherAt >= 10 * 60_000) showWeather();
+}
+/** The weather of the page, on the watch, without a word about it. False: not now, then it goes with the next sync. */
+export function showWeather(): boolean {
+  if (!linked || state.phase !== 'off') return false;
   weatherAt = Date.now();
   linked = false;
   quiet = true;
   onlyWeather = true;
   set({ silent: true });
   void bringWeather();
+  return true;
 }
 
 function keepAlert(on: boolean) {
@@ -1019,12 +1017,7 @@ function handle(event: CoreEvent) {
     case 'weather_done':
       settled();
       log(event.problem ? `✗ Weather: ${event.problem}` : '✓ The watch has the weather');
-      if (errand?.about !== 'sky') return weatherOver();
-      weatherAt = Date.now();
-      errandOver(event.problem ?? errand.done, event.problem !== null);
-      if (event.problem !== null) feel.failed();
-      quiet = quiet || event.problem !== null;
-      return finish(); // and stays connected
+      return weatherOver();
     case 'find_answer': {
       const { ring, code } = event;
       const refused = code !== null && code !== 100_000;

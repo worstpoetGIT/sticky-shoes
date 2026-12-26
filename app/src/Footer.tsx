@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -9,13 +9,14 @@ import { Glass } from './Glass';
 import { feel } from './haptics';
 import { LIVELY } from './motion';
 
-const CELL = 58;
+const CELL = 56;
 const HEIGHT = 54;
 const LEFT = 16;
 /** How far above the bar the finger may go before letting go means "never mind" */
 const GIVE_UP = 70;
 const NONE = -1;
 
+/** At most this wide, and less when the phone is too narrow for all of them */
 const DOCK_CELL = 66;
 const DOCK_HEIGHT = 62;
 
@@ -41,9 +42,11 @@ export const Footer = isLiquidGlassAvailable() ? Dock : Bar;
 
 /** Apple's own glass, see Dock.swift */
 function Dock({ tabs, selected, onSelect, bottom }: Props) {
+  const { width } = useWindowDimensions();
+  const cell = Math.min(DOCK_CELL, Math.floor((width - 2 * LEFT - 8) / tabs.length));
   return (
     <NativeDock
-      style={{ position: 'absolute', left: LEFT, bottom, width: DOCK_CELL * tabs.length + 8, height: DOCK_HEIGHT }}
+      style={{ position: 'absolute', left: LEFT, bottom, width: cell * tabs.length + 8, height: DOCK_HEIGHT }}
       selected={selected}
       onChoose={({ nativeEvent }) => onSelect(nativeEvent.index)}
     />

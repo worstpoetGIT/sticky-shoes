@@ -6,6 +6,7 @@ import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimate
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { syncByItself } from './src/auto';
 import { Footer } from './src/Footer';
+import { SkySign } from './src/air/Signs';
 import { ChartIcon, FoodIcon, GearIcon, RingsIcon, TargetIcon } from './src/icons';
 import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
@@ -31,6 +32,7 @@ import { Settings } from './src/pages/Settings';
 import { SetUp } from './src/pages/SetUp';
 import { SignIn } from './src/pages/SignIn';
 import { Arrange, type Arranged } from './src/pages/Arrange';
+import { Sky } from './src/pages/Sky';
 import { Stats, type Shown } from './src/pages/Stats';
 import { Stress } from './src/pages/Stress';
 import { Today } from './src/pages/Today';
@@ -51,9 +53,12 @@ import { useWatch } from './src/watch';
 type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
-const TABS = [
+const WeatherIcon = () => <SkySign sign="some" size={34} line={2} still />;
+/** `whole`: it has no scrolling and fills the screen by itself. The same order as in Dock.swift. */
+const TABS: { name: string; Icon: ComponentType; Screen: ComponentType<{ open: Open; on: boolean }>; whole?: true }[] = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
   { name: 'History', Icon: ChartIcon, Screen: History },
+  { name: 'Weather', Icon: WeatherIcon, Screen: Sky, whole: true },
   { name: 'Food', Icon: FoodIcon, Screen: Food },
   { name: 'Goals', Icon: TargetIcon, Screen: Goals },
   { name: 'Settings', Icon: GearIcon, Screen: Settings },
@@ -79,7 +84,9 @@ function Scroll({ children }: { children: ReactNode }) {
 }
 
 // Not drawn again when only the page changes: that would cost frames while the pages move
-const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; open: Open }) => <Scroll><Screen open={open} /></Scroll>);
+const Tab = memo(({ Screen, open, on, whole }: { Screen: ComponentType<{ open: Open; on: boolean }>; open: Open; on: boolean; whole?: true }) =>
+  whole ? <Screen open={open} on={on} /> : <Scroll><Screen open={open} on={on} /></Scroll>,
+);
 
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
   if (name === 'activity') return <Activity type={detail} open={open} close={close} />;
@@ -214,7 +221,7 @@ function Pages() {
   return (
     <View style={styles.page}>
       <Pager at={at} scroller={scroller}>
-        {TABS.map(({ name, Screen }) => <Tab key={name} Screen={Screen} open={open} />)}
+        {TABS.map(({ name, Screen, whole }, index) => <Tab key={name} Screen={Screen} open={open} whole={whole} on={!!whole && index === selected} />)}
       </Pager>
       {pages.filter(({ name }) => name !== 'wrap').map(layer)}
       <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />

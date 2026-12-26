@@ -16,20 +16,21 @@ import UIKit
 
 /// The same drawings as in src/icons.tsx
 enum DockIcon: Int, CaseIterable {
-  case rings, chart, food, target, gear
+  case rings, chart, weather, food, target, gear
 
-  static let names = ["Today", "History", "Food", "Goals", "Settings"]
+  static let names = ["Today", "History", "Weather", "Food", "Goals", "Settings"]
   static let red = UIColor(red: 1.000, green: 0.176, blue: 0.176, alpha: 1)
   static let leaf = UIColor(red: 0.149, green: 0.600, blue: 0.149, alpha: 1)
   static let blue = UIColor(red: 0.078, green: 0.529, blue: 1.000, alpha: 1)
   static let gold = UIColor(red: 0.945, green: 0.769, blue: 0.212, alpha: 1)
   static let green = UIColor(red: 0.204, green: 0.878, blue: 0.478, alpha: 1)
   static let brown = UIColor(red: 0.682, green: 0.271, blue: 0.071, alpha: 1)
+  static let ink = UIColor(red: 0.988, green: 0.965, blue: 0.929, alpha: 1)
 
   /// In white, or in its colours
   func draw(in rect: CGRect, coloured: Bool) {
     guard let context = UIGraphicsGetCurrentContext() else { return }
-    let side: CGFloat = self == .rings || self == .food ? 32 : self == .target ? 282 : 24
+    let side: CGFloat = self == .rings || self == .food || self == .weather ? 32 : self == .target ? 282 : 24
     context.saveGState()
     context.translateBy(x: rect.minX, y: rect.minY)
     context.scaleBy(x: rect.width / side, y: rect.height / side)
@@ -69,6 +70,22 @@ enum DockIcon: Int, CaseIterable {
       }
       line(through([(3, 11.5), (9, 6.5), (13, 9.5), (20, 3.5)]), DockIcon.red, 2.2)
       line(through([(15.5, 3), (20.5, 3), (20.5, 8)]), DockIcon.red, 2.2)
+    case .weather:
+      // The sign for sun and clouds in src/air/signPaths.ts: middle, radius, and from where to where in degrees
+      let bumps: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (5.29, 23.41, 4.12, 96.9, 265.9), (7.78, 18.97, 2.8, 173.2, 298.1), (14.42, 19.88, 6.3, 212.4, 355.7), (20.17, 23.49, 4.12, -82.6, 77),
+      ]
+      let cloud = UIBezierPath()
+      for (x, y, radius, from, to) in bumps {
+        cloud.addArc(withCenter: CGPoint(x: x, y: y), radius: radius, startAngle: from * .pi / 180, endAngle: to * .pi / 180, clockwise: true)
+      }
+      cloud.close()
+      line(cloud, DockIcon.ink, 2)
+      line(UIBezierPath(arcCenter: CGPoint(x: 19.6, y: 12.6), radius: 5.6, startAngle: -169 * .pi / 180, endAngle: 60 * .pi / 180, clockwise: true), DockIcon.ink, 2)
+      let beams: [[(CGFloat, CGFloat)]] = [
+        [(27.6, 12.6), (30.5, 12.6)], [(25.26, 18.26), (27.31, 20.31)], [(13.94, 6.94), (11.89, 4.89)], [(19.6, 4.6), (19.6, 1.7)], [(25.26, 6.94), (27.31, 4.89)],
+      ]
+      for beam in beams { line(through(beam), DockIcon.ink, 2) }
     case .food:
       let parts: [[[CGFloat]]] = [
         [[24.54, 12.73], [28.48, 14.42, 27.81, 16.79, 22.99, 18.22], [18.17, 19.65, 10.79, 19.66, 5.92, 18.25], [1.05, 16.84, 0.3, 14.47, 4.17, 12.77], [8.05, 11.07, 15.29, 10.6, 20.9, 11.68]],

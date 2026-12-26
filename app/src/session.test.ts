@@ -35,7 +35,7 @@ test('what the app and the widgets share is the same in both places', () => {
 
 test('the glass footer has the same tabs as the app', () => {
   const text = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
-  const [, tabs] = /const TABS = \[([\s\S]*?)\];/.exec(text('../App.tsx'))!;
+  const [, tabs] = /const TABS[^=]*= \[([\s\S]*?)\n\];/.exec(text('../App.tsx'))!;
   const [, names] = /static let names = \[(.*)\]/.exec(text('../modules/sticky-core/ios/Dock.swift'))!;
   assert.deepEqual([...tabs.matchAll(/name: '(\w+)'/g)].map((one) => one[1]), [...names.matchAll(/"(\w+)"/g)].map((one) => one[1]));
 });

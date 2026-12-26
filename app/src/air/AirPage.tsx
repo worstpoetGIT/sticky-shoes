@@ -55,7 +55,7 @@ function Line({ over, strong, soft, size }: Advice & { size: number }) {
 const readIn = ({ strong, soft }: Advice, useful: boolean) => 1900 + 42 * (strong.length + soft.length) + (useful ? 1500 : 0);
 
 /** Another sentence every few seconds, all of them about this weather. A tap brings the next one at once. */
-function Sentences({ forecast, size }: { forecast: Forecast; size: number }) {
+function Sentences({ forecast, on, size }: { forecast: Forecast; on: boolean; size: number }) {
   const now = forecast.hours[0];
   const all = useMemo(() => sentences(forecast), [forecast.place, now.time, now.code, Math.round(now.feels ?? now.temperature)]);
   const [at, setAt] = useState(0);
@@ -67,9 +67,10 @@ function Sentences({ forecast, size }: { forecast: Forecast; size: number }) {
   });
   useEffect(() => setAt(0), [all]);
   useEffect(() => {
+    if (!on) return;
     const timer = setTimeout(next, readIn(one, /\d/.test(one.strong) || one.over === 'to wear'));
     return () => clearTimeout(timer);
-  }, [one]);
+  }, [one, on]);
   return (
     <Pressable accessibilityRole="button" accessibilityHint="Shows another one" onPressIn={feel.tick} onPress={next}>
       <Animated.View style={{ opacity: gone }}><Line key={at} {...one} size={size} /></Animated.View>
@@ -105,7 +106,7 @@ const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment,
   </View>
 );
 
-function Now({ forecast }: { forecast: Forecast }) {
+function Now({ forecast, on }: { forecast: Forecast; on: boolean }) {
   const [span, setSpan] = useState(1);
   const { width, height } = useWindowDimensions();
   return (
@@ -130,7 +131,7 @@ function Now({ forecast }: { forecast: Forecast }) {
         </View>
       </View>
       <View style={styles.rest} />
-      <Sentences forecast={forecast} size={Math.min(35, width / 11.6, height / 24)} />
+      <Sentences forecast={forecast} on={on} size={Math.min(35, width / 11.6, height / 24)} />
     </>
   );
 }
@@ -183,7 +184,38 @@ function About({ page, moments, week, onWeek, at, onMove, picked, onPick }: {
 }
 
 /** The weather, and nothing around it. `below`: how much room the dock takes. */
-export function AirPage({ forecast, places, place, onPlace, onAdd, below }: { forecast: Forecast; places: string[]; place: number; onPlace: (index: number) => void; onAdd: () => void; below: number }) {
+export function AirPage({ forecast, message, on = true, ...rest }: Around & {
+  /** Null: there is none yet, and `message` says why */
+  forecast: Forecast | null;
+  message: Pick<Advice, 'strong' | 'soft'>;
+  /** Whether anyone sees it */
+  on?: boolean;
+}) {
+  const { top } = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  if (forecast) return <Weather forecast={forecast} on={on} {...rest} />;
+  return (
+    <View style={[styles.page, { paddingTop: top + 8, paddingBottom: rest.below }]}>
+      <Places {...rest} />
+      <View style={styles.rest} />
+      <Line key={`${message.strong}${message.soft}`} over="weather" {...message} size={Math.min(35, width / 11.6, height / 24)} />
+      <View style={styles.tabs} />
+    </View>
+  );
+}
+
+type Around = { places: string[]; place: number; onPlace: (index: number) => void; onAdd: () => void; below: number };
+
+const Places = ({ places, place, onPlace, onAdd }: Around) => (
+  <View style={styles.places}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.placeRow}>
+      <Words names={[...places, places.length ? 'add…' : 'add a place…']} chosen={places.length ? place : -1} onChoose={(index) => (index < places.length ? onPlace(index) : onAdd())} />
+    </ScrollView>
+  </View>
+);
+
+function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on: boolean }) {
+  const { below } = around;
   const { top } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [tab, setTab] = useState(0);
@@ -236,15 +268,11 @@ export function AirPage({ forecast, places, place, onPlace, onAdd, below }: { fo
 
   return (
     <View style={[styles.page, { paddingTop: top + 8, paddingBottom: below }]} {...swipe}>
-      <View style={styles.places}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.placeRow}>
-          <Words names={[...places, 'add…']} chosen={place} onChoose={(index) => (index < places.length ? onPlace(index) : onAdd())} />
-        </ScrollView>
-      </View>
+      <Places {...around} />
       <View style={[styles.head, { height: size * 0.86 }]}>
         <View style={{ marginTop: -size * 0.07, marginLeft: -size * 0.035 }}><Roll text={figure} size={size} /></View>
         <View style={styles.beside}>
-          {tab === 6 ? <MoonSign {...moment.moon} size={46} /> : <SkySign key={tab ? PAGES[tab - 1] : signOf(moment)} sign={tab ? SIGN_OF[PAGES[tab - 1]] : signOf(moment)} size={50} />}
+          {tab === 6 ? <MoonSign {...moment.moon} size={46} /> : <SkySign key={tab ? PAGES[tab - 1] : signOf(moment)} sign={tab ? SIGN_OF[PAGES[tab - 1]] : signOf(moment)} size={50} still={!on} />}
           {tab > 0 && !degree && unit !== '' && <Text style={styles.unit}>{unit.toLowerCase().replace('/', '/\u200b')}</Text>}
         </View>
       </View>
@@ -254,7 +282,7 @@ export function AirPage({ forecast, places, place, onPlace, onAdd, below }: { fo
         {tab ? (
           <About page={tab - 1} moments={moments} week={week} onWeek={(next) => { setWeek(next); setAt(0); }} at={Math.min(at, moments.length - 1)} onMove={setAt} picked={picked} onPick={setPicked} />
         ) : (
-          <Now forecast={forecast} />
+          <Now forecast={forecast} on={on} />
         )}
       </Animated.View>
       <View style={styles.tabs}><Words names={TABS} chosen={tab} onChoose={go} spread /></View>

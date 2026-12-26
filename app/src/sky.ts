@@ -19,25 +19,61 @@ export type Weather = {
 /** About five kilometres: enough for the weather, and it does not tell where someone lives */
 export const coarse = (degrees: number) => Number((Math.round(degrees * 20) / 20).toFixed(2));
 
+const NOW = 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,uv_index,is_day';
+const HOURS = `${NOW},precipitation_probability,precipitation,dew_point_2m,cloud_cover,visibility,pressure_msl,wind_gusts_10m`;
+const DAYS =
+  'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,temperature_2m_mean,apparent_temperature_mean,relative_humidity_2m_mean,dew_point_2m_mean,precipitation_sum,'
+  + 'precipitation_probability_max,cloud_cover_mean,visibility_mean,pressure_msl_mean,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max';
+
+/** Everything for the page and for the watch in one answer, so that both always show the same */
 export const addressFor = (lat: number, lon: number) =>
   `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
     latitude: String(coarse(lat)),
     longitude: String(coarse(lon)),
-    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,uv_index',
-    hourly: 'temperature_2m,weather_code,precipitation_probability,uv_index',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
+    current: NOW,
+    hourly: HOURS,
+    daily: DAYS,
+    minutely_15: 'precipitation',
     timeformat: 'unixtime',
     timezone: 'auto',
     forecast_days: '8',
-    forecast_hours: '24',
+    // One more than is shown: the rain of an hour stands at its end
+    forecast_hours: '25',
+    forecast_minutely_15: '6',
+  })}`;
+
+/** Air quality and pollen come from another desk of the same service */
+export const airAddressFor = (lat: number, lon: number) =>
+  `https://air-quality-api.open-meteo.com/v1/air-quality?${new URLSearchParams({
+    latitude: String(coarse(lat)),
+    longitude: String(coarse(lon)),
+    hourly: 'european_aqi,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen',
+    timeformat: 'unixtime',
+    timezone: 'auto',
+    forecast_days: '7',
   })}`;
 
 type Row = Record<string, unknown>;
-const list = (from: unknown, name: string): number[] => {
+export const list = (from: unknown, name: string): (number | null)[] => {
   const all = (from as Row | undefined)?.[name];
   return Array.isArray(all) ? all : [];
 };
-const real = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+export const real = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * The sky during the hour that begins at `index`. The service gives rain, and the code for it, for the hour before. Clouds and fog
+ * are of the moment itself.
+ */
+export function skyDuring(hourly: unknown, index: number): number | null {
+  const [now, next] = [list(hourly, 'weather_code')[index], list(hourly, 'weather_code')[index + 1]];
+  const wet = (code: unknown) => real(code) && code > 48;
+  if (real(next) && wet(next)) return next;
+  if (!real(now)) return null;
+  if (!wet(now) || next === undefined) return now;
+  // It has rained until now: what is left are the clouds
+  const cover = list(hourly, 'cloud_cover')[index] ?? 100;
+  return cover >= 75 ? 3 : cover >= 25 ? 2 : 0;
+}
 
 /** Null when anything important is missing: the watch shows no weather at all when something is wrong */
 export function weatherFrom(answer: unknown, place: string): Weather | null {
@@ -46,10 +82,10 @@ export function weatherFrom(answer: unknown, place: string): Weather | null {
   const [time, code, temperature] = ['time', 'weather_code', 'temperature_2m'].map(now);
   if (!real(time) || !real(code) || !real(temperature)) return null;
   const or = (value: unknown, other: number) => (real(value) ? value : other);
-  const hours = list(hourly, 'time').flatMap((at, index) => {
-    const [warm, sky] = [list(hourly, 'temperature_2m')[index], list(hourly, 'weather_code')[index]];
+  const hours = list(hourly, 'time').slice(0, 24).flatMap((at, index) => {
+    const [warm, sky] = [list(hourly, 'temperature_2m')[index], skyDuring(hourly, index)];
     if (!real(at) || !real(warm) || !real(sky)) return [];
-    return { time: at, code: sky, temperature: warm, rain: or(list(hourly, 'precipitation_probability')[index], 0), uv: Math.max(0, or(list(hourly, 'uv_index')[index], 0)) };
+    return { time: at, code: sky, temperature: warm, rain: or(list(hourly, 'precipitation_probability')[index + 1], 0), uv: Math.max(0, or(list(hourly, 'uv_index')[index], 0)) };
   });
   const days = [];
   for (const [index, sky] of list(daily, 'weather_code').entries()) {
