@@ -2,6 +2,7 @@
   "expo": {
     "name": "Sticky Shoes",
     "slug": "sticky-shoes",
+    "scheme": "stickyshoes",
     "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

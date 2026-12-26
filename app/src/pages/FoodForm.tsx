@@ -1,86 +1,140 @@
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { caloriesIn, findFood, proteinIn, type Dish, type Eaten } from '../foods';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { inside, type Dish, type Eaten } from '../foods';
+import { inWords, mealOf, partsOf, type Part } from '../sentence';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Button, Card, Field, Grid, Label, Tile } from '../ui';
+import { Button, Card, Field, Grid, Label, Section, Tile } from '../ui';
 
 const digits = (text: string) => text.replace(/\D/g, '');
+const NUMBERS = [['calories', 'Calories', 5], ['protein', 'Protein, g', 4], ['fat', 'Fat, g', 4], ['carbs', 'Carbs, g', 4]] as const;
+type Name = (typeof NUMBERS)[number][0];
 
-/** One food with its calories and protein. Out of the list both fill in by themselves. */
+/** What was changed by hand in one part of the sentence */
+type Change = { dish?: Dish; grams?: string };
+const changedPart = (part: Part, { dish, grams }: Change = {}): Part => ({
+  ...part,
+  ...(dish && { dish, missed: [], grams: part.about ? dish.grams : part.grams }),
+  ...(grams !== undefined && { grams: Number(grams), about: false }),
+});
+
+/** Food in one's own words. What is in it is worked out while typing, and every number can still be changed. */
 export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCancel }: { old?: Eaten; button: string; ask?: string; onSave: (item: Eaten) => void; onCancel?: () => void }) {
-  const [name, setName] = useState(old?.name ?? '');
-  const [calories, setCalories] = useState(old ? String(old.calories) : '');
-  const [protein, setProtein] = useState(old?.protein === undefined ? '' : String(old.protein));
-  const [dish, setDish] = useState<Dish>();
-  const [grams, setGrams] = useState('');
+  const [text, setText] = useState(old?.name ?? '');
+  const [typing, setTyping] = useState(false);
+  // An old entry keeps its numbers until its words change
+  const [reading, setReading] = useState(!old);
+  const [changes, setChanges] = useState<Record<string, Change>>({});
+  const [own, setOwn] = useState<Partial<Record<Name, string>>>(() => (old ? Object.fromEntries(NUMBERS.flatMap(([name]) => (old[name] === undefined ? [] : [[name, String(old[name])]]))) : {}));
+  const [asking, setAsking] = useState<string>();
 
-  const weigh = (item: Dish, typed: string) => {
-    setGrams(typed);
-    setCalories(typed ? String(caloriesIn(item, Number(typed))) : '');
-    setProtein(typed ? String(proteinIn(item, Number(typed))) : '');
+  const read = useMemo(() => (reading ? partsOf(text, typing) : []), [text, typing, reading]);
+  const parts = read.map((part) => changedPart(part, changes[part.text]));
+  const known = parts.some(({ dish }) => dish);
+  const all = mealOf(parts);
+  const valueOf = (name: Name) => own[name] ?? (known ? String(all[name]) : '');
+
+  const write = (next: string) => {
+    if (known || !reading) setOwn({});
+    setReading(true);
+    setText(next);
   };
-  const choose = (item: Dish) => {
-    setDish(item);
-    setName(item.name);
-    weigh(item, String(item.grams));
+  const change = (part: Part, more: Change) => {
+    setOwn({});
+    setChanges({ ...changes, [part.text]: { ...changes[part.text], ...more } });
   };
   const save = () => {
-    onSave({ name: dish && Number(grams) ? `${name.trim()}, ${grams} g` : name.trim(), calories: Number(calories), ...(protein && { protein: Number(protein) }) });
-    setName('');
-    setCalories('');
-    setProtein('');
-    setDish(undefined);
+    const words = text.trim().replace(/\s+/g, ' ');
+    const numbers = Object.fromEntries(NUMBERS.flatMap(([name]) => (valueOf(name) === '' ? [] : [[name, Number(valueOf(name))]])));
+    onSave({ calories: 0, ...numbers, name: read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
+    setText('');
+    setOwn({});
+    setChanges({});
+    setAsking(undefined);
   };
 
   return (
     <>
+      <Card style={styles.wide}>
+        <Label>{ask}</Label>
+        <Field
+          autoFocus={!!old}
+          value={text}
+          onChangeText={write}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+          autoCorrect={false}
+          placeholder="2 chapatis, dal, 150 g yogurt"
+          maxLength={200}
+          multiline
+          submitBehavior="blurAndSubmit"
+        />
+      </Card>
       <Grid>
-        <Card>
-          <Label>{ask}</Label>
-          <Field
-            autoFocus={!!old}
-            value={name}
-            onChangeText={(text) => {
-              setName(text);
-              setDish(undefined);
-            }}
-            placeholder="Chicken, rice…"
-            maxLength={60}
-          />
-        </Card>
-        {dish && (
-          <Card>
-            <Label>Grams</Label>
-            <Field value={grams} onChangeText={(text) => weigh(dish, digits(text))} placeholder="0 g" keyboardType="number-pad" maxLength={4} selectTextOnFocus />
-            <Text style={styles.dim}>{dish.portion}: about {dish.grams} g</Text>
+        {parts.map((part, index) => {
+          const { dish, grams, about, missed, others } = part;
+          // The first letters of the next food
+          if (!dish && typing && index === parts.length - 1) return null;
+          const key = `${index} ${part.text}`;
+          return (
+            <Card key={key}>
+              <Label>{dish ? dish.name : `“${part.text}”`}</Label>
+              {dish ? (
+                <>
+                  <View style={styles.weight}>
+                    <Field value={changes[part.text]?.grams ?? String(grams)} onChangeText={(typed) => change(read[index], { grams: digits(typed) })} keyboardType="number-pad" maxLength={4} selectTextOnFocus style={styles.grams} />
+                    <Text style={styles.dim}>g{about ? ', estimated' : ''}</Text>
+                  </View>
+                  <Text style={styles.dim}>{Math.round(inside(dish, grams).calories)} kcal · {Math.round(inside(dish, grams).protein)} g protein</Text>
+                  {dish.estimate && <Text style={styles.dim}>worked out from its ingredients</Text>}
+                </>
+              ) : (
+                <Text style={styles.unsure}>Not found. Write it another way, or type its numbers below.</Text>
+              )}
+              {missed.length > 0 && <Text style={styles.unsure}>I do not know “{missed.join(' ')}”</Text>}
+              {others.length > 0 && <Button small title={asking === key ? 'Close' : 'Something else?'} onPress={() => setAsking(asking === key ? undefined : key)} style={styles.other} />}
+            </Card>
+          );
+        })}
+      </Grid>
+      {parts.map((part, index) => asking === `${index} ${part.text}` && (
+        <View key={asking} style={styles.choices}>
+          <Section>INSTEAD OF {(part.dish?.name ?? part.text).toUpperCase()}</Section>
+          <Grid>
+            {read[index].others.map((dish) => (
+              <Tile
+                key={dish.name}
+                title={dish.name}
+                value={`${dish.kcal} kcal, ${dish.protein} g protein in 100 g`}
+                onPress={() => {
+                  change(read[index], { dish });
+                  setAsking(undefined);
+                }}
+              />
+            ))}
+          </Grid>
+        </View>
+      ))}
+      <Grid>
+        {NUMBERS.map(([name, title, most]) => (
+          <Card key={name}>
+            <Label>{title}</Label>
+            <Field value={valueOf(name)} onChangeText={(typed) => setOwn({ ...own, [name]: digits(typed) })} placeholder={name === 'calories' ? '0 kcal' : 'if you know it'} keyboardType="number-pad" maxLength={most} />
           </Card>
-        )}
-        <Card>
-          <Label>Calories</Label>
-          <Field value={calories} onChangeText={(text) => setCalories(digits(text))} placeholder="0 kcal" keyboardType="number-pad" maxLength={5} />
-          {dish && <Text style={styles.dim}>{dish.kcal} in 100 g</Text>}
-        </Card>
-        <Card>
-          <Label>Protein, g</Label>
-          <Field value={protein} onChangeText={(text) => setProtein(digits(text))} placeholder="if you know it" keyboardType="number-pad" maxLength={4} />
-          {dish && <Text style={styles.dim}>{dish.protein} g in 100 g</Text>}
-        </Card>
-        {!dish && !old && findFood(name).map((item) => (
-          <Tile
-            key={item.name}
-            title={item.name}
-            value={`${item.portion}, ${caloriesIn(item, item.grams)} kcal, ${proteinIn(item, item.grams)} g protein`}
-            onPress={() => choose(item)}
-          />
         ))}
       </Grid>
-      <Button strong title={button} onPress={save} disabled={!name.trim() || !calories} />
+      <Button strong title={button} onPress={save} disabled={!text.trim() || valueOf('calories') === ''} />
       {onCancel && <Button small title="Cancel" onPress={onCancel} />}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  wide: { width: '100%' },
+  weight: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  grams: { minWidth: 30, fontSize: 24, fontWeight: '700', paddingVertical: 0 },
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
+  unsure: { color: color.orange, fontSize: 13 },
+  other: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  choices: { gap: 10 },
 });

@@ -11,7 +11,7 @@ import type { Sample, WatchNight, WatchWorkout } from './core';
 import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { dropHere, has, idsHere, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
-import type { Eaten, Meal } from './foods';
+import { nutrientsOf, type Eaten, type Meal } from './foods';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
@@ -206,8 +206,8 @@ export function saveHad(id: string, weather: Had) {
   if (old) save('activity', id, { ...old, id: undefined, weather });
 }
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
-export const saveFood = ({ name, calories, protein }: Eaten, old?: With<Food>) =>
-  save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name, calories, protein });
+export const saveFood = (item: Eaten, old?: With<Food>) =>
+  save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name: item.name, calories: item.calories, ...nutrientsOf(item) });
 export const saveLifts = (day: string, sets: LiftSet[]) =>
   save('activity', LIFTS + day, sets.length ? ({ day, sets } satisfies Lifts) : null);
 /** Without items it is taken off */

@@ -66,7 +66,7 @@ public class StickyCoreModule: Module {
       for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
       return WidgetStore.folder != nil
     }
-    Function("widgetSky") { (text: String?) in
+    Function("widgetSky") { (text: String?) -> Void in
       WidgetStore.save(sky: text)
       WidgetCenter.shared.reloadTimelines(ofKind: "weather")
     }

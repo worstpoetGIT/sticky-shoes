@@ -1,0 +1,217 @@
+# Everyday food, for foods.py: name | grams of one | grams of a portion | the portion in words | other words for it | where the numbers are from
+# c: a row of the British food table CoFID 2021. u: a row of USDA FoodData Central. r: worked out from its ingredients, and what they weigh once cooked.
+Chicken breast, cooked | 170 | 120 | a palm | chicken, grilled chicken, chicken fillet, chicken breast | c:Chicken, breast, grilled without skin, meat only
+Chicken breast, raw | 180 | 160 | a small fillet | raw chicken | c:Chicken, light meat, raw
+Chicken thigh, cooked | 90 | 120 | a palm | chicken thighs | c:Chicken, dark meat, roasted
+Chicken drumstick | 75 | 75 | one drumstick | drumsticks, chicken leg | c:Chicken, drumsticks, roasted, meat and skin
+Chicken wings | 35 | 105 | three wings | chicken wing | c:Chicken, wing quarter, roasted, meat and skin
+Roast chicken | | 120 | a palm | whole chicken, rotisserie chicken | c:Chicken, meat, average, roasted
+Chicken curry | | 250 | a bowl | chicken gravy, chicken masala | c:Curry, chicken, average, takeaway
+Butter chicken | | 250 | a bowl | chicken tikka masala, chicken makhani, tikka masala | c:Curry, chicken tikka masala, retail, reheated
+Chicken korma | | 250 | a bowl | korma | c:Curry, chicken korma, homemade
+Tandoori chicken | | 150 | a leg piece | chicken tikka, tandoori | c:Curry, chicken tandoori, retail, reheated
+Chicken biryani | | 350 | a plate | biryani, biriyani | c:Biryani, chicken, takeaway
+Lamb biryani | | 350 | a plate | mutton biryani | c:Curry, lamb biryani, homemade
+Turkey breast, cooked | | 120 | a palm | turkey | c:Turkey, breast, fillet, grilled, meat only
+Beef mince, cooked | | 120 | a palm | mince, minced beef, ground beef, beef | c:Beef, mince, stewed#209
+Beef steak, cooked | 170 | 170 | a steak | steak, sirloin, rump steak | c:Beef, sirloin steak, grilled medium-rare, lean and fat
+Lamb, cooked | | 120 | a palm | roast lamb, mutton | c:Lamb, leg, whole, roasted, lean and fat
+Lamb chop | 80 | 160 | two chops | lamb chops, mutton chops | c:Lamb, leg chops, grilled, lean and fat
+Lamb curry | | 250 | a bowl | mutton curry, rogan josh | c:Curry, lamb rogan josh, homemade
+Pork chop, cooked | 140 | 140 | a chop | pork, pork loin | c:Pork, loin chops, grilled, lean and fat
+Bacon, grilled | 25 | 50 | two rashers | rasher, rashers, bacon | c:Bacon rashers, back, grilled
+Sausage, pork | 40 | 80 | two sausages | sausages | c:Sausages, pork, chilled, grilled
+Ham | 25 | 25 | a slice | cooked ham | c:Ham
+Salmon, cooked | 130 | 130 | a fillet | salmon fillet, grilled salmon, baked salmon | c:Salmon, farmed, flesh only, baked
+Smoked salmon | | 50 | two slices | | c:Salmon, smoked (cold-smoked)
+White fish, cooked | 140 | 140 | a fillet | cod, haddock, fish, hake | c:Cod, flesh only, baked
+Fish in batter | 170 | 170 | one fillet | battered fish, fried fish, battered cod | c:Cod, in batter, fried, takeaway
+Fish curry | | 250 | a bowl | | c:Curry, fish, homemade
+Tuna, tinned | 110 | 110 | a tin, drained | tuna, canned tuna, tuna in brine, tuna in water | c:Tuna, canned in brine, drained
+Prawns, cooked | 10 | 100 | a handful | shrimp, prawn | c:Prawns, king, grilled from raw
+Mackerel, cooked | 110 | 110 | a fillet | mackerel | c:Mackerel, flesh only, grilled
+Egg, boiled | 50 | 50 | one egg | egg, eggs, hard boiled egg, whole egg, anda | c:Eggs, chicken, whole, boiled
+Egg, fried | 50 | 50 | one egg | fried eggs | u:Egg, whole, cooked, fried
+Egg, scrambled | 60 | 120 | two eggs | scrambled eggs | c:Eggs, chicken, whole, scrambled, without milk
+Egg, poached | 50 | 50 | one egg | poached eggs | c:Eggs, chicken, whole, poached
+Egg white | 33 | 99 | of three eggs | egg whites | c:Eggs, chicken, white, boiled
+Omelette | 120 | 120 | of two eggs | omelet, plain omelette | c:Omelette, plain, homemade
+Egg omelette | 60 | 120 | of two eggs | egg omelet, eggs omelette | c:Omelette, plain, homemade
+Egg curry | | 250 | a bowl | | c:Curry, egg, with butter, homemade
+Tofu | | 120 | a palm | firm tofu | u:Tofu, raw, firm, prepared with calcium sulfate
+Paneer | | 60 | two thumbs | panir, paneer tikka, paneer cubes | c:Cheese, Paneer
+Palak paneer | | 250 | a bowl | saag paneer, spinach paneer | r:250; 80 c:Cheese, Paneer; 150 c:Spinach, mature, raw; 40 c:Onions, raw; 10 c:Oil, vegetable, average
+Paneer butter masala | | 250 | a bowl | paneer makhani, shahi paneer, paneer curry, paneer tikka masala | r:250; 90 c:Cheese, Paneer; 100 c:Tomatoes, standard, raw; 40 c:Onions, raw; 10 c:Butter, salted; 5 c:Oil, vegetable, average; 20 c:Cream, fresh, single; 8 c:Cashew nuts, kernel only, plain
+Soya chunks, dry | | 30 | a handful | meal maker, soya chunks, soy chunks, nutrela | u:Soy flour, defatted
+Quorn | | 100 | a handful | quorn pieces | c:Quorn, pieces, as purchased
+Rice, cooked | | 180 | a fist | rice, white rice, basmati rice, basmati, boiled rice, steamed rice, chawal | c:Rice, white, basmati, boiled in unsalted water
+Rice, dry | | 70 | one person | uncooked rice, raw rice | c:Rice, white, basmati, raw
+Brown rice, cooked | | 180 | a fist | brown rice | c:Rice, brown, wholegrain, boiled in unsalted water
+Fried rice | | 300 | a plate | egg fried rice, chicken fried rice, veg fried rice | c:Rice, egg fried, takeaway
+Pilau rice | | 200 | a bowl | pulao, pulav, jeera rice, pilaf, veg pulao | c:Rice, pilau, plain, homemade
+Curd rice | | 250 | a bowl | yogurt rice, dahi rice, perugu annam | r:250; 140 c:Rice, white, basmati, boiled in unsalted water; 105 c:Yogurt, whole milk, plain; 5 c:Oil, vegetable, average
+Lemon rice | | 200 | a bowl | pulihora, tamarind rice | r:200; 180 c:Rice, white, basmati, boiled in unsalted water; 10 c:Oil, vegetable, average; 10 c:Peanuts, kernel only, plain, unsalted
+Pasta, cooked | | 200 | a bowl | pasta, spaghetti, penne, macaroni, fusilli | c:Pasta, white, dried, boiled in unsalted water
+Pasta, dry | | 80 | one person | uncooked pasta, raw pasta | u:Pasta, dry, unenriched
+Spaghetti bolognese | | 400 | a plate | spag bol, bolognese | c:Spaghetti bolognese, retail, reheated, with spaghetti
+Noodles, cooked | | 200 | a bowl | noodles, egg noodles, ramen | c:Noodles, egg, medium, dried, boiled in unsalted water
+Fried noodles | | 300 | a plate | chow mein, hakka noodles, stir fried noodles | c:Noodles, egg, fried with spring onions, homemade
+Potato, boiled | 170 | 170 | one potato | potato, potatoes, boiled potatoes, aloo, spud, spuds | u:Potatoes, boiled, cooked without skin, flesh, without salt
+Potato, baked | 180 | 180 | one potato | jacket potato, baked potatoes | c:Potatoes, old, baked, flesh and skin
+Mashed potato | | 180 | two scoops | mash, mashed potatoes | c:Potatoes, old, mashed with butter
+Roast potatoes | 50 | 150 | three pieces | roast potato, roasted potatoes | c:Potatoes, old, roasted in lard
+Sweet potato, boiled | 150 | 150 | one potato | sweet potato, sweet potatoes, shakarkandi, steamed sweet potato | c:Sweet potato, flesh only, boiled in unsalted water
+Sweet potato, baked | 150 | 150 | one potato | roasted sweet potato, roast sweet potato, air fried sweet potato | c:Sweet potato, baked
+Chips | | 150 | a portion | french fries, fries | c:Potato chips, fine cut, from fast food outlets
+Crisps | | 25 | a small bag | potato crisps, lays, tayto | u:Snacks, potato chips, plain, salted
+Oats, dry | | 40 | half a cup | oats, oatmeal, porridge oats, rolled oats, overnight oats | c:Porridge oats, unfortified
+Porridge, with milk | | 250 | a bowl | porridge, porridge made with milk | c:Porridge, made with whole milk
+Porridge, with water | | 250 | a bowl | | c:Porridge, made with water
+Muesli | | 50 | a small bowl | | c:Muesli, Swiss style, unfortified
+Granola | | 50 | a small bowl | | u:Cereals ready-to-eat, granola, homemade
+Cornflakes | | 30 | a small bowl | corn flakes, cereal | c:Breakfast cereal, cornflakes, fortified
+Weetabix | 19 | 38 | two of them | wheat biscuits | c:Breakfast cereal, wheat biscuits, Weetabix type, fortified
+Bread, white | 36 | 36 | a slice | bread, white bread, sliced pan | c:Bread, white, sliced
+Bread, wholemeal | 38 | 38 | a slice | brown bread, wholemeal bread, whole wheat bread, multigrain bread | c:Bread, wholemeal, average
+Toast | 30 | 30 | a slice | white toast, toasted bread | c:Bread, white, toasted
+Soda bread | 50 | 50 | a slice | irish soda bread | c:Bread, soda, made with white flour, homemade
+Baguette | | 60 | a hand long | french stick, roll, bread roll | c:Bread, white, French stick
+Pitta | 60 | 60 | one pitta | pita, pita bread, pitta bread | c:Bread, pitta, white
+Tortilla wrap | 62 | 62 | one wrap | wrap, tortilla | c:Tortilla, wheat, soft
+Bagel | 90 | 90 | one bagel | | c:Bagels, plain
+Croissant | 60 | 60 | one croissant | | c:Croissants
+Chapati | 45 | 45 | one chapati | roti, phulka, chapathi, chapatti, rotis | c:Chapatis, made without fat
+Chapati, with ghee | 50 | 50 | one chapati | roti with ghee, butter roti | c:Chapatis, made with fat, retail
+Paratha | 90 | 90 | one paratha | parotta, porotta, aloo paratha | c:Paratha, homemade
+Naan | 130 | 130 | one naan | nan, butter naan, garlic naan, kulcha | c:Bread, naan, retail
+Puri | 25 | 75 | three puris | poori, puris, pooris | c:Puri, homemade
+Dosa | 90 | 90 | one dosa | plain dosa, dosas | r:90; 32 c:Rice, white, long grain, raw; 10 c:Black gram, duhli urad dahl, split, dried, raw; 6 c:Oil, vegetable, average
+Masala dosa | 180 | 180 | one dosa | | r:180; 32 c:Rice, white, long grain, raw; 10 c:Black gram, duhli urad dahl, split, dried, raw; 12 c:Oil, vegetable, average; 80 c:Potatoes, old, raw, flesh only; 20 c:Onions, raw
+Idli | 45 | 135 | three idlis | idly, idlis, idlies | r:245; 75 c:Rice, white, long grain, raw; 25 c:Black gram, duhli urad dahl, split, dried, raw
+Vada | 45 | 90 | two vadas | medu vada, wada, vadas, garelu | r:100; 45 c:Black gram, duhli urad dahl, split, dried, raw; 14 c:Oil, vegetable, average; 5 c:Onions, raw
+Upma | | 200 | a bowl | uppittu, rava upma | r:250; 60 c:Semolina, raw; 12 c:Oil, vegetable, average; 40 c:Onions, raw; 20 c:Carrots, old, raw; 5 c:Cashew nuts, kernel only, plain
+Poha | | 200 | a bowl | flattened rice, aval | r:210; 65 c:Rice, white, long grain, raw; 10 c:Oil, vegetable, average; 40 c:Onions, raw; 40 c:Potatoes, old, raw, flesh only; 8 c:Peanuts, kernel only, plain, unsalted
+Khichdi | | 250 | a bowl | pongal, kichdi, khichri | r:250; 35 c:Rice, white, long grain, raw; 25 c:Lentils, red, split, dried, raw; 8 c:Ghee, butter
+Dal | | 200 | a bowl | daal, dhal, dahl, dal tadka, dal fry, pappu, lentil curry, toor dal, moong dal | c:Curry, pigeon pea dahl, with vegetable oil, homemade
+Masoor dal | | 200 | a bowl | red lentil curry | c:Curry, lentil, red/masoor dahl, Punjabi, homemade
+Dal makhani | | 200 | a bowl | dal makhni | c:Curry, black gram, whole, Gujerati, homemade
+Sambar | | 200 | a bowl | sambhar | c:Sambar, homemade
+Rajma | | 200 | a bowl | kidney bean curry, rajma masala | c:Curry, red kidney bean, Punjabi, homemade
+Chole | | 200 | a bowl | chana masala, chickpea curry, chole masala, chana | c:Curry, chick pea, UK type, homemade
+Aloo gobi | | 200 | a bowl | potato and cauliflower curry, gobi | c:Curry, cauliflower and potato, homemade
+Aloo curry | | 200 | a bowl | potato curry, aloo sabzi, bombay potato | c:Curry, potato, Punjabi, homemade
+Vegetable curry | | 200 | a bowl | veg curry, mixed veg curry, sabzi, sabji, kurma | c:Curry, vegetable, Pakistani, homemade
+Bhindi masala | | 150 | a small bowl | okra curry, bhindi, okra fry | c:Curry, bhindi subji, homemade
+Raita | | 100 | a small bowl | | c:Raita, homemade
+Samosa | 60 | 60 | one samosa | samosas, vegetable samosa | c:Samosas, vegetable, retail
+Pakora | 25 | 75 | three of them | pakoras, bhaji, bhajji, onion bhaji, pakoda | c:Pakora/bhajia, onion, fried in vegetable oil, homemade
+Gulab jamun | 40 | 80 | two of them | gulab jamuns, jamun | c:Gulab jamen/jambu, retail
+Lentils, cooked | | 150 | a fist | lentils, boiled lentils | c:Lentils, green and brown, whole, dried, boiled in unsalted water
+Chickpeas, cooked | | 120 | half a tin | chickpeas, chick peas, garbanzo, boiled chana, boiled chickpeas | c:Beans, chick peas, Kabuli, whole, dried, boiled in unsalted water
+Kidney beans, cooked | | 120 | half a tin | kidney beans, boiled rajma, beans | c:Beans, red kidney, dried, boiled in unsalted water
+Baked beans | | 200 | half a tin | beans in tomato sauce | c:Baked beans, canned in tomato sauce
+Milk, whole | | 250 | a glass | milk, full fat milk, whole milk | c:Milk, whole, pasteurised, average
+Milk, low fat | | 250 | a glass | semi skimmed milk, light milk, low fat milk, toned milk | c:Milk, semi-skimmed, pasteurised, average
+Milk, skimmed | | 250 | a glass | skim milk, skimmed milk | c:Milk, skimmed, pasteurised, average
+Oat milk | | 250 | a glass | | u:Oat milk, unsweetened, plain, refrigerated
+Soya milk | | 250 | a glass | soy milk | u:Soy milk, unsweetened, plain, shelf stable
+Almond milk | | 250 | a glass | | u:Almond milk, unsweetened, plain, shelf stable
+Yogurt | | 150 | a small bowl | curd, dahi, plain yogurt, natural yogurt, yoghurt, perugu | c:Yogurt, whole milk, plain
+Greek yogurt | | 150 | a small bowl | greek yoghurt, greek style yogurt | c:Yogurt, Greek style, plain
+Greek yogurt, 0% | | 200 | a bowl | fat free greek yogurt, 0% yogurt, zero fat greek yogurt, low fat greek yogurt | u:Yogurt, Greek, plain, nonfat
+Skyr | | 200 | a bowl | high protein yogurt, protein yogurt | u:Yogurt, Greek, plain, nonfat
+Buttermilk | | 250 | a glass | chaas, majjiga, chaach | u:Milk, buttermilk, fluid, cultured, lowfat
+Lassi | | 250 | a glass | sweet lassi, mango lassi | c:Lassi, sweetened
+Cottage cheese | | 150 | half a tub | | c:Cheese, cottage, plain
+Cheddar | 25 | 25 | a slice | cheese, cheese slice, grated cheese, cheddar cheese | c:Cheese, Cheddar, English
+Mozzarella | 125 | 60 | half a ball | mozzarella cheese | c:Cheese, Mozzarella, fresh
+Feta | | 40 | a small piece | feta cheese | c:Cheese, Feta
+Halloumi | 30 | 60 | two slices | halloumi cheese | c:Cheese, Halloumi
+Parmesan | | 10 | a tablespoon, grated | parmesan cheese | c:Cheese, Parmesan, fresh
+Cream cheese | | 20 | a tablespoon | philadelphia, soft cheese | c:Cheese, spreadable, full fat, soft, white
+Butter | | 10 | a thumb tip | salted butter | c:Butter, salted
+Ghee | | 10 | two teaspoons | clarified butter, neyyi | c:Ghee, butter
+Oil | | 14 | a tablespoon | olive oil, cooking oil, sunflower oil, vegetable oil, coconut oil | c:Oil, vegetable, average
+Cream | | 30 | two tablespoons | single cream, fresh cream | c:Cream, fresh, single
+Peanut butter | | 20 | a tablespoon | pb | c:Peanut butter, smooth
+Almonds | 1.2 | 25 | a small handful | almond, badam | c:Almonds, whole kernels
+Cashews | 1.6 | 25 | a small handful | cashew, kaju, cashew nuts | c:Cashew nuts, kernel only, plain
+Walnuts | 4 | 25 | a small handful | walnut, akhrot | c:Walnuts, kernel only
+Peanuts | 0.8 | 25 | a small handful | peanut, groundnuts, roasted peanuts | c:Peanuts, kernel only, plain, unsalted
+Pistachios | 0.7 | 25 | a small handful | pistachio, pista | c:Pistachio nuts, kernel only, roasted and salted
+Mixed nuts | | 25 | a small handful | nuts, dry fruits, trail mix | c:Nuts, mixed
+Chia seeds | | 12 | a tablespoon | chia | u:Seeds, chia seeds, dried
+Banana | 100 | 100 | one banana | bananas, banana peeled | u:Bananas, raw
+Apple | 150 | 150 | one apple | apples | c:Apples, eating, raw, flesh and skin
+Orange | 140 | 140 | one orange | oranges | c:Oranges, flesh only
+Mandarin | 70 | 70 | one of them | tangerine, clementine, satsuma, easy peeler, mandarins | u:Tangerines, (mandarin oranges), raw
+Pear | 150 | 150 | one pear | pears | c:Pears, raw, flesh and skin
+Peach | 130 | 130 | one peach | peaches, nectarine | c:Peaches, raw, flesh and skin
+Kiwi | 70 | 70 | one kiwi | kiwis, kiwi fruit | c:Kiwi fruit, flesh only, raw
+Grapes | 5 | 100 | a handful | grape | c:Grapes, average
+Strawberries | 15 | 100 | a handful | strawberry | c:Strawberries, raw
+Blueberries | 1.5 | 80 | a handful | blueberry, berries, mixed berries | c:Blueberries
+Raspberries | 4 | 80 | a handful | raspberry | c:Raspberries, raw
+Mango | 200 | 200 | one mango | mangoes, mangos | u:Mangos, raw
+Pineapple | | 80 | a slice | | c:Pineapple, flesh only, raw
+Watermelon | | 280 | a slice | melon | c:Melon, watermelon, flesh only
+Avocado | 145 | 75 | half of one | avocados, guacamole | c:Avocado, Hass, flesh only
+Dates | 8 | 24 | three dates | date, khajoor | c:Dates, dried, flesh and skin
+Raisins | | 25 | a small handful | kishmish, sultanas | c:Raisins, dried
+Broccoli, cooked | | 100 | a fist | broccoli, steamed broccoli | c:Broccoli, green, steamed
+Carrot | 80 | 80 | one carrot | carrots, carrot raw | c:Carrots, old, raw
+Tomato | 100 | 100 | one tomato | tomatoes | c:Tomatoes, standard, raw
+Cherry tomatoes | 15 | 75 | five of them | cherry tomato | c:Tomatoes, cherry, raw
+Cucumber | 300 | 100 | a third of one | cucumbers | c:Cucumber, raw, flesh and skin
+Onion | 110 | 50 | half of one | onions, raw onion | c:Onions, raw
+Pepper | 160 | 80 | half of one | capsicum, bell pepper, red pepper, peppers | u:Peppers, sweet, red, raw
+Spinach, cooked | | 90 | a fist | spinach, palak | c:Spinach, mature, boiled in unsalted water
+Mushrooms | 15 | 80 | five of them | mushroom | c:Mushrooms, white, raw
+Peas | | 80 | three tablespoons | green peas, garden peas, matar | c:Peas, boiled in unsalted water
+Sweetcorn | 150 | 80 | three tablespoons | corn, corn on the cob | c:Sweetcorn, kernels, boiled 'on the cob' in unsalted water
+Mixed vegetables, cooked | | 120 | a fist | vegetables, veggies, veg, mixed veg, boiled vegetables | u:Vegetables, mixed, frozen, cooked, boiled, drained, without salt
+Salad, no dressing | | 80 | a bowl | salad, green salad, mixed salad | c:Salad, green
+Hummus | | 50 | two tablespoons | houmous | c:Houmous
+Whey protein | 30 | 30 | a scoop | whey, protein powder, protein shake, whey isolate, protein scoop | u:Beverages, Protein powder whey based
+Protein bar | 60 | 60 | one bar | protein bars | h:360 33 11 33
+Pizza | 350 | 110 | a slice | margherita, cheese pizza, pizza slice | c:Pizza, cheese and tomato, retail
+Pepperoni pizza | 350 | 110 | a slice | meat pizza, chicken pizza | c:Pizza, meat topped, retail and takeaway
+Burger | 220 | 220 | one burger | hamburger, beef burger | c:Burger, beef, with bun, grilled, homemade
+Cheeseburger | 120 | 120 | one, from a takeaway | cheese burger | c:Burger, cheeseburger, takeaway
+Chicken burger | 180 | 180 | one burger | chicken fillet burger | c:Burger, chicken, takeaway
+Chicken nuggets | 17 | 100 | six of them | nuggets, chicken nugget | u:McDONALD'S, Chicken McNUGGETS
+Soup, vegetable | | 300 | a bowl | soup, vegetable soup | c:Soup, vegetable, homemade
+Soup, tomato | | 300 | a bowl | tomato soup | c:Soup, cream of tomato, canned
+Chocolate | | 25 | a row | milk chocolate, dairy milk | c:Chocolate, milk
+Dark chocolate | | 25 | a row | | u:Chocolate, dark, 70-85% cacao solids
+Biscuit | 15 | 15 | one biscuit | biscuits, digestive, cookie, cookies | c:Biscuits, digestive, plain
+Ice cream | 60 | 60 | a scoop | vanilla ice cream | c:Ice cream, dairy, vanilla, soft scoop
+Doughnut | 70 | 70 | one doughnut | donut, donuts, doughnuts | c:Doughnuts, ring, iced
+Muffin | 85 | 85 | one muffin | muffins | c:Muffins, American, not chocolate, retail
+Scone | 70 | 70 | one scone | scones | c:Scones, plain, retail
+Honey | | 20 | a tablespoon | | c:Honey
+Jam | | 15 | a tablespoon | | c:Jam, fruit with edible seeds
+Sugar | | 4 | a teaspoon | white sugar | c:Sugar, white
+Ketchup | | 15 | a tablespoon | tomato ketchup, tomato sauce | c:Tomato ketchup
+Mayonnaise | | 15 | a tablespoon | mayo | c:Mayonnaise, standard, retail
+Coconut chutney | | 40 | two tablespoons | chutney | r:100; 45 c:Coconut, flesh only, fresh; 15 c:Beans, chick peas, Kabuli, split, dried, raw; 3 c:Oil, vegetable, average
+Orange juice | | 250 | a glass | juice, fruit juice, apple juice | c:Orange juice, freshly squeezed
+Cola | 330 | 330 | a can | coke, pepsi, fizzy drink | c:Cola
+Diet cola | 330 | 330 | a can | coke zero, diet coke, pepsi max | c:Cola, diet
+Beer | | 568 | a pint | lager, guinness, stout | u:Alcoholic beverage, beer, regular, all
+Wine | | 175 | a glass | red wine, white wine | u:Alcoholic beverage, wine, table, red
+Coffee, black | | 200 | a cup | black coffee, espresso, americano, coffee | c:Coffee, infusion, average
+Latte | | 300 | a cup | cappuccino, flat white, milk coffee, filter coffee, coffee with milk | c:Milk, whole, pasteurised, average*0.75
+Tea, with milk | | 200 | a cup | tea, chai, milk tea, irish breakfast tea | c:Tea, infusion, average, with whole milk
+Green tea | | 200 | a cup | black tea, herbal tea | c:Tea, green, infusion
+Masala chai | | 150 | a cup | indian tea, chai with sugar | r:150; 90 c:Milk, whole, pasteurised, average; 8 c:Sugar, white
+Stir-fried vegetables | | 200 | a bowl | stir fry, stir fried veg | u:Vegetables, mixed, frozen, cooked, boiled, drained, without salt+4
+Cheese sandwich | 150 | 150 | one sandwich | cheese and pickle sandwich, cheese toastie | c:Sandwich, white bread, cheddar cheese and pickle
+Ham sandwich | 160 | 160 | one sandwich | ham salad sandwich, ham and cheese sandwich | c:Sandwich, white bread, ham salad
+Chicken sandwich | 170 | 170 | one sandwich | chicken salad sandwich | c:Sandwich, white bread, chicken salad
+Tuna sandwich | 150 | 150 | one sandwich | tuna mayo sandwich | c:Sandwich, white bread, tuna mayonnaise
+Egg sandwich | 150 | 150 | one sandwich | egg mayo sandwich | c:Sandwich, white bread, egg mayonnaise
+Doner kebab | 300 | 300 | one, in bread | kebab, shawarma | c:Doner kebab in pitta bread with salad
+Pancake | 60 | 120 | two pancakes | pancakes, crepe | c:Pancakes, sweet, made with whole milk, homemade
+Paneer bhurji | | 150 | a small bowl | scrambled paneer | r:200; 120 c:Cheese, Paneer; 50 c:Onions, raw; 40 c:Tomatoes, standard, raw; 8 c:Oil, vegetable, average
+Egg bhurji | | 150 | of two eggs | masala scrambled eggs, anda bhurji | r:150; 100 c:Eggs, chicken, whole, raw; 40 c:Onions, raw; 20 c:Tomatoes, standard, raw; 8 c:Oil, vegetable, average

@@ -1,23 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { caloriesIn, eatenBefore, findFood, FOODS, proteinGoal, proteinIn, together } from './foods.ts';
+import { allFoods, eatenBefore, FOODS, inside, nutrientsOf, proteinGoal, together } from './foods.ts';
 
 test('the list has every food once, with numbers that can be', () => {
   assert.equal(new Set(FOODS.map(({ name }) => name)).size, FOODS.length);
-  for (const { name, kcal, grams } of FOODS) assert.ok(kcal >= 10 && kcal <= 900 && grams > 0 && grams <= 500, name);
-  // A gram of protein alone has 4 kcal
-  for (const { name, kcal, protein } of FOODS) assert.ok(protein >= 0 && protein * 4 <= kcal, name);
+  for (const { name, grams, portion, each } of FOODS) assert.ok(grams > 0 && grams <= 600 && portion && (each === undefined || each > 0), name);
+  assert.ok(allFoods().length > 2700);
+  for (const { name, kcal, protein, fat, carbs } of allFoods()) {
+    assert.ok([kcal, protein, fat, carbs].every((value) => value >= 0) && kcal <= 900 && protein + fat + carbs <= 107, name);
+    // What a gram of protein, fat and carbohydrate has. Rounding, and fibre, may differ a little.
+    assert.ok(protein * 4 + fat * 9 + carbs * 3.75 <= kcal * 1.12 + 12, name);
+  }
 });
 
-test('finds by any word, and what begins with it first', () => {
-  assert.deepEqual(findFood('chicken bre').map(({ name }) => name), ['Chicken breast, cooked', 'Chicken breast, raw']);
-  assert.equal(findFood('rice')[0].name, 'Rice, cooked');
-  assert.deepEqual([findFood(''), findFood('  '), findFood('xyz')], [[], [], []]);
+test('every word for a food leads to one food only', () => {
+  const words = FOODS.flatMap(({ name, words }) => [name, ...words]).map((word) => word.toLowerCase());
+  assert.deepEqual(words.filter((word, at) => words.indexOf(word) !== at && word !== FOODS.find(({ name }) => name.toLowerCase() === word)?.name.toLowerCase()), []);
 });
 
-test('200 g of chicken and 200 g of rice', () => {
-  assert.equal(caloriesIn(findFood('chicken breast, cooked')[0], 200), 330);
-  assert.equal(caloriesIn(findFood('rice, cooked')[0], 200), 260);
+test('what is in some grams of it', () => {
+  const paneer = FOODS.find(({ name }) => name === 'Paneer')!;
+  assert.deepEqual(inside(paneer, 200), { calories: 656, protein: 52, fat: 49, carbs: 1.8 });
 });
 
 test('what was eaten before, each once', () => {
@@ -25,9 +28,12 @@ test('what was eaten before, each once', () => {
   assert.deepEqual(eatenBefore(food).map(({ id }) => id), [3, 2, 1]);
 });
 
-test('protein: of a portion, of a meal, and for a day', () => {
-  assert.equal(proteinIn(findFood('chicken breast, cooked')[0], 200), 62);
-  assert.deepEqual(together([{ name: 'a', calories: 330, protein: 62 }, { name: 'b', calories: 260, protein: 5 }, { name: 'c', calories: 50 }]), { calories: 640, protein: 67 });
-  assert.deepEqual(together([{ name: 'c', calories: 50 }]), { calories: 50 });
+test('of a meal, and for a day', () => {
+  assert.deepEqual(together([{ calories: 330, protein: 62, fat: 7 }, { calories: 260, protein: 5 }, { calories: 50 }]), { calories: 640, protein: 67, fat: 7 });
+  assert.deepEqual(together([{ calories: 50 }]), { calories: 50 });
   assert.deepEqual([proteinGoal(80), proteinGoal(0)], [130, 0]);
+});
+
+test('only what is known is kept with an entry', () => {
+  assert.deepEqual(nutrientsOf({ protein: 0, fat: undefined, carbs: 4 }), { protein: 0, carbs: 4 });
 });

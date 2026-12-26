@@ -1,8 +1,8 @@
 // The recipes of Yum Yum, and what one serving of them has. Sums only, so that it can be tested without a phone.
-import type { Eaten } from './foods.ts';
+import { nutrientsOf, type Eaten, type Nutrients } from './foods.ts';
 
-/** `calories` and `protein` of one serving, which Yum Yum calls a stomach. Not there: Yum Yum could not work it out. */
-export type Recipe = { id: string; scope: string; name: string; calories?: number; protein?: number; saved: number };
+/** What is in one serving, which Yum Yum calls a stomach. Not there: Yum Yum could not work it out. */
+export type Recipe = { id: string; scope: string; name: string; calories?: number; saved: number } & Nutrients;
 /** As its server sends it, one for everything that changed */
 export type Change = { scope: string; id: string; kind: string; deleted: boolean; data: unknown };
 
@@ -10,7 +10,7 @@ type Entry = {
   saved_at?: number;
   recipe?: {
     title?: string;
-    nutrition?: { per_serving?: { kcal?: number; protein_g?: number } } | null;
+    nutrition?: { per_serving?: { kcal?: number; protein_g?: number; fat_g?: number; carbs_g?: number } } | null;
   };
 };
 const whole = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : undefined);
@@ -19,13 +19,13 @@ function recipeOf({ scope, id, data }: Change): Recipe | null {
   const { recipe, saved_at } = (data ?? {}) as Entry;
   const name = typeof recipe?.title === 'string' ? recipe.title.trim() : '';
   if (!name) return null;
-  const { kcal, protein_g } = recipe!.nutrition?.per_serving ?? {};
-  const [calories, protein] = [whole(kcal), whole(protein_g)];
+  const { kcal, protein_g, fat_g, carbs_g } = recipe!.nutrition?.per_serving ?? {};
+  const [calories, protein, fat, carbs] = [kcal, protein_g, fat_g, carbs_g].map(whole);
   return {
     id,
     scope,
     name,
-    ...(calories && { calories, ...(protein !== undefined && { protein }) }),
+    ...(calories && { calories, ...nutrientsOf({ protein, fat, carbs }) }),
     saved: typeof saved_at === 'number' ? saved_at : 0,
   };
 }
@@ -54,12 +54,12 @@ export type Portion = (typeof PORTIONS)[number];
 const TIMES: Record<Portion, number> = { '½': 0.5, '1': 1, '1½': 1.5, '2': 2, '3': 3 };
 
 /** That much of it, as it is logged. Null without calories. */
-export function eat({ name, calories, protein }: Recipe, portion: Portion): Eaten | null {
+export function eat({ name, calories, ...rest }: Recipe, portion: Portion): Eaten | null {
   if (!calories) return null;
   const times = TIMES[portion];
   return {
     name: times === 1 ? name : `${name}, ${portion} ${times > 1 ? 'servings' : 'serving'}`,
     calories: Math.round(calories * times),
-    ...(protein !== undefined && { protein: Math.round(protein * times) }),
+    ...Object.fromEntries(Object.entries(nutrientsOf(rest)).map(([name, grams]) => [name, Math.round(grams * times)])),
   };
 }

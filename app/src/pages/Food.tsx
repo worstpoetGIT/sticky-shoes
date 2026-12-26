@@ -58,7 +58,7 @@ function Log({ open }: { open: Open }) {
   // A meal has its own card
   const before = eatenBefore(data.food.filter((item) => !meals.some((meal) => meal.name === item.name)));
   const today = data.food.filter((item) => item.day === data.today);
-  const { protein } = together(today);
+  const { protein, fat, carbs } = together(today);
   const wanted = proteinGoal(profile.weight);
 
   const edit = (item: (typeof data.food)[number]) => {
@@ -81,6 +81,8 @@ function Log({ open }: { open: Open }) {
         )}
         {goal > 0 && <Fact name={eaten > goal ? 'Over your goal' : 'Left to eat'} value={number(Math.abs(goal - eaten))} unit="kcal" under={`of ${number(goal)}`} />}
         {eaten > 0 && <Fact name="Protein" tint={protein && protein >= wanted ? color.green : color.soft} value={protein === undefined ? '–' : number(protein)} unit="g" under={wanted ? `of ${wanted}` : ''} />}
+        {fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
+        {carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
       </Grid>
       <Note>
         {resting === null

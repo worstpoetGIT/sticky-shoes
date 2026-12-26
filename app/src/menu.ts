@@ -1,5 +1,5 @@
 // What to eat on every day of the week. Sums only, so that it can be tested without a phone.
-import { together, type Eaten } from './foods.ts';
+import { nutrientsOf, together, type Eaten } from './foods.ts';
 
 export const SLOTS = [
   { id: 'breakfast', name: 'Breakfast' },
@@ -42,7 +42,7 @@ export const change = (plan: FoodPlan, day: number, slot: Slot, part: Planned): 
 });
 export const itemsOf = (plan: FoodPlan, day: number, slot: Slot) => plan[day]?.[slot]?.items ?? [];
 /** One more food in a meal, with nothing but what a plan needs */
-export const addTo = (plan: FoodPlan, day: number, slot: Slot, { name, calories, protein }: Eaten) =>
-  change(plan, day, slot, { items: [...itemsOf(plan, day, slot), { name, calories, ...(protein !== undefined && { protein }) }] });
+export const addTo = (plan: FoodPlan, day: number, slot: Slot, item: Eaten) =>
+  change(plan, day, slot, { items: [...itemsOf(plan, day, slot), { name: item.name, calories: item.calories, ...nutrientsOf(item) }] });
 /** One day for the whole week */
 export const everyDay = (menu: DayMenu): FoodPlan => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, menu]));

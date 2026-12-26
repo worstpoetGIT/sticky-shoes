@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import { saveMeal, useData } from '../data';
-import { together, type Eaten } from '../foods';
+import { nutrientsOf, together, type Eaten } from '../foods';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
 import { Text } from '../Text';
@@ -10,7 +10,8 @@ import { Button, Card, Fact, Field, Grid, Head, Label, Note, Section, Tile } fro
 import { FoodForm } from './FoodForm';
 import { number } from './Today';
 
-export const inside = ({ calories, protein }: Omit<Eaten, 'name'>) => `${number(calories)} kcal${protein === undefined ? '' : ` · ${protein} g protein`}`;
+export const inside = ({ calories, protein, fat, carbs }: Omit<Eaten, 'name'>) =>
+  [`${number(calories)} kcal`, ...[['protein', protein], ['fat', fat], ['carbs', carbs]].flatMap(([name, grams]) => (grams === undefined ? [] : `${grams} g ${name}`))].join(' · ');
 
 /** Something eaten often, put together once. Without an id it is a new one. */
 export function Meal({ id, close }: { id?: string; close: () => void }) {
@@ -20,8 +21,8 @@ export function Meal({ id, close }: { id?: string; close: () => void }) {
   const [items, setItems] = useState<Eaten[]>(old?.items ?? []);
   const [slid, setSlid] = useState<number>();
   const [editing, setEditing] = useState<number>();
-  const { calories, protein } = together(items);
-  const add = ({ name, calories, protein }: Eaten) => setItems((all) => [...all, { name, calories, ...(protein !== undefined && { protein }) }]);
+  const all = together(items);
+  const add = (item: Eaten) => setItems((all) => [...all, { name: item.name, calories: item.calories, ...nutrientsOf(item) }]);
   const eaten = food.filter((item) => item.day === today && !items.some((other) => other.name === item.name));
 
   return (
@@ -32,7 +33,7 @@ export function Meal({ id, close }: { id?: string; close: () => void }) {
           <Label>Name</Label>
           <Field value={name} onChangeText={setName} placeholder="My lunch" maxLength={40} />
         </Card>
-        <Fact name="All of it" tint={color.orange} value={number(calories)} unit="kcal" under={protein === undefined ? '' : `${protein} g protein`} />
+        <Fact name="All of it" tint={color.orange} value={number(all.calories)} unit="kcal" under={inside(all).split(' · ').slice(1).join(', ')} />
       </Grid>
       <Button
         strong
