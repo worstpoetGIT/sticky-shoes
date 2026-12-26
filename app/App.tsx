@@ -4,6 +4,7 @@ import { AppState, BackHandler, Keyboard, Linking, Platform, ScrollView, StyleSh
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { askOnce } from './src/asking';
 import { syncByItself } from './src/auto';
 import { Footer } from './src/Footer';
 import { SkySign } from './src/air/Signs';
@@ -181,6 +182,13 @@ function Pages() {
   useEffect(() => {
     if (wanted && signedIn) open('find');
   }, [wanted]);
+
+  // On a new phone with an account that is set up already, once the page is there
+  useEffect(() => {
+    if (!signedIn || setUp !== 'yes') return;
+    const timer = setTimeout(() => void askOnce(), 1500);
+    return () => clearTimeout(timer);
+  }, [signedIn, setUp]);
 
   // A notification was tapped, also when that started the app
   useEffect(() => {

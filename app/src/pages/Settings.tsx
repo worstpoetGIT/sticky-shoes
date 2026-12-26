@@ -4,6 +4,7 @@ import { File, Paths } from 'expo-file-system';
 import { exportText, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
+import { useGps } from '../asking';
 import { sayCharged } from '../charge';
 import { turnCounting, useCounting } from '../counting';
 import { sendFile } from '../send';
@@ -36,6 +37,7 @@ export function Settings({ open }: { open: Open }) {
   const [hears, setHears] = useState(music.allowed);
   const watched = !watchless(useData().settings);
   const counting = useCounting();
+  const gps = useGps();
 
   // iOS asks only once
   const allowMusic = (yes: boolean) => {
@@ -116,6 +118,19 @@ export function Settings({ open }: { open: Open }) {
       </Grid>
       </>
       )}
+      <Section>LOCATION</Section>
+      <Grid>
+        <Toggle
+          title="GPS"
+          about={
+            gps.allowed === 'yes' ? 'Measures your walks and runs, shows you on the map, and gets the weather where you are.'
+            : gps.allowed === 'no' ? `Your phone does not allow it. Tap the switch, then turn on Location${Platform.OS === 'ios' ? '' : ', under Permissions'}.`
+            : 'Off: no walks on the map, and no weather where you are.'
+          }
+          on={gps.allowed === 'yes'}
+          onChange={(on) => void gps.turn(on).catch(fail)}
+        />
+      </Grid>
       <Section>MAPS</Section>
       <Grid>
         <Tile title="Offline maps" value="Any place in the world" onPress={() => open('maps')} />
