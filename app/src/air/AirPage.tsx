@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { feel } from '../haptics';
 import { skyWord } from '../sky';
-import { whatToWear, whenToGo, type Advice } from './advice';
+import type { Advice } from './advice';
 import { Chart } from './Chart';
 import { degrees, FAINT, FONT, INK, SOFT } from './ink';
 import { Roll, wideOf } from './Roll';
 import { MoonSign, SIGN_OF, signOf, SkySign } from './Signs';
 import { PAGES, type Forecast, type Moment } from './sky';
+import { sentences } from './moods';
 import { BEHIND, STATS } from './stats';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -32,11 +33,11 @@ function Words({ names, chosen, onChoose, spread = false }: { names: string[]; c
 }
 
 /** Its words come up one after the other */
-function Sentence({ over, strong, soft, size }: Advice & { size: number }) {
+function Line({ over, strong, soft, size }: Advice & { size: number }) {
   const words = [...strong.split(' ').map((word) => ({ word, colour: INK })), ...soft.split(' ').map((word) => ({ word, colour: FAINT }))];
   const [come] = useState(() => words.map(() => new Animated.Value(0)));
   useEffect(() => {
-    Animated.stagger(38, come.map((value) => Animated.timing(value, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }))).start();
+    Animated.stagger(30, come.map((value) => Animated.timing(value, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }))).start();
   }, []);
   return (
     <View accessible accessibilityLabel={`${over} ${strong} ${soft}`}>
@@ -47,6 +48,32 @@ function Sentence({ over, strong, soft, size }: Advice & { size: number }) {
         ))}
       </View>
     </View>
+  );
+}
+
+/** Long enough to be read, and what is useful a little longer. In milliseconds. */
+const readIn = ({ strong, soft }: Advice, useful: boolean) => 1900 + 42 * (strong.length + soft.length) + (useful ? 1500 : 0);
+
+/** Another sentence every few seconds, all of them about this weather. A tap brings the next one at once. */
+function Sentences({ forecast, size }: { forecast: Forecast; size: number }) {
+  const now = forecast.hours[0];
+  const all = useMemo(() => sentences(forecast), [forecast.place, now.time, now.code, Math.round(now.feels ?? now.temperature)]);
+  const [at, setAt] = useState(0);
+  const [gone] = useState(() => new Animated.Value(1));
+  const one = all[at % all.length];
+  const next = () => Animated.timing(gone, { toValue: 0, duration: 170, useNativeDriver: true }).start(() => {
+    setAt((index) => index + 1);
+    gone.setValue(1);
+  });
+  useEffect(() => setAt(0), [all]);
+  useEffect(() => {
+    const timer = setTimeout(next, readIn(one, /\d/.test(one.strong) || one.over === 'to wear'));
+    return () => clearTimeout(timer);
+  }, [one]);
+  return (
+    <Pressable accessibilityRole="button" accessibilityHint="Shows another one" onPressIn={feel.tick} onPress={next}>
+      <Animated.View style={{ opacity: gone }}><Line key={at} {...one} size={size} /></Animated.View>
+    </Pressable>
   );
 }
 
@@ -80,9 +107,7 @@ const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment,
 
 function Now({ forecast }: { forecast: Forecast }) {
   const [span, setSpan] = useState(1);
-  const [wear, setWear] = useState(false);
   const { width, height } = useWindowDimensions();
-  const advice = wear ? whatToWear(forecast) : whenToGo(forecast);
   return (
     <>
       <View style={styles.block}>
@@ -105,9 +130,7 @@ function Now({ forecast }: { forecast: Forecast }) {
         </View>
       </View>
       <View style={styles.rest} />
-      <Pressable accessibilityRole="button" accessibilityHint={wear ? 'Shows when to go out' : 'Shows what to wear'} onPressIn={feel.tick} onPress={() => setWear(!wear)}>
-        <Sentence key={`${advice.strong}${advice.soft}`} {...advice} size={Math.min(35, width / 11.6, height / 24)} />
-      </Pressable>
+      <Sentences forecast={forecast} size={Math.min(35, width / 11.6, height / 24)} />
     </>
   );
 }
