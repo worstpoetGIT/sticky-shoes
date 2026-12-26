@@ -1,5 +1,5 @@
 import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { Icon, type Shape } from './icons';
@@ -158,6 +158,17 @@ export const Tile = ({ title, value = '', onPress, tint = color.text }: { title:
   );
 };
 
+/** On or off, with the switch of the phone itself */
+export const Toggle = ({ title, about, on, onChange }: { title: string; about: string; on: boolean; onChange: (on: boolean) => void }) => (
+  <View style={[styles.card, styles.toggle]}>
+    <View style={styles.toggleText}>
+      <Text style={styles.tileTitle}>{title}</Text>
+      <Text style={styles.unit}>{about}</Text>
+    </View>
+    <Switch accessibilityLabel={title} value={on} onValueChange={onChange} trackColor={{ true: color.leaf, false: '#39393d' }} thumbColor="#ffffff" />
+  </View>
+);
+
 /** Words next to each other, of which one is chosen */
 export const Choice = <T extends string>({ options, chosen, onChoose }: { options: readonly T[]; chosen: T; onChoose: (option: T) => void }) =>
   useContext(InPhoto) ? null : (
@@ -251,7 +262,9 @@ const styles = StyleSheet.create({
   buttonText: { color: color.text, fontSize: 16, fontWeight: '600' },
   smallText: { fontSize: 14 },
   tile: { minHeight: 64, justifyContent: 'center', gap: 3 },
-  tileTitle: { fontSize: 16, fontWeight: '600' },
+  tileTitle: { color: color.text, fontSize: 16, fontWeight: '600' },
+  toggle: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14 },
+  toggleText: { flex: 1, gap: 3 },
   choice: { flexDirection: 'row' },
   option: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center' },
   optionText: { color: color.off, fontSize: 14, fontWeight: '600' },

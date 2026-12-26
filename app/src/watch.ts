@@ -3,6 +3,7 @@ import { BleManager, State, type Characteristic, type Device, type Subscription 
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { countryOf } from './country';
 import { stressWord } from './training';
+import { chargeOf, type Charge } from './charge';
 import { core, keepScreenOn, maySleep, ringer, stayAwake, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
 import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, sleepOf, todaysGoals } from './data';
 import { note, noted } from './db';
@@ -28,6 +29,8 @@ type WatchState = {
   silent: boolean;
   message: string;
   battery: number | null;
+  /** See charge.ts */
+  charge: Charge | null;
   syncedAt: Date | null;
   /** Why the water on the watch and here may differ, or empty */
   water: string;
@@ -52,6 +55,7 @@ let state: WatchState = {
   phase: 'off',
   message: 'Not connected',
   battery: noted('battery') ? Number(noted('battery')) : null,
+  charge: JSON.parse(noted('charge') || 'null'),
   syncedAt: noted('synced_at') ? new Date(Number(noted('synced_at'))) : null,
   water: '',
   apps: { list: JSON.parse(noted('watch_apps') ?? 'null'), going: false, message: '', failed: false },
@@ -824,7 +828,9 @@ function write(frame: string) {
 /** Kept, so that it is still there when the app opens again */
 function setBattery(battery: number) {
   note('battery', String(battery));
-  set({ battery });
+  const charge = chargeOf(state.charge, battery, Date.now());
+  note('charge', JSON.stringify(charge));
+  set({ battery, charge });
 }
 
 const hex = (byte: number) => byte.toString(16).padStart(2, '0').toUpperCase();

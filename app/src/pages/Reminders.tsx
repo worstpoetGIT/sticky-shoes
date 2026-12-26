@@ -8,6 +8,7 @@ import { isOn, SWITCHES, timeOf, type Reminder, type Switch } from '../reminders
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Note, Touch } from '../ui';
+import { PHONE } from '../words';
 
 const STEP = 15;
 const DAY = 24 * 60;
@@ -48,7 +49,7 @@ export function Reminders({ close }: { close: () => void }) {
       {allowed === 'ask' && <Button strong title="Turn notifications on" onPress={() => void allow()} />}
       {allowed === 'no' && (
         <>
-          <Note>Notifications are turned off for Sticky Shoes in the settings of your iPhone.</Note>
+          <Note>{`Notifications are turned off for Sticky Shoes in the settings of your ${PHONE}.`}</Note>
           <Button strong title="Open settings" onPress={openPhoneSettings} />
         </>
       )}
@@ -88,7 +89,7 @@ export function Reminders({ close }: { close: () => void }) {
         })}
       </Grid>
       <Note>Tap a card to turn it on or off. The meals and the gym come from what you planned: without a plan for that meal there is no notification, and once it is done it stays quiet.</Note>
-      <Note>Your iPhone makes them itself. They do not go over any server.</Note>
+      <Note>{`Your ${PHONE} makes them itself. They do not go over any server.`}</Note>
     </>
   );
 }

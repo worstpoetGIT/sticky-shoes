@@ -9,7 +9,7 @@ import { countyOf, dublinAhead, fromMet, inIreland, reportFrom, warningsFrom } f
 import { sunAt } from './moon.ts';
 import { ACROSS, AROUND, isRain, newest, spotOn } from './radar.ts';
 import { codeNow, tableOf, withRadar, type Spell } from './spells.ts';
-import { isOver, isStale, MOST_A_DAY, MOST_A_MONTH, oneMore, partsNeeded, providersOn, turnsOf, type Calls } from './turns.ts';
+import { isOver, isStale, partsNeeded, providersOn, turnsOf } from './turns.ts';
 
 const HOUR = 3600;
 /** 14:20 in Greenwich */
@@ -144,15 +144,7 @@ test('who is asked, one after the other', () => {
   assert.deepEqual([turnsOf('apple', true), turnsOf('google', false), turnsOf('meteo', true)], [['apple', 'meteo', 'met'], ['google', 'meteo'], ['meteo', 'met']]);
 });
 
-test('Google is never asked more often than is free', () => {
-  let calls: Calls | null = null;
-  let asked = 0;
-  // Every minute of two months, all day long
-  for (let minute = 0; minute < 61 * 1440; minute++) {
-    const more: Calls | null = oneMore(calls, Date.UTC(2026, 4, 1, 8) + minute * 60_000);
-    if (more) [calls, asked] = [more, asked + 1];
-  }
-  assert.ok(asked <= 2 * MOST_A_MONTH + MOST_A_DAY && 5 * MOST_A_MONTH <= 9500, `${asked}`);
+test('nothing is asked again before it is old', () => {
   assert.deepEqual([partsNeeded(true).length, partsNeeded(false)], [4, ['hours', 'days']]);
   assert.deepEqual([isStale('now', 4 * 60_000, true), isStale('now', 5 * 60_000, true), isStale('hours', 40 * 60_000, false), isOver('now', 30 * 60_000), isOver('days', 7 * 3_600_000)], [false, true, false, true, false]);
 });

@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import { NativeDock } from './core';
+import { NativeDock } from './native';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { LIVELY } from './motion';

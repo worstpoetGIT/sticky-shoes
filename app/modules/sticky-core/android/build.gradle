@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.stickyshoes.core'
+version = '0.1.0'
+
+android {
+  namespace "com.stickyshoes.core"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  // The same pictures as in the widgets of the iPhone. The letters are put there by expo-font.
+  sourceSets { main { assets.srcDirs += ["../../../assets/widgets"] } }
+}
+
+dependencies {
+  implementation "androidx.core:core-ktx:1.16.0"
+  // Counts the steps of the day by itself, also while the app is closed
+  implementation "com.google.android.gms:play-services-fitness:21.2.0"
+}

@@ -12,6 +12,7 @@ fn app() -> App {
         mail: Arc::new(mail::Mail::Kept(Mutex::default())),
         secret: Arc::from(&b"0123456789abcdef0123456789abcdef"[..]),
         closed: false,
+        google: Arc::new(google::Google::new(None, "", 0, 0)),
     }
 }
 
@@ -147,4 +148,39 @@ async fn signing_out_and_deleting_the_account() {
     assert_eq!(call(&app, "POST", "/v1/sync", &phone, nothing).await.0, 401);
     let left: i64 = app.db().query_row("SELECT (SELECT count(*) FROM records) + (SELECT count(*) FROM users)", [], |row| row.get(0)).unwrap();
     assert_eq!(left, 0);
+}
+
+/// Stands in for Google, and counts how often it was asked
+async fn someone_else() -> (String, Arc<Mutex<Vec<String>>>) {
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let heard = asked.clone();
+    let answer = move |request: Request<Body>| async move {
+        let key = request.headers().get("x-goog-api-key").map(|key| key.to_str().unwrap().to_string());
+        heard.lock().unwrap().push(format!("{} {}", request.uri(), key.unwrap_or_default()));
+        Json(json!({ "temperature": 9 }))
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, Router::new().fallback(answer)).await });
+    (address, asked)
+}
+
+#[tokio::test]
+async fn google_is_asked_once_for_everyone_nearby() {
+    let (address, asked) = someone_else().await;
+    let app = App { google: Arc::new(google::Google::new(Some("secret".into()), &address, 2, 100)), ..app() };
+    let near = "/v1/google/now?lat=53.3441&lon=-6.2675";
+    assert_eq!(call(&app, "GET", near, "", json!({})).await.0, 401, "only who is signed in");
+    let token = sign_in(&app, "one@example.com").await;
+    let other = sign_in(&app, "two@example.com").await;
+    assert_eq!(call(&app, "GET", near, &token, json!({})).await, (200, json!({ "temperature": 9 })));
+    assert_eq!(call(&app, "GET", "/v1/google/now?lat=53.3502&lon=-6.2601", &other, json!({})).await.0, 200);
+    assert_eq!(*asked.lock().unwrap(), ["/currentConditions:lookup?location.latitude=53.35&location.longitude=-6.25 secret"]);
+    assert_eq!(call(&app, "GET", "/v1/google/days?lat=53.3441&lon=-6.2675", &token, json!({})).await.0, 200);
+    let (status, answer) = call(&app, "GET", "/v1/google/hours?lat=53.3441&lon=-6.2675", &token, json!({})).await;
+    assert_eq!((status, answer.to_string().contains("used up")), (429, true));
+    assert_eq!(call(&app, "GET", near, &token, json!({})).await.0, 200, "what is known still comes");
+    assert_eq!(asked.lock().unwrap().len(), 2);
+    assert_eq!(call(&app, "GET", "/v1/google/secrets?lat=1&lon=1", &token, json!({})).await.0, 404);
+    assert_eq!(call(&app, "GET", "/v1/google/now?lat=95&lon=1", &token, json!({})).await.0, 400);
 }

@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { AppState, BackHandler, Keyboard, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Keyboard, Linking, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,11 +65,23 @@ const TABS: { name: string; Icon: ComponentType; Screen: ComponentType<{ open: O
   { name: 'Settings', Icon: GearIcon, Screen: Settings },
 ];
 
+/** How high the keyboard is, where the page does not move out of its way by itself */
+function useKeyboard() {
+  const [high, setHigh] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'ios') return;
+    const all = [Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => setHigh(endCoordinates.height)), Keyboard.addListener('keyboardDidHide', () => setHigh(0))];
+    return () => all.forEach((one) => one.remove());
+  }, []);
+  return high;
+}
+
 /** One page that scrolls up and down */
 function Scroll({ children }: { children: ReactNode }) {
   const { top, bottom } = useSafeAreaInsets();
+  const keyboard = useKeyboard();
   return (
-    <View style={styles.scroll}>
+    <View style={[styles.scroll, { paddingBottom: keyboard && keyboard + bottom }]}>
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"

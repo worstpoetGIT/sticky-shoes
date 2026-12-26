@@ -2,20 +2,21 @@
 // The counting itself is in core/src/trip.rs.
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
-import * as TaskManager from 'expo-task-manager';
 import { useSyncExternalStore } from 'react';
 import { ACTIVITIES } from './activities';
-import { live, onLiveTap, trip, tripLead, tripPath, tripSaved, type TripStatus } from './core';
+import { live, onLiveTap, stepsCounted, trip, tripLead, tripPath, tripSaved, type Fix, type TripStatus } from './core';
 import { saveSession } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
 import type { RoutePoint } from './route';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { say, tapper, type Lead, type Sign } from './lead';
+import { countsOn } from './phone';
 import type { Plan } from './places';
+import { missedWay, onWay, startWay, stopWay } from './way';
+import { PHONE } from './words';
 
-const TASK = 'session';
 const KEPT = 'session';
 /** Seconds between writing it down, in case the app is closed, and between changes of the card */
 const KEEP = 15;
@@ -95,44 +96,34 @@ function tellCard(always = false) {
   quietly(live.update(card(session)), 'Lock screen');
 }
 
-TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
-  if (error) return log(`✗ GPS: ${error.message}`);
-  if (!session) return void Location.stopLocationUpdatesAsync(TASK).catch(() => {});
-  if (!data?.locations.length) return;
-  answerTaps();
-  if (!session) return;
-  const fixes = data.locations.map(({ coords, timestamp }) => ({
-    lat: coords.latitude,
-    lon: coords.longitude,
-    altitude: (coords.altitudeAccuracy ?? -1) > 0 ? coords.altitude : null,
-    accuracy: coords.accuracy ?? -1,
-    time: timestamp / 1000,
-  }));
+/** Answers whether a session runs */
+function measured(fixes: Fix[]) {
+  if (!session) return false;
+  if (!fixes.length) return true;
   const status = trip({ do: 'trip_fixes', fixes, now: seconds() });
-  const last = data.locations[data.locations.length - 1].coords;
+  const last = fixes[fixes.length - 1];
   const lead = tripLead();
   const turned = lead.turn?.[1] !== session.lead?.turn?.[1];
-  set({ ...session, status, lead, here: [last.longitude, last.latitude], path: pathNow(), problem: undefined });
+  set({ ...session, status, lead, here: [last.lon, last.lat], path: pathNow(), problem: undefined });
   // iOS lets only an open app do this
   const tap = status.paused ? null : taps(lead);
   if (tap && AppState.currentState === 'active') (tap === 'turn' ? feel.done : feel.failed)();
   keep();
   tellCard(tap !== null || turned);
+  return true;
+}
+onWay((fixes) => {
+  if (!session) return false;
+  answerTaps(fixes);
+  return session !== null;
 });
 
 const pathNow = () => tripPath().parts.map((part) => part.map(([lat, lon]) => [lon, lat] as [number, number]));
 
 async function follow() {
   const { granted } = await Location.requestForegroundPermissionsAsync();
-  if (!granted) throw new Error('Location is off for Sticky Shoes. Turn it on in the settings of your iPhone.');
-  await Location.startLocationUpdatesAsync(TASK, {
-    accuracy: Location.Accuracy.BestForNavigation,
-    activityType: Location.ActivityType.Fitness,
-    distanceInterval: 0,
-    pausesUpdatesAutomatically: false,
-    showsBackgroundLocationIndicator: true,
-    foregroundService: { notificationTitle: 'Sticky Shoes', notificationBody: 'Your session is running', killServiceOnDestroy: false },
-  });
+  if (!granted) throw new Error(`Location is off for Sticky Shoes. Turn it on in the settings of your ${PHONE}.`);
+  await startWay();
 }
 
 const fail = (error: unknown) => {
@@ -155,7 +146,9 @@ export function begin(type: string, plan?: Plan) {
   else quietly(Pedometer.requestPermissionsAsync(), 'Steps');
 }
 
-export function pause(at = seconds()) {
+export function pause(when?: number) {
+  if (when === undefined) answerTaps(); // and what was measured until now
+  const at = when ?? seconds();
   if (!session || session.status.paused) return;
   set({ ...session, status: trip({ do: 'trip_pause', now: at }), path: pathNow() });
   keep(true);
@@ -170,7 +163,9 @@ export function resume(at = seconds()) {
 }
 
 /** Saves it, and gives back its id. Null when it was too short to be one. */
-export function stop(at = seconds()): string | null {
+export function stop(when?: number): string | null {
+  if (when === undefined) answerTaps();
+  const at = when ?? seconds();
   if (!session) return null;
   const { type, started, plan } = session;
   if (!session.status.paused) trip({ do: 'trip_pause', now: at });
@@ -181,7 +176,7 @@ export function stop(at = seconds()): string | null {
   note(KEPT, '');
   set(null);
   quietly(live.end(), 'Lock screen');
-  if (ACTIVITIES[type].outdoor) quietly(Location.stopLocationUpdatesAsync(TASK), 'GPS');
+  if (ACTIVITIES[type].outdoor) quietly(stopWay(), 'GPS');
   feel.done();
   log(`Session stopped: ${Math.round(status.seconds)} s, ${Math.round(status.metres)} m, ${points.length} points`);
   if (status.seconds < 10) return null;
@@ -193,20 +188,26 @@ export function stop(at = seconds()): string | null {
 
 /** The phone remembers the steps of the last days, so the pauses can be left out exactly */
 async function countSteps(id: string, spans: [number, number][]) {
-  if (!(await Pedometer.isAvailableAsync())) return;
-  const counts = await Promise.all(spans.map(([from, end]) => Pedometer.getStepCountAsync(new Date(from * 1000), new Date(end * 1000))));
+  if (!countsOn() || !(await Pedometer.isAvailableAsync())) return;
+  // Android has no such question of its own
+  const counted = (from: number, end: number) => (Platform.OS === 'ios' ? Pedometer.getStepCountAsync(new Date(from * 1000), new Date(end * 1000)) : stepsCounted(from, end));
+  const counts = await Promise.all(spans.map(([from, end]) => counted(from, end)));
   const steps = counts.reduce((total, { steps }) => total + steps, 0);
   if (steps) saveSession({ id, steps });
 }
 
-/** What was tapped on the lock screen, at the time it was tapped */
-export function answerTaps() {
+/** What was tapped on the lock screen, at the time it was tapped, in between the places that were measured before and after it */
+export function answerTaps(fixes = missedWay()) {
+  let rest = fixes;
   for (const { do: what, at } of live.commands()) {
     log(`Lock screen: ${what}`);
+    measured(rest.filter(({ time }) => time <= at));
+    rest = rest.filter(({ time }) => time > at);
     if (what === 'pause') pause(at);
     else if (what === 'resume') resume(at);
     else if (what === 'stop') stop(at);
   }
+  measured(rest);
 }
 
 /** Goes on with a session that was running when the app was closed */
@@ -227,5 +228,5 @@ function goOn() {
   answerTaps();
 }
 
-onLiveTap(answerTaps);
+onLiveTap(() => answerTaps());
 goOn();

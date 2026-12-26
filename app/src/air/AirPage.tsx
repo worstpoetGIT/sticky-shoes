@@ -113,12 +113,14 @@ const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment,
   </View>
 );
 
-function Now({ forecast, on, met }: { forecast: Forecast; on: boolean; met?: MetLine }) {
+function Now({ forecast, on, met, from }: { forecast: Forecast; on: boolean; met?: MetLine; from?: From }) {
   const [span, setSpan] = useState(1);
   const { width, height } = useWindowDimensions();
+  // Everything has to fit on small phones too
+  const short = height < 780;
   return (
     <>
-      <View style={styles.block}>
+      <View style={[styles.block, short && { marginTop: 12, gap: 8 }]}>
         <Words names={['next hour', '24 hours', 'week']} chosen={span} onChoose={setSpan} />
         <View style={styles.spans}>
           {span === 0 ? <Soon soon={forecast.soon} /> : (
@@ -141,7 +143,13 @@ function Now({ forecast, on, met }: { forecast: Forecast; on: boolean; met?: Met
           )}
         </View>
       </View>
-      <View style={styles.ways}>
+      <View style={[styles.ways, short && { marginTop: 0 }]}>
+        {from && (
+          <View style={styles.row}>
+            <Text style={[styles.rowText, { color: SOFT }]}>weather from</Text>
+            <View style={styles.from}><Words names={from.names} chosen={from.chosen} onChoose={from.onChoose} /></View>
+          </View>
+        )}
         {met && (
           <Pressable accessibilityRole="button" onPressIn={feel.tick} onPress={met.onPress} style={styles.row}>
             <Text style={[styles.rowText, { color: SOFT }]}>met éireann</Text>
@@ -237,6 +245,8 @@ export function AirPage({ forecast, message, on = true, ...rest }: Around & {
 
 /** The line of Met Éireann. `tint`: the colour of a warning. */
 export type MetLine = { text: string; tint?: string; onPress: () => void };
+/** Who can be asked for the weather, and who is */
+export type From = { names: string[]; chosen: number; onChoose: (index: number) => void };
 type Around = {
   places: string[];
   place: number;
@@ -244,6 +254,7 @@ type Around = {
   onAdd: () => void;
   below: number;
   met?: MetLine;
+  from?: From;
   /** Whose weather it is, which all of them ask for */
   credit?: { text: string; onPress: () => void };
 };
@@ -257,7 +268,7 @@ const Places = ({ places, place, onPlace, onAdd }: Around) => (
 );
 
 function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on: boolean }) {
-  const { below, met, credit } = around;
+  const { below, met, from, credit } = around;
   const { top } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [tab, setTab] = useState(0);
@@ -324,7 +335,7 @@ function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on:
         {tab ? (
           <About page={tab - 1} moments={moments} week={week} onWeek={(next) => { setWeek(next); setAt(0); }} at={Math.min(at, moments.length - 1)} onMove={setAt} picked={picked} onPick={setPicked} />
         ) : (
-          <Now forecast={forecast} on={on} met={met} />
+          <Now forecast={forecast} on={on} met={met} from={from} />
         )}
       </Animated.View>
       <View style={styles.tabs}><Words names={TABS} chosen={tab} onChoose={go} spread /></View>
@@ -363,6 +374,8 @@ const styles = StyleSheet.create({
   sentence: { flexDirection: 'row', flexWrap: 'wrap' },
   strong: { fontFamily: HEADING, letterSpacing: -0.4 },
   rows: { marginTop: 22 },
+  /** On one line with the word next to it: these have a line under them */
+  from: { marginTop: 6 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 29 },
   rowText: { fontSize: 16, fontWeight: '600' },
   value: { fontVariant: ['tabular-nums'] },

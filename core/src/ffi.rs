@@ -36,14 +36,24 @@ static TRIP: Mutex<Option<Trip>> = Mutex::new(None);
 /// `request` must be a valid C string. Give the result back to `sticky_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sticky_call(request: *const c_char) -> *mut c_char {
-    let answer = if request.is_null() {
-        error("no request")
-    } else {
-        let request = unsafe { CStr::from_ptr(request) }.to_bytes();
-        catch_unwind(AssertUnwindSafe(|| call(request))).unwrap_or_else(|_| error("the core crashed"))
-    };
+    let answer = if request.is_null() { error("no request") } else { safely(unsafe { CStr::from_ptr(request) }.to_bytes()) };
     // serde_json escapes NUL, so this cannot fail
     CString::new(answer.to_string()).unwrap_or_default().into_raw()
+}
+
+fn safely(request: &[u8]) -> Value {
+    catch_unwind(AssertUnwindSafe(|| call(request))).unwrap_or_else(|_| error("the core crashed"))
+}
+
+/// The same door for Kotlin, see Core.kt
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_stickyshoes_core_Core_call<'a>(mut env: jni::JNIEnv<'a>, _: jni::objects::JClass<'a>, request: jni::objects::JString<'a>) -> jni::sys::jstring {
+    let answer = match env.get_string(&request) {
+        Ok(text) => safely(String::from(text).as_bytes()),
+        Err(_) => error("no request"),
+    };
+    env.new_string(answer.to_string()).map_or(std::ptr::null_mut(), |text| text.into_raw())
 }
 
 /// # Safety

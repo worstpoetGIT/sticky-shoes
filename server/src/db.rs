@@ -34,7 +34,9 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
              seq INTEGER NOT NULL,
              PRIMARY KEY (user, kind, id)
          );
-         CREATE INDEX IF NOT EXISTS records_seq ON records (user, seq);",
+         CREATE INDEX IF NOT EXISTS records_seq ON records (user, seq);
+         -- How often Google was asked on a day. Not by whom, and not about where.
+         CREATE TABLE IF NOT EXISTS google_calls (day INTEGER PRIMARY KEY, calls INTEGER NOT NULL);",
     )?;
     Ok(db)
 }

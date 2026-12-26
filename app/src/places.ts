@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import { findAddresses } from './core';
 import { log } from './log';
 import { askServer } from './server';
+import { PHONE } from './words';
 
 export type Place = { name: string; what?: string; area: string; lat: number; lon: number };
 export type Way = 'one' | 'back' | 'loop';
@@ -43,7 +44,7 @@ export async function search(typed: string, near?: Place): Promise<Place[]> {
 
 export async function whereIAm(): Promise<Place> {
   const { granted } = await Location.requestForegroundPermissionsAsync();
-  if (!granted) throw new Error('Location is off for Sticky Shoes. Turn it on in the settings of your iPhone, or type where you start.');
+  if (!granted) throw new Error(`Location is off for Sticky Shoes. Turn it on in the settings of your ${PHONE}, or type where you start.`);
   const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
   return { name: 'Where I am now', area: '', lat: coords.latitude, lon: coords.longitude };
 }

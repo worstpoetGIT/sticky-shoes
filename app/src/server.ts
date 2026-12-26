@@ -65,7 +65,12 @@ async function ask<T>(path: string, body?: object, method = 'POST'): Promise<T> 
   return json;
 }
 
-export async function start() {
+let starting: Promise<void> | undefined;
+/** Android may have started without a page, and then again with one */
+export const start = () => (starting ??= begin());
+export const isSignedIn = () => state.email !== null;
+
+async function begin() {
   token = await SecureStore.getItemAsync(TOKEN).catch(() => null);
   if (token) await keep(TOKEN, token).catch(() => {}); // version 0.2 saved it for an unlocked phone only
   set({ ready: true, email: token && noted('email') });

@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Share } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { exportText, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
-import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
-import { readPhone } from '../phone';
+import { sayCharged } from '../charge';
+import { turnCounting, useCounting } from '../counting';
+import { sendFile } from '../send';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
-import { Grid, Head, Section, Status, Tile } from '../ui';
+import { Grid, Head, Section, Status, Tile, Toggle } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
 import { useYumYum } from '../yumyum';
 import { useNoticesAllowed } from './Reminders';
-import { WeatherFrom } from './WeatherFrom';
 import type { Open } from '../../App';
 
 const fail = (error: unknown) => {
   feel.failed();
   Alert.alert('That did not work', error instanceof Error ? error.message : String(error));
 };
+
+/** What the phone calls it in its own settings */
+const ALLOW = Platform.OS === 'ios' ? 'Motion & Fitness' : 'Physical activity, under Permissions';
 
 export function Settings({ open }: { open: Open }) {
   const { email } = useAccount();
@@ -32,16 +35,7 @@ export function Settings({ open }: { open: Open }) {
 
   const [hears, setHears] = useState(music.allowed);
   const watched = !watchless(useData().settings);
-  const [counts, setCounts] = useState<Allowed>();
-  const steps = PERMISSIONS.find(({ id }) => id === 'steps')!;
-  useEffect(() => void steps.look().then(setCounts, () => {}), []);
-  const allowSteps = () => {
-    if (counts === 'no') return openPhoneSettings();
-    void steps.ask().then((state) => {
-      setCounts(state);
-      void readPhone('now');
-    }, fail);
-  };
+  const counting = useCounting();
 
   // iOS asks only once
   const allowMusic = (yes: boolean) => {
@@ -74,7 +68,7 @@ export function Settings({ open }: { open: Open }) {
       const file = new File(Paths.cache, 'sticky-shoes.json');
       file.create({ overwrite: true });
       await file.write(exportText());
-      await Share.share({ url: file.uri });
+      await sendFile(file.uri);
     } catch (error) {
       fail(error);
     }
@@ -83,17 +77,27 @@ export function Settings({ open }: { open: Open }) {
   return (
     <>
       <Head title="Settings" />
-      <Section>WATCH</Section>
+      <Section>{watched ? 'WATCH' : 'HEALTH AND FITNESS'}</Section>
       {!watched ? (
         <Grid>
+          <Toggle
+            title="Health and fitness"
+            about={
+              counting.on ? 'Your phone counts your steps, distance and active minutes.'
+              : counting.wanted && counting.allowed === 'no' ? `Your phone does not allow it yet. Tap the switch, then turn on ${ALLOW}.`
+              : 'Off: your steps are not counted, only workouts.'
+            }
+            on={counting.on}
+            onChange={(on) => void turnCounting(on).catch(fail)}
+          />
           {Platform.OS === 'ios' && <Tile title="Huawei watch" value="None. Tap to add one" onPress={() => saveSettings({ watch: undefined })} />}
-          <Tile title="Steps" value={counts === 'yes' ? 'Counted by this phone' : counts ? 'Not allowed. Tap to change it' : ''} onPress={counts === 'yes' ? undefined : allowSteps} />
         </Grid>
       ) : (
       <>
       <Grid>
         <Tile title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
+        <Tile title="Watch last charged to" value={sayCharged(watch.charge, Date.now())} />
         <Tile title="Find watch or phone" onPress={() => open('find')} />
         <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
         <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
@@ -112,7 +116,6 @@ export function Settings({ open }: { open: Open }) {
       </Grid>
       </>
       )}
-      <WeatherFrom />
       <Section>MAPS</Section>
       <Grid>
         <Tile title="Offline maps" value="Any place in the world" onPress={() => open('maps')} />

@@ -1,13 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Open } from '../../App';
 import { AirPage, type MetLine } from '../air/AirPage';
-import type { Met } from '../weatherFrom';
+import { chosenProvider, PROVIDERS, type Met } from '../weatherFrom';
 import { noted } from '../db';
 import type { Source } from '../air/turns';
 import { showWeather, useWatch } from '../watch';
-import { chooseArea, chosenArea, keyOf, nameOfArea, refresh, shorten, useWeather } from '../weather';
+import { chooseArea, chooseProvider, chosenArea, keyOf, nameOfArea, refresh, shorten, useWeather } from '../weather';
 
 const TINTS = { yellow: '#ffd60a', orange: '#ff9500', red: '#ff3b30' };
 /** The worst warning for where someone is, or that there is none */
@@ -22,16 +22,20 @@ const CREDITS: Record<Source, [name: string, link: () => string]> = {
   meteo: ['Open-Meteo.com', () => 'https://open-meteo.com'],
   met: ['Met Éireann', () => 'https://www.met.ie'],
 };
-function creditOf(source: Source = 'meteo') {
+/** `missed`: the chosen one did not answer, so this is from another */
+function creditOf(source: Source = 'meteo', missed: string | false) {
   const [name, link] = CREDITS[source];
-  return { text: `weather: ${name} · radar: RainViewer.com`, onPress: () => void Linking.openURL(link()) };
+  return { text: `${missed ? `instead of ${missed}: ` : 'weather: '}${name} · radar: RainViewer.com`, onPress: () => void Linking.openURL(link()) };
 }
+
+const SHORT = { apple: 'apple', google: 'google', meteo: 'open-meteo' };
 
 /** The tab of the weather. What it shows is also what the watch shows: at once when it is connected, or with the next sync. */
 export function Sky({ open, on }: { open: Open; on: boolean }) {
   const { areas, chosen, held, loading, problem } = useWeather();
   const { phase } = useWatch();
   const { bottom } = useSafeAreaInsets();
+  const [from, setFrom] = useState(chosenProvider);
   const area = areas[chosen];
   const key = area && keyOf(area);
   const mine = key ? held[key] : undefined;
@@ -72,7 +76,8 @@ export function Sky({ open, on }: { open: Open; on: boolean }) {
         onPlace={(index) => (index === chosen && chosenArea() ? void refresh() : chooseArea(index))}
         onAdd={() => open('weather')}
         met={mine?.met ? lineOf(mine.met, () => open('report')) : undefined}
-        credit={mine && creditOf(mine.source)}
+        from={{ names: PROVIDERS.map((one) => SHORT[one]), chosen: PROVIDERS.indexOf(from), onChoose: (index) => { setFrom(PROVIDERS[index]); void chooseProvider(PROVIDERS[index]); } }}
+        credit={mine && creditOf(mine.source, !!mine.why && SHORT[from])}
         below={Math.max(bottom, 16) + 62 + 8}
       />
     </View>

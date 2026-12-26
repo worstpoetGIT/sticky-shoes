@@ -19,6 +19,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.11"
 
+# The door for Kotlin, see ffi.rs
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+
 [profile.release]
 lto = true
 strip = "debuginfo"

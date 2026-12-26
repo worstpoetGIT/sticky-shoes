@@ -9,3 +9,6 @@ dist/
 /modules/sticky-core/ios/*.a
 *.tsbuildinfo
 expo-env.d.ts
+# Made by scripts/build-core-android.sh
+/modules/sticky-core/android/src/main/jniLibs/
+/modules/sticky-core/android/build/

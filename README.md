@@ -2,8 +2,8 @@
 
 A small fitness and water tracker: rings, steps, distance, calories, sleep and water.
 
-- **Watch edition:** reads a Huawei Watch Fit 4 directly over Bluetooth.
-- **Phone edition:** reads Apple Health (iOS) or Health Connect (Android). Not started.
+- **With a watch (iPhone):** reads a Huawei Watch Fit 4 directly over Bluetooth.
+- **Without a watch (iPhone and Android):** the phone counts your steps. Workouts, routes, offline maps, food, water, weather and widgets are the same.
 
 React Native screens (TypeScript), a Rust core for the watch and a Rust server for the data.
 
@@ -18,17 +18,24 @@ confirmed on a real iPhone yet. Exercise minutes and standing hours are estimate
 - `app`: the app. `cd app && npm ci && npm run check`
 - `watch-app`: the list of drinks of the water app on the watch, and how it stays equal to the phone's
 - `server`: accounts and storage (axum, SQLite). `cd server && cargo test`. With `SIGN_UP=closed` only those who already have an account get a code
-- `app/modules/sticky-core`: the small Swift module between the two
+- `app/modules/sticky-core`: the Swift and Kotlin between the two, and the widgets
 
 The *iPhone app (unsigned)* workflow builds an IPA and puts it on the Releases page. On a Mac:
 
     scripts/build-core-ios.sh
     cd app && npm ci && npx expo run:ios --device
 
+The *Android app* workflow builds an APK with a test signature and tries it on an emulator. With the Android SDK and NDK:
+
+    scripts/build-core-android.sh arm64-v8a
+    cd app && npm ci && npx expo run:android --device
+
 ## Privacy
 
 You sign in with a code sent by email. Health data, food, water, activities, strength sets and goals are stored on the Sticky Shoes
 server, with a copy on the phone; you can export it, or delete the account with everything in it from Settings.
+Weather services learn the place to about five kilometres. Google is asked by the server, which has the key (`GOOGLE_WEATHER_KEY`) and keeps
+no list of who asked or where.
 The Huawei account ID and the pairing key stay in the iPhone's Keychain and never go to the server.
 
 ## Routes and sessions

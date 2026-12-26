@@ -8,11 +8,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "platforms": [
-      "ios"
+      "ios",
+      "android"
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "22",
+      "buildNumber": "23",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -30,6 +31,28 @@
         "NSAppleMusicUsageDescription": "Lets the music page of your watch show and control what plays in Apple Music.",
         "NSMotionUsageDescription": "Sticky Shoes counts your steps: all day long without a watch, and with one during a session on the phone."
       }
+    },
+    "android": {
+      "package": "com.stickyshoes.app",
+      "versionCode": 23,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-android.png",
+        "backgroundColor": "#f0f0ec"
+      },
+      "blockedPermissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "plugins": [
       [

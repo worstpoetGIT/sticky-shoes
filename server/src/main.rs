@@ -2,6 +2,7 @@
 
 mod auth;
 mod db;
+mod google;
 mod mail;
 mod route;
 mod sync;
@@ -30,6 +31,7 @@ pub struct App {
     secret: Arc<[u8]>,
     /// Only those who already have an account can sign in
     closed: bool,
+    google: Arc<google::Google>,
 }
 
 impl App {
@@ -73,6 +75,7 @@ fn routes(app: App) -> Router {
         .route("/v1/sync", post(sync::sync))
         .route("/v1/route", post(route::route))
         .route("/v1/places", get(route::places))
+        .route("/v1/google/{part}", get(google::google))
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
         .with_state(app)
 }
@@ -101,7 +104,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     }
     let mail = mail::Mail::new(&env::var("SMTP_URL")?, &env::var("MAIL_FROM")?)?;
     let closed = env::var("SIGN_UP").is_ok_and(|value| value == "closed");
-    let app = App { db: Arc::new(Mutex::new(db::open(&path)?)), mail: Arc::new(mail), secret: secret.into_bytes().into(), closed };
+    let app = App { db: Arc::new(Mutex::new(db::open(&path)?)), mail: Arc::new(mail), secret: secret.into_bytes().into(), closed, google: Arc::new(google::Google::from_env()) };
     let listener = tokio::net::TcpListener::bind(env::var("LISTEN").unwrap_or_else(|_| "127.0.0.1:8091".into())).await?;
     println!("listening on {}, sign-up {}", listener.local_addr()?, if closed { "closed" } else { "open" });
     axum::serve(listener, routes(app)).with_graceful_shutdown(stop_signal()).await?;

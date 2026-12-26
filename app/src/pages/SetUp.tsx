@@ -3,6 +3,7 @@ import { AppState, Keyboard, Platform, StyleSheet } from 'react-native';
 import { saveSettings, useData, watchless, type Settings } from '../data';
 import { feel } from '../haptics';
 import type { Shape } from '../icons';
+import { turnCounting } from '../counting';
 import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
 import { readPhone } from '../phone';
 import { sync } from '../server';
@@ -12,6 +13,7 @@ import { Button, Card, CardTitle, Choice, Grid, Head, Label, Note, Section } fro
 import { AboutYou, BottleSize, EveryDay, GymDays, Rings, TargetWeight, type Edit } from './forms';
 
 const SIGNS: Record<(typeof PERMISSIONS)[number]['id'], { shape: Shape; tint: string }> = {
+  battery: { shape: 'flame', tint: color.red },
   gps: { shape: 'distance', tint: color.orange },
   steps: { shape: 'steps', tint: color.green },
   live: { shape: 'flame', tint: color.red },
@@ -120,6 +122,12 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
     setTimeout(what, 120);
   };
   const next = () => {
+    // Without a watch only the phone can count, so that is asked before anyone goes on. A no is an answer too.
+    if (Fields === Permissions && watchless(latest.current)) {
+      const steps = PERMISSIONS.find(({ id }) => id === 'steps')!;
+      void steps.look().then((state) => (state === 'ask' ? turnCounting(true) : undefined)).catch(() => {}).finally(() => setStep(step + 1));
+      return;
+    }
     if (!last) return setStep(step + 1);
     saveSettings(latest.current);
     void readPhone('now');

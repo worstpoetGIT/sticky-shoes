@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { isGymDay, average, dayId } from '../calc';
+import { turnCounting, useCounting } from '../counting';
 import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData, watchless } from '../data';
 import { proteinGoal, together } from '../foods';
 import { Battery } from '../icons';
@@ -208,6 +209,7 @@ export function Today({ open }: { open: Open }) {
   const { phase, message, water: waterProblem } = useWatch();
   const photo = useContext(InPhoto);
   const watched = !watchless(data.settings);
+  const counting = useCounting();
   const day = data.days[data.today];
   const goals = todaysGoals();
   const { sleep } = data.settings;
@@ -237,6 +239,9 @@ export function Today({ open }: { open: Open }) {
         )}
       </Head>
       {!photo && watched && problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
+      {!photo && !watched && counting.wanted && counting.allowed !== undefined && !counting.on && (
+        <Touch onPress={() => void turnCounting(true).catch(() => {})} style={styles.problem}><Text style={styles.problemText}>Your steps are not counted. Tap to allow Health and fitness.</Text></Touch>
+      )}
       {!photo && <Now open={open} />}
       <Cards order={cardsOf(data, 'today')} of={TODAY}>
         {{

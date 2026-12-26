@@ -2,8 +2,8 @@
 import type { AppleTold } from './air/apple';
 import type { Walked } from './phoneDay';
 import type { Lead } from './lead';
-import { NativeModule, requireNativeModule, requireNativeView } from 'expo';
-import type { ViewProps } from 'react-native';
+import type { NativeModule } from 'expo';
+import { native } from './native';
 import type { Heart, RoutePoint } from './route';
 import type { Weather } from './sky';
 
@@ -168,7 +168,7 @@ export type TripStatus = {
   to_go: number | null;
   off_trail: boolean;
 };
-type Fix = { lat: number; lon: number; altitude: number | null; accuracy: number; time: number };
+export type Fix = { lat: number; lon: number; altitude: number | null; accuracy: number; time: number };
 type TripRequest =
   | { do: 'trip_start'; plan: [number, number][]; fastest: number; now: number }
   | { do: 'trip_load'; saved: unknown; now: number }
@@ -184,7 +184,7 @@ type Address = { name: string; area: string; lat: number; lon: number };
 /** `page`: what it is about. `time` in seconds since 1970. */
 type PlannedNotice = { id: string; page: string; title: string; body: string; time: number };
 
-declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void; notice: () => void }> {
+export declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void; notice: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
@@ -218,8 +218,6 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   noticesSkipped(): string[];
   noticesSaved(days: string[]): void;
 }
-const native = requireNativeModule<StickyCore>('StickyCore');
-export const NativeDock = requireNativeView<ViewProps & { selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }>('StickyCore');
 
 /** After the app is closed iOS gives it about 30 more seconds, but only when asked */
 export const stayAwake = () => native.stayAwake();

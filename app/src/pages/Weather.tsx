@@ -5,7 +5,7 @@ import { search, type Place } from '../places';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Field, Grid, Head, Note, Section, Status, Tile, Touch } from '../ui';
-import { addArea, chooseArea, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, townOf, useWeather, type Area } from '../weather';
+import { addArea, chooseArea, heldNow, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, townOf, useWeather, type Area } from '../weather';
 
 /** The places of the weather page: here, or anywhere in the world */
 export function Weather({ close }: { close: () => void }) {
@@ -13,6 +13,7 @@ export function Weather({ close }: { close: () => void }) {
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const why = heldNow()?.why;
   const round = useRef(0);
   const full = areas.length >= MOST_AREAS;
   const here = areas.some((area) => 'here' in area);
@@ -49,6 +50,7 @@ export function Weather({ close }: { close: () => void }) {
     <>
       <Head over="Weather" title="Places"><Button small title="Done" onPress={close} /></Head>
       {problem !== '' && <Status failed>{problem}</Status>}
+      {why && <Note>{why}</Note>}
       {loading && <Status>Getting the weather…</Status>}
       {areas.length > 0 && (
         <>
@@ -81,7 +83,7 @@ export function Weather({ close }: { close: () => void }) {
       )}
       <Note>The place you see on the weather page is also the one on your {hasWatch() ? 'watch' : 'widgets'}.</Note>
       <Note>
-        You choose in Settings where the weather comes from. Air quality and pollen are from Copernicus, by Open-Meteo.com. All of them only
+        On the weather page you choose where the weather comes from. Google is asked by our server, which also gets it for the others. Air quality and pollen are from Copernicus, by Open-Meteo.com. All of them only
         learn the place to about five kilometres, never where you live, and nothing about you. Without a place, nothing is sent at all.
       </Note>
     </>

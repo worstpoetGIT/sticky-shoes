@@ -94,6 +94,9 @@ async function everything(why: string, what: What, long: boolean) {
   }
 }
 
+/** See background.android.ts */
+export const inBackground = (why: string) => (open() || going ? Promise.resolve() : everything(why, 'all', false));
+
 /** While signed in. Returns how to stop. */
 export function syncByItself() {
   signedIn = true;

@@ -11,6 +11,7 @@ import { shortName, shortOf } from './placeName';
 import { get } from './ask';
 import { airAddressFor, weatherFrom, type Weather } from './sky';
 import { askMet, askWeather, chosenProvider, keepProvider, type Met } from './weatherFrom';
+import { PHONE } from './words';
 
 /** `here`: wherever the phone is. The rough place goes to the service, so nothing is asked until someone adds a place. */
 export type Area = { here: true } | { name: string; lat: number; lon: number; /** Its name is a town, not a whole address */ town?: true; /** In Ireland, as the warnings call it: EI07 */ county?: string | null };
@@ -109,12 +110,12 @@ async function fetchFor(area: Area, ask: boolean): Promise<Held> {
   if ('here' in area) {
     if (ask) {
       const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error('Location is off for Sticky Shoes. Turn it on in the settings of your iPhone, or add a place by its name.');
+      if (!granted) throw new Error(`Location is off for Sticky Shoes. Turn it on in the settings of your ${PHONE}, or add a place by its name.`);
       const { coords, timestamp } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
       note('last_spot', JSON.stringify({ lat: coords.latitude, lon: coords.longitude, time: timestamp } satisfies Spot));
     }
     const spot = await lastSpot();
-    if (!spot) throw new Error('Your iPhone does not know where it is right now.');
+    if (!spot) throw new Error(`Your ${PHONE} does not know where it is right now.`);
     const { name, county } = await townAt(spot);
     place = { ...spot, name: name ?? 'Here', county };
   } else place = area;
