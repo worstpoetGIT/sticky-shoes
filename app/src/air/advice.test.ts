@@ -14,23 +14,15 @@ const from = (hour: number, make: (hour: number) => Partial<Moment>): Forecast =
 };
 const say = ({ strong, soft }: { strong: string; soft: string }) => `${strong} ${soft}`;
 
-test('it waits for the rain to end, and says how it is then', () => {
-  assert.equal(say(whenToGo(from(9, (hour) => ({ rain: hour < 14 ? 2 : 0 })))), 'to go out at 14:00, dry, 14° and hardly any wind');
-});
-
-test('now, when it does not get better, and when rain comes', () => {
-  assert.equal(say(whenToGo(from(10, () => ({})))), 'to go out now, it stays dry today');
-  assert.equal(say(whenToGo(from(10, (hour) => ({ rain: hour === 17 ? 1 : 0 })))), 'to go out now, rain comes at 17:00');
-});
-
-test('wet all day, or too late', () => {
-  assert.equal(say(whenToGo(from(9, () => ({ rain: 1 })))), 'to train inside today, rain until the evening');
-  assert.match(say(whenToGo(from(22, (hour) => ({ temperature: hour === 11 ? 16 : 5, feels: hour === 11 ? 16 : 2 })))), /^to go out tomorrow at 11:00, dry, 16°/);
-});
-
-test('not into the midday sun', () => {
-  const words = say(whenToGo(from(12, (hour) => ({ uv: hour < 17 ? 9 : 2, temperature: 21, feels: 21 }))));
-  assert.equal(words, 'to go out at 17:00, the sun is too strong now');
+test('the sentence says the same as the line on the page', () => {
+  const wet = from(9, (hour) => ({ rain: hour < 14 ? 2 : 0, code: hour < 14 ? 61 : 3 }));
+  assert.equal(say(whenToGo(wet)), 'better at 14:00, dry, 14° and hardly any wind');
+  assert.equal(whenToGo(wet).over, 'for a walk');
+  assert.equal(whenToGo(wet, 'run').over, 'for a run');
+  assert.equal(say(whenToGo(from(10, () => ({})), 'run')), 'very good now, dry, 14° and hardly any wind');
+  assert.equal(say(whenToGo(from(10, (hour) => ({ rain: hour >= 17 ? 3 : 0 })))), 'good now, rain comes at 17:00');
+  assert.equal(say(whenToGo(from(9, () => ({ rain: 3 })))), 'not today, heavy rain. inside is fine too');
+  assert.match(say(whenToGo(from(23, (hour) => ({ rain: hour < 10 ? 2 : 0 })))), /^tomorrow at 10:00, dry/);
 });
 
 test('clothes for the coldest of the next hours', () => {

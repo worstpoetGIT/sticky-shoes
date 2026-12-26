@@ -2,6 +2,7 @@
 import * as Location from 'expo-location';
 import { useSyncExternalStore } from 'react';
 import { forecastFrom, isOld } from './air/forecast';
+import { mixed } from './air/mix';
 import type { Forecast } from './air/sky';
 import { note, noted } from './db';
 import { log } from './log';
@@ -103,7 +104,8 @@ async function fetchFor(area: Area, ask: boolean): Promise<Held> {
     place = { ...spot, name: await nameOf(spot) };
   } else place = area;
   // The air is an extra: without it the rest is still there
-  const [answer, air] = await Promise.all([get(addressFor(place.lat, place.lon)), get(airAddressFor(place.lat, place.lon)).catch(() => null)]);
+  const [answers, air] = await Promise.all([get(addressFor(place.lat, place.lon)), get(airAddressFor(place.lat, place.lon)).catch(() => null)]);
+  const answer = mixed(answers);
   const weather = weatherFrom(answer, place.name);
   const forecast = forecastFrom(answer, air, place.name, place);
   if (!weather || !forecast) throw new Error('The weather service sent something unreadable.');

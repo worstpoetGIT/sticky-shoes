@@ -11,6 +11,7 @@ const forecast = (more: Partial<Moment>): Forecast => {
   const hours = Array.from({ length: 24 }, (_, index) => moment({ ...more, time: new Date(2026, 4, 4, 10 + index).getTime() }));
   return { place: 'Here', hours, days: hours, soon: [0, 0, 0, 0, 0] };
 };
+const USEFUL = ['for a walk', 'for a run', 'to wear'];
 const CODES: [Kind, Partial<Moment>][] = [
   ['rain', { code: 63 }], ['shower', { code: 81 }], ['snow', { code: 73 }], ['storm', { code: 95 }], ['fog', { code: 45 }], ['cloud', { code: 3 }],
   ['some', { code: 2 }], ['sun', { code: 0 }], ['night', { code: 0, dark: true }], ['cloudy night', { code: 3, dark: true }], ['wind', { code: 1, wind: 45 }],
@@ -21,7 +22,7 @@ test('every sky and every temperature has many sentences, and none of them twice
     for (const feels of [-5, 3, 11, 18, 25, 33]) {
       assert.equal(kindOf(moment({ ...more, feels })), kind);
       const all = sentences(forecast({ ...more, feels, temperature: feels }));
-      const fun = all.filter((one) => !one.strong.startsWith('to go out ') && !one.strong.startsWith('to train') && one.over !== 'to wear');
+      const fun = all.filter(({ over }) => !USEFUL.includes(over));
       assert.ok(fun.length >= 11, `${kind} ${feels}: ${fun.length}`);
       assert.equal(new Set(fun.map(({ strong, soft }) => `${strong} ${soft}`)).size, fun.length, kind);
       // They have to fit on the page
@@ -31,9 +32,8 @@ test('every sky and every temperature has many sentences, and none of them twice
 
 test('the useful one first, and again in between', () => {
   const all = sentences(forecast({ code: 0 }));
-  assert.equal(all[0].strong, 'to go out now,');
-  assert.equal(all[5].over, 'to wear');
-  assert.ok(all.slice(6).some(({ strong }) => strong === 'to go out now,'));
+  assert.deepEqual([0, 4, 8].map((index) => all[index].over), USEFUL);
+  assert.equal(all[12]?.over, 'for a walk');
 });
 
 test('outdoor plans only on a dry day', () => {

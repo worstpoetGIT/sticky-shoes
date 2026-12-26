@@ -10,6 +10,7 @@ import { Roll, wideOf } from './Roll';
 import { MoonSign, SIGN_OF, signOf, SkySign } from './Signs';
 import { PAGES, type Forecast, type Moment } from './sky';
 import { sentences } from './moods';
+import { inWords, outside } from './outside';
 import { BEHIND, STATS } from './stats';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -68,7 +69,7 @@ function Sentences({ forecast, on, size }: { forecast: Forecast; on: boolean; si
   useEffect(() => setAt(0), [all]);
   useEffect(() => {
     if (!on) return;
-    const timer = setTimeout(next, readIn(one, /\d/.test(one.strong) || one.over === 'to wear'));
+    const timer = setTimeout(next, readIn(one, one.over.startsWith('for a') || one.over === 'to wear'));
     return () => clearTimeout(timer);
   }, [one, on]);
   return (
@@ -129,6 +130,17 @@ function Now({ forecast, on }: { forecast: Forecast; on: boolean }) {
             </View>
           )}
         </View>
+      </View>
+      <View style={styles.ways}>
+        {(['walk', 'run'] as const).map((way) => {
+          const own = outside(forecast, way);
+          return (
+            <View key={way} style={styles.row} accessible>
+              <Text style={[styles.rowText, { color: SOFT }]}>{way}</Text>
+              <Text style={[styles.rowText, styles.value, { color: own.is === 'no' ? SOFT : INK }]}>{inWords(own)}</Text>
+            </View>
+          );
+        })}
       </View>
       <View style={styles.rest} />
       <Sentences forecast={forecast} on={on} size={Math.min(35, width / 11.6, height / 24)} />
@@ -314,6 +326,7 @@ const styles = StyleSheet.create({
   plain: { color: INK, fontFamily: FONT, fontSize: 16, fontWeight: '600' },
   bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 40 },
   bar: { width: 7, borderRadius: 3.5 },
+  ways: { marginTop: 14 },
   rest: { flex: 1 },
   over: { color: SOFT, fontFamily: FONT, fontSize: 12.5, fontWeight: '500', marginBottom: 5 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap' },

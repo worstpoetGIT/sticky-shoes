@@ -244,7 +244,7 @@ export function parse(text: string): Advice[] {
 const shuffled = <T,>(list: T[], roll: () => number): T[] =>
   list.map((one) => [roll(), one] as const).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
 
-/** All that fits this weather, in another order every time. What is useful comes first, and again after every fourth. */
+/** All that fits this weather, in another order every time. What is useful comes first, and again after every third. */
 export function sentences(forecast: Forecast, roll: () => number = Math.random): Advice[] {
   const now = forecast.hours[0];
   const [kind, warmth] = [kindOf(now), warmthOf(now)];
@@ -254,6 +254,6 @@ export function sentences(forecast: Forecast, roll: () => number = Math.random):
   const felt = WARMTH[warmth].trim().split('\n').filter((line) => dry || !line.startsWith('*')).join('\n');
   const fun = [...special, ...shuffled([...parse(SKY[kind]), ...parse(felt)], roll)];
   const mixed = [...shuffled(fun.slice(0, special.length + 3), roll), ...fun.slice(special.length + 3)];
-  const useful = [whenToGo(forecast), whatToWear(forecast)];
-  return mixed.flatMap((one, index) => (index % 4 === 0 ? [useful[(index / 4) % 2], one] : [one]));
+  const useful = [whenToGo(forecast, 'walk'), whenToGo(forecast, 'run'), whatToWear(forecast)];
+  return mixed.flatMap((one, index) => (index % 3 === 0 ? [useful[(index / 3) % useful.length], one] : [one]));
 }

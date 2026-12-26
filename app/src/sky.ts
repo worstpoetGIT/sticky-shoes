@@ -1,5 +1,7 @@
 // Makes what the watch wants to know out of the answer of the weather service (open-meteo.com)
 
+import { ASKED } from './air/mix.ts';
+
 /** See core/src/weather.rs */
 export type Weather = {
   place: string;
@@ -33,6 +35,7 @@ export const addressFor = (lat: number, lon: number) =>
     current: NOW,
     hourly: HOURS,
     daily: DAYS,
+    models: ASKED,
     minutely_15: 'precipitation',
     timeformat: 'unixtime',
     timezone: 'auto',

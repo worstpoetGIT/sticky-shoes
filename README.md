@@ -65,7 +65,7 @@ The project is built with AI assistance.
 
 Font of the water widget: [Space Grotesk](https://github.com/floriankarsten/space-grotesk), SIL Open Font License.
 
-Weather, air quality and pollen: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), air quality and pollen with data of the Copernicus Atmosphere Monitoring Service. It learns the place only to about five kilometres. The moon is worked out on the phone.
+Weather, air quality and pollen: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), air quality and pollen with data of the Copernicus Atmosphere Monitoring Service. It learns the place only to about five kilometres. The page and the watch show a mix of five weather services (Met Office, DWD, ECMWF, Météo-France and the Canadian one): against what the airports of Dublin and Shannon measured in 110 days of 2026, it was off by 0.6° instead of 0.7°, and told rain from no rain better than any of them alone in winter and summer together. The moon is worked out on the phone.
 
 Maps: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles. Map data, routes and places:
 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL.
