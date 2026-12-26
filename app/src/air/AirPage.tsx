@@ -73,7 +73,7 @@ function Soon({ soon }: { soon: number[] }) {
 const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment, 'code' | 'dark'>; children: ReactNode }) => (
   <View style={styles.column}>
     <Text style={styles.small}>{name}</Text>
-    <SkySign sign={signOf(moment)} size={24} line={1.6} still />
+    <SkySign sign={signOf(moment)} size={30} line={1.6} still />
     {children}
   </View>
 );
@@ -176,7 +176,7 @@ export function AirPage({ forecast, places, place, onPlace, onAdd, below }: { fo
   const under = tab ? `${stat.name.toLowerCase()}, ${when}` : `today ${degrees(today.low)} – ${degrees(today.high)}`;
   const more = tab ? '' : `${skyWord(moment.code).toLowerCase()}${moment.feels === null ? '' : `, feels like ${degrees(moment.feels)}`}`;
   const degree = unit === '°C';
-  const size = Math.min(172, height / 4.9, (width - 118) / wideOf(figure));
+  const size = Math.min(172, height / 4.9, (width - 134) / wideOf(figure));
 
   // What is below the number leaves to one side and comes in from the other
   const [slide] = useState(() => new Animated.Value(0));
@@ -221,7 +221,7 @@ export function AirPage({ forecast, places, place, onPlace, onAdd, below }: { fo
       <View style={[styles.head, { height: size * 0.86 }]}>
         <View style={{ marginTop: -size * 0.07, marginLeft: -size * 0.035 }}><Roll text={figure} size={size} /></View>
         <View style={styles.beside}>
-          {tab === 6 ? <MoonSign {...moment.moon} size={34} /> : <SkySign key={tab ? PAGES[tab - 1] : signOf(moment)} sign={tab ? SIGN_OF[PAGES[tab - 1]] : signOf(moment)} size={34} />}
+          {tab === 6 ? <MoonSign {...moment.moon} size={46} /> : <SkySign key={tab ? PAGES[tab - 1] : signOf(moment)} sign={tab ? SIGN_OF[PAGES[tab - 1]] : signOf(moment)} size={50} />}
           {tab > 0 && !degree && unit !== '' && <Text style={styles.unit}>{unit.toLowerCase().replace('/', '/\u200b')}</Text>}
         </View>
       </View>
@@ -248,14 +248,14 @@ const styles = StyleSheet.create({
   wordText: { fontFamily: FONT, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.5 },
   under: { height: 1.5, marginTop: 4 },
   head: { flexDirection: 'row', alignItems: 'flex-start' },
-  beside: { marginLeft: 9, marginTop: 5, gap: 5, flexShrink: 1 },
-  unit: { color: INK, fontFamily: FONT, fontSize: 15, fontWeight: '600' },
+  beside: { marginLeft: 8, marginTop: 0, gap: 3, flexShrink: 1 },
+  unit: { color: INK, marginLeft: 5, fontFamily: FONT, fontSize: 15, fontWeight: '600' },
   below: { flex: 1 },
   line: { color: INK, fontFamily: FONT, fontSize: 18, lineHeight: 24, fontWeight: '600' },
   block: { marginTop: 30, gap: 16 },
   spans: { height: 92 },
   columns: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -4 },
-  column: { alignItems: 'center', gap: 5, minWidth: 38 },
+  column: { alignItems: 'center', gap: 2, minWidth: 38 },
   small: { color: SOFT, fontFamily: FONT, fontSize: 11.5, fontWeight: '500' },
   degrees: { color: INK, fontFamily: FONT, fontSize: 16, lineHeight: 19, fontWeight: '600' },
   lows: { color: SOFT, marginTop: -4 },
