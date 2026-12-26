@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { feel } from '../haptics';
-import { FAINT, FONT, INK, pale, SOFT } from './ink';
+import { Text } from '../Text';
+import { FAINT, INK, pale, SOFT } from './ink';
 import { scaleOf } from './stats';
 
 /** These numbers, a third of a second after they were asked for: until then somewhere between the old and the new */
@@ -123,5 +124,5 @@ export function Chart({ values, behind, names, full, least, most, at, onMove, hi
 
 const styles = StyleSheet.create({
   names: { height: 16 },
-  name: { position: 'absolute', width: 44, fontFamily: FONT, fontSize: 11, fontWeight: '500' },
+  name: { position: 'absolute', width: 44, fontSize: 11, fontWeight: '500' },
 });

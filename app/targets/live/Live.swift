@@ -55,7 +55,7 @@ private struct Buttons: View {
   }
 
   private func label(_ text: String, _ symbol: String) -> some View {
-    Label(text, systemImage: symbol).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+    Label(text, systemImage: symbol).font(Letters.semibold.like(.subheadline)).frame(maxWidth: .infinity)
   }
 }
 
@@ -65,9 +65,9 @@ private struct Distance: View {
   var body: some View {
     if let metres = state.metres {
       VStack(alignment: .trailing, spacing: 1) {
-        Text("\(km(metres)) km").font(.title2.weight(.bold)).monospacedDigit()
+        Text("\(km(metres)) km").font(Letters.bold.like(.title2)).monospacedDigit()
         if let toGo = state.toGo {
-          Text("\(km(toGo)) km to go").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+          Text("\(km(toGo)) km to go").font(Letters.regular.like(.caption)).foregroundStyle(.secondary).monospacedDigit()
         }
       }
     }
@@ -82,7 +82,7 @@ private struct Guide: View {
     if let guide = state.guide, !state.paused {
       HStack(spacing: 10) {
         if let sign = state.sign { Image(systemName: sign).font(.title2.weight(.bold)).foregroundStyle(blue) }
-        Text(guide).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+        Text(guide).font(Letters.bold.like(.title3)).lineLimit(1).minimumScaleFactor(0.6)
         Spacer(minLength: 0)
       }
     }
@@ -96,10 +96,10 @@ struct LiveSession: Widget {
         HStack(alignment: .top) {
           VStack(alignment: .leading, spacing: 1) {
             Label(context.attributes.name, systemImage: context.attributes.symbol)
-              .font(.caption.weight(.semibold))
+              .font(Letters.semibold.like(.caption))
               .foregroundStyle(blue)
-            Clock(state: context.state).font(.title.weight(.bold))
-            if context.state.paused { Text("Paused").font(.caption).foregroundStyle(.orange) }
+            Clock(state: context.state).font(Letters.bold.like(.title))
+            if context.state.paused { Text("Paused").font(Letters.regular.like(.caption)).foregroundStyle(.orange) }
           }
           Spacer()
           Distance(state: context.state)
@@ -115,8 +115,8 @@ struct LiveSession: Widget {
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           VStack(alignment: .leading) {
-            Label(context.attributes.name, systemImage: context.attributes.symbol).font(.caption).foregroundStyle(blue)
-            Clock(state: context.state).font(.title2.weight(.bold))
+            Label(context.attributes.name, systemImage: context.attributes.symbol).font(Letters.semibold.like(.caption)).foregroundStyle(blue)
+            Clock(state: context.state).font(Letters.bold.like(.title2))
           }
         }
         DynamicIslandExpandedRegion(.trailing) { Distance(state: context.state) }

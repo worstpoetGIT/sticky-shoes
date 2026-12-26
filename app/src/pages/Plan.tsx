@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
 import { dropRoute, getData, keepRoute, myRoutes, routeOf } from '../data';
@@ -11,6 +11,7 @@ import { planOf, readGpx } from '../own';
 import { saveMap, useMaps } from '../offline';
 import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
 import { betterTurned, isRound, turned, windHome } from '../air/wind';

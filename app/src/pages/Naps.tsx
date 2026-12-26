@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { span } from '../activities';
 import { heartIn, napsOf, useData } from '../data';
 import { asleepIn, partsOf } from '../naps';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Card, CardTitle, Note, Section } from '../ui';
 import { clock } from './Today';

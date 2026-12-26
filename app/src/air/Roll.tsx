@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
-import { FONT, INK } from './ink';
+import { Animated, StyleSheet, View } from 'react-native';
+import { Text } from '../Text';
+import { INK } from './ink';
 
 /** Of its size: a digit is this wide, set tight */
-const WIDE = 0.535;
-const NARROW: Record<string, number> = { '.': 0.25, '-': 0.36, ':': 0.25 };
+const WIDE = 0.58;
+const NARROW: Record<string, number> = { '.': 0.24, '-': 0.5, ':': 0.24 };
 export const wideOf = (text: string) => [...text].reduce((sum, sign) => sum + (NARROW[sign] ?? WIDE), 0);
 
 function Sign({ sign, size }: { sign: string; size: number }) {
@@ -43,5 +44,5 @@ export const Roll = ({ text, size }: { text: string; size: number }) => (
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  sign: { color: INK, fontFamily: FONT, fontWeight: '500', textAlign: 'center', marginHorizontal: -20 },
+  sign: { color: INK, fontWeight: '500', textAlign: 'center', marginHorizontal: -20 },
 });

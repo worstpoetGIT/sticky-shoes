@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { dayStart } from './calc';
 import { lineOf } from './liftLine';
 import { setText, type Lifts } from './lifts';
+import { Text } from './Text';
+import { SMALL } from './letters';
 import { color } from './theme';
 import { useSlide } from './useSlide';
 
@@ -26,7 +28,7 @@ export function LiftLine({ lifts, exercise }: { lifts: Lifts[]; exercise: string
   const at = ({ x, y }: { x: number; y: number }) => [EDGE + x * wide, EDGE + y * (TALL - 2 * EDGE)] as const;
   const point = chosen === null ? undefined : points[chosen];
   const round = (value: number) => String(Math.round(value * 10) / 10);
-  const text = { fill: color.dim, fontSize: 11, fontWeight: '600' } as const;
+  const text = { fill: color.dim, ...SMALL };
   return (
     <View style={styles.all}>
       <View>

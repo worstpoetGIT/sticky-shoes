@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { duration, tempo } from '../route';
 import { Arrow } from '../Arrow';
 import { RouteMap } from '../RouteMap';
 import { pause, resume, stop, useSession } from '../session';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, Fact, Grid, Head, Note, Touch } from '../ui';
 import type { Open } from '../../App';

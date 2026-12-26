@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useData } from '../data';
 import { readinessOf, SETTLED, type Part } from '../readiness';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Fact, Grid, HALF, Head, Note, Touch } from '../ui';
 import type { Open } from '../../App';

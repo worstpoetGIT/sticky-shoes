@@ -1,7 +1,8 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useMapStyle } from './mapStyle';
+import { Text } from './Text';
 import { color } from './theme';
 import { Touch } from './ui';
 

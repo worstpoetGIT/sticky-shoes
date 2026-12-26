@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
 import { addActivity, routeOf, useData, type Activity as Done } from '../data';
@@ -8,6 +8,7 @@ import { canPlan } from '../places';
 import { RouteSmall } from '../Route';
 import { duration, tempoOf } from '../route';
 import { begin, useSession } from '../session';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, HALF, Head, Label, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';

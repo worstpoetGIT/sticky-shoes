@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { dayStart } from '../calc';
 import { getData, saveFood, saveSettings, useData } from '../data';
 import { proteinGoal, together, type Eaten } from '../foods';
 import { feel } from '../haptics';
 import { addTo, change, everyDay, isPlanned, itemsOf, menuOf, SLOTS, sumOf, type DayMenu, type FoodPlan, type Slot } from '../menu';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { eatGoal } from '../weight';
 import { Button, Card, Choice, Fact, Grid, HALF, Head, Note, Section, Tile, Words } from '../ui';

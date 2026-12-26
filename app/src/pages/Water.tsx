@@ -1,9 +1,10 @@
 import { useContext, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { addWater, remove, saveSettings, useData } from '../data';
 import { feel } from '../haptics';
 import { Drink } from '../icons';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, HALF, InPhoto, Touch } from '../ui';
 import { Wheel } from '../Wheel';

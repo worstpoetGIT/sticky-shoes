@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayStart, lastDays, moveDay } from '../calc';
 import { Bars } from '../Bars';
@@ -11,6 +11,7 @@ import { Night } from '../Night';
 import { Rings } from '../Rings';
 import { SleepReview } from '../SleepReview';
 import { tempoOf, together } from '../route';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';

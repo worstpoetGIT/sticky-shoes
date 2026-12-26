@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { feel } from '../haptics';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Label, Note } from '../ui';
 

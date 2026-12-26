@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { saveMeal, useData } from '../data';
 import { together, type Eaten } from '../foods';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Fact, Field, Grid, Head, Label, Note, Section, Tile } from '../ui';
 import { FoodForm } from './FoodForm';

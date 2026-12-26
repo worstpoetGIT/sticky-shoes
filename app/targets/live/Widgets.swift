@@ -1,5 +1,4 @@
 import AppIntents
-import CoreText
 import SwiftUI
 import WidgetKit
 
@@ -65,7 +64,7 @@ private struct Behind<Back: View>: ViewModifier {
 private struct NoData: View {
   var body: some View {
     Text(WidgetStore.folder == nil ? "The signature of this app has no App Group, so widgets cannot show anything." : "Open Sticky Shoes once to fill this widget.")
-      .font(.footnote)
+      .font(Letters.regular.like(.footnote))
       .foregroundStyle(Color.dim)
       .multilineTextAlignment(.center)
       .padding(20)
@@ -146,18 +145,18 @@ private struct TodayView: View {
         ZStack(alignment: .leading) {
           ArcRings(parts: shown.rings, width: w)
           VStack(alignment: .leading, spacing: 0) {
-            Text(moment.date, format: .dateTime.weekday(.wide)).font(.system(size: 0.055 * w, weight: .bold))
-            Text(moment.date, format: .dateTime.day().month(.wide)).font(.system(size: 0.036 * w)).foregroundStyle(Color.dim)
+            Text(moment.date, format: .dateTime.weekday(.wide)).font(Letters.bold.size(0.055 * w))
+            Text(moment.date, format: .dateTime.day().month(.wide)).font(Letters.regular.size(0.036 * w)).foregroundStyle(Color.dim)
             Spacer(minLength: 0)
-            Text("Sleep").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x9a6bff))
-            Text(shown.sleep.map { "\($0.minutes / 60) h \($0.minutes % 60) min" } ?? "–").font(.system(size: 0.055 * w, weight: .bold))
-            if let sleep = shown.sleep { Text(night(sleep)).font(.system(size: 0.03 * w)).foregroundStyle(Color.dim) }
+            Text("Sleep").font(Letters.semibold.size(0.032 * w)).foregroundStyle(Color(hex: 0x9a6bff))
+            Text(shown.sleep.map { "\($0.minutes / 60) h \($0.minutes % 60) min" } ?? "–").font(Letters.bold.size(0.055 * w))
+            if let sleep = shown.sleep { Text(night(sleep)).font(Letters.regular.size(0.03 * w)).foregroundStyle(Color.dim) }
             Spacer(minLength: 0)
-            Text("Steps").font(.system(size: 0.032 * w, weight: .semibold)).foregroundStyle(Color(hex: 0x1fff74))
+            Text("Steps").font(Letters.semibold.size(0.032 * w)).foregroundStyle(Color(hex: 0x1fff74))
             HStack(alignment: .firstTextBaseline, spacing: 0.012 * w) {
-              Text(shown.steps.map { $0.formatted() } ?? "–").font(.system(size: 0.055 * w, weight: .bold))
+              Text(shown.steps.map { $0.formatted() } ?? "–").font(Letters.bold.size(0.055 * w))
               if let metres = shown.metres {
-                Text("/ \(String(format: "%.2f", metres / 1000)) km").font(.system(size: 0.036 * w)).foregroundStyle(Color.white)
+                Text("/ \(String(format: "%.2f", metres / 1000)) km").font(Letters.regular.size(0.036 * w)).foregroundStyle(Color.white)
               }
             }
           }
@@ -222,11 +221,11 @@ private struct LockView: View {
           ForEach(Array(["Move", "Exercise", "Stand"].enumerated()), id: \.offset) { index, name in
             HStack(spacing: 5) {
               Text(name).foregroundStyle(.secondary)
-              Text(percent(index)).fontWeight(.bold).monospacedDigit()
+              Text(percent(index)).font(Letters.bold.size(14)).monospacedDigit()
             }
           }
         }
-        .font(.system(size: 14))
+        .font(Letters.regular.size(14))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         Spacer(minLength: 0)
@@ -261,25 +260,6 @@ struct TodayWidget: Widget {
 }
 
 // MARK: Water
-
-private enum Grotesk: String, CaseIterable {
-  case regular = "SpaceGrotesk-Regular"
-  case medium = "SpaceGrotesk-Medium"
-  case bold = "SpaceGrotesk-Bold"
-
-  private static let ready: Void = {
-    for face in allCases {
-      let found = Bundle.main.url(forResource: face.rawValue, withExtension: "ttf")
-        ?? Bundle.main.url(forResource: face.rawValue, withExtension: "ttf", subdirectory: "assets")
-      if let found { CTFontManagerRegisterFontsForURL(found as CFURL, .process, nil) }
-    }
-  }()
-
-  func size(_ points: Double) -> Font {
-    _ = Grotesk.ready
-    return .custom(rawValue, fixedSize: points)
-  }
-}
 
 /// Full in the morning, empty when the goal is drunk. Clear glass and one colour of water. Drawn in the coordinates of bottle.svg, 256 by 420
 private struct Bottle: View {
@@ -367,10 +347,10 @@ private struct WaterView: View {
 
           VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-              Text(verbatim: "\(shown.bottle)").font(Grotesk.medium.size(0.05 * w))
-              Text("ml").font(Grotesk.medium.size(0.033 * w))
+              Text(verbatim: "\(shown.bottle)").font(Letters.semibold.size(0.05 * w))
+              Text("ml").font(Letters.semibold.size(0.033 * w))
             }
-            Text("Water intake").font(Grotesk.regular.size(0.029 * w))
+            Text("Water intake").font(Letters.regular.size(0.029 * w))
             VStack(spacing: 0.014 * w) {
               plus(shown.bottle).frame(width: 0.162 * w, height: 0.093 * w)
               minus(any: !shown.drinks.isEmpty).frame(width: 0.162 * w, height: 0.093 * w)
@@ -383,12 +363,12 @@ private struct WaterView: View {
 
           VStack(alignment: .trailing, spacing: 0) {
             if shown.goal > 0 {
-              Text(verbatim: "\(Int((part * 100).rounded(.down)))%").font(Grotesk.medium.size(0.052 * w))
-              Text("Completed").font(Grotesk.regular.size(0.029 * w))
+              Text(verbatim: "\(Int((part * 100).rounded(.down)))%").font(Letters.semibold.size(0.052 * w))
+              Text("Completed").font(Letters.regular.size(0.029 * w))
             }
             Spacer(minLength: 0)
-            Text(verbatim: "\(shown.drunk)").font(Grotesk.bold.size((shown.drunk > 999 ? 0.115 : 0.145) * w)).contentTransition(.numericText())
-            Text("ml").font(Grotesk.medium.size(0.048 * w))
+            Text(verbatim: "\(shown.drunk)").font(Letters.bold.size((shown.drunk > 999 ? 0.115 : 0.145) * w)).contentTransition(.numericText())
+            Text("ml").font(Letters.semibold.size(0.048 * w))
           }
           .padding(.trailing, 0.062 * w)
           .padding(.top, 0.045 * w)
@@ -493,7 +473,7 @@ private struct SkyView: View {
       weather(hour, size)
       pale("wear ") + bright(hour.wear)
     }
-    .font(.system(size: size, weight: .semibold))
+    .font(Letters.semibold.size(size))
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
@@ -508,7 +488,7 @@ private struct SkyView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .font(.system(size: size, weight: .semibold))
+    .font(Letters.semibold.size(size))
   }
 
   var body: some View {

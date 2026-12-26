@@ -1,10 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { note } from '../db';
 import { feel } from '../haptics';
 import { clearLog, log, useLog } from '../log';
 import { accountId, forgetWatchKey, isAccountId, saveAccountId } from '../store';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, Head, Label, Note, Section } from '../ui';
 import { release, syncWatch, useWatch } from '../watch';
@@ -95,5 +96,5 @@ const styles = StyleSheet.create({
   card: { justifyContent: 'space-between' },
   status: { color: color.text, fontSize: 17, fontWeight: '700' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  log: { color: color.soft, fontFamily: 'Menlo', fontSize: 11, lineHeight: 16, marginHorizontal: 4 },
+  log: { color: color.soft, fontSize: 11, lineHeight: 16, marginHorizontal: 4 },
 });

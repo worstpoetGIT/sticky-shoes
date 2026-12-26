@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
@@ -10,6 +10,7 @@ import type { Night as Slept } from './data';
 import { feel } from './haptics';
 import { LAND, LIVELY } from './motion';
 import { clock } from './pages/Today';
+import { Text } from './Text';
 import { color } from './theme';
 
 /** From top to bottom, as sleep charts usually are */

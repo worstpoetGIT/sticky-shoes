@@ -1,5 +1,5 @@
 import { useContext, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { isGymDay, average, dayId } from '../calc';
 import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData } from '../data';
@@ -9,6 +9,7 @@ import { wrapNow } from '../insights';
 import { Rings } from '../Rings';
 import { duration } from '../route';
 import { useSession } from '../session';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Cards, cardsOf, TODAY } from '../cards';
 import { asleepIn } from '../naps';
@@ -41,7 +42,7 @@ function SyncChip({ open }: { open: Open }) {
   return (
     <Touch name="Sync the watch" onPress={() => (busy ? open('watch') : syncWatch())} radius={16} style={styles.chip}>
       <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.orange : syncedAt ? color.green : color.off }]} />
-      <Text numberOfLines={1} style={styles.chipText}>{busy ? message : failed ? 'Not synced' : synced}</Text>
+      <Text numberOfLines={1} style={[styles.chipText, busy && styles.long]}>{busy ? message : failed ? 'Not synced' : synced}</Text>
       {battery !== null && (
         <View style={styles.battery} accessible accessibilityLabel={`Watch battery ${battery}%`}>
           <Battery level={battery} tint={battery <= 20 ? color.red : '#fff'} />
@@ -346,9 +347,11 @@ export function Today({ open }: { open: Open }) {
 
 const styles = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingLeft: 10, flexShrink: 1, marginLeft: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingHorizontal: 10, flexShrink: 1, marginLeft: 8 },
   battery: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 3 },
-  chipText: { color: color.text, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  chipText: { color: color.text, fontSize: 13, fontWeight: '600', flexShrink: 0 },
+  /** Only this one may be cut off */
+  long: { flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   problem: { padding: 6 },
   problemText: { color: color.red, fontSize: 14, lineHeight: 19 },

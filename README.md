@@ -63,7 +63,7 @@ it is not covered by the AGPL licence of the code.
 
 The project is built with AI assistance.
 
-Font of the water widget: [Space Grotesk](https://github.com/floriankarsten/space-grotesk), SIL Open Font License.
+Fonts: [Peace Sans](https://www.fontsquirrel.com/fonts/peace-sans) by Sergey Ryadovoy and Jovanny Lemonad for titles, [Open Sauce One](https://github.com/marcologous/Open-Sauce-Fonts) for everything else (its empty signs, such as ½ and ≈, are taken out, so that the phone draws its own), both SIL Open Font License.
 
 Weather, air quality and pollen: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), air quality and pollen with data of the Copernicus Atmosphere Monitoring Service. It learns the place only to about five kilometres. The page and the watch show a mix of five weather services (Met Office, DWD, ECMWF, Météo-France and the Canadian one): against what the airports of Dublin and Shannon measured in 110 days of 2026, it was off by 0.6° instead of 0.7°, and told rain from no rain better than any of them alone in winter and summer together. The moon is worked out on the phone.
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { caloriesIn, findFood, proteinIn, type Dish, type Eaten } from '../foods';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, Label, Tile } from '../ui';
 

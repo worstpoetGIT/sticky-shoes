@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { burnOf, SPAN, WEIGHED, weekChange } from '../burn';
 import { dayStart } from '../calc';
 import { balance, saveWeight, useData, type Data } from '../data';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { pathOf } from '../weight';
 import { WeightLine } from '../WeightLine';

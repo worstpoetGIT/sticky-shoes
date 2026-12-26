@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { dayStart } from './calc';
 import { drawn, SPANS, type Path, type Span } from './scale';
+import { Text } from './Text';
+import { SMALL } from './letters';
 import { color } from './theme';
 import { Choice } from './ui';
 import { useSlide } from './useSlide';
@@ -31,7 +33,7 @@ export function WeightLine({ weights, today, path }: { weights: Record<string, n
   });
   const point = chosen === null ? undefined : found?.points[chosen];
   const list = (points: { x: number; y: number }[]) => points.map((one) => at(one).join()).join(' ');
-  const text = { fill: color.dim, fontSize: 11, fontWeight: '600' } as const;
+  const text = { fill: color.dim, ...SMALL };
   return (
     <View style={styles.all}>
       <Choice options={NAMES} chosen={span} onChoose={(next) => { clear(); setSpan(next); }} />

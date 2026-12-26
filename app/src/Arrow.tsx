@@ -1,12 +1,13 @@
 // Shows the way like finding something lost: an arrow that turns with the phone, and how far to the next turn
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { keepScreenOn } from './core';
 import { say, shortWay, type Lead } from './lead';
 import { log } from './log';
+import { Text } from './Text';
 import { color } from './theme';
 
 const SIZE = 230;

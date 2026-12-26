@@ -1,5 +1,7 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { HEADING } from '../letters';
 import { sendCode, signIn } from '../server';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { EmailCode } from './EmailCode';
 
@@ -18,5 +20,5 @@ export const SignIn = () => (
 const styles = StyleSheet.create({
   page: { gap: 14, paddingTop: 50 },
   icon: { width: 96, height: 96, borderRadius: 22, alignSelf: 'center' },
-  title: { color: color.text, fontSize: 30, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
+  title: { color: color.text, fontFamily: HEADING, fontSize: 30, textAlign: 'center', marginBottom: 12 },
 });

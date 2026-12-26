@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Animated, {
   Easing, FadeIn, FadeInDown, FadeInRight, ReduceMotion, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSpring, withTiming,
   type SharedValue,
@@ -13,8 +13,10 @@ import { useData } from '../data';
 import { feel } from '../haptics';
 import { Icon, type Shape } from '../icons';
 import { yearOf, type Year } from '../insights';
+import { HEADING } from '../letters';
 import { setText } from '../lifts';
 import { sharePicture } from '../share';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button } from '../ui';
 
@@ -562,12 +564,12 @@ const styles = StyleSheet.create({
   words: { paddingHorizontal: 22 },
   over: { fontSize: 25, fontWeight: '700', letterSpacing: -0.4 },
   huge: { fontSize: 92, lineHeight: 104, fontWeight: '900', letterSpacing: -4, fontVariant: ['tabular-nums'] },
-  kind: { fontSize: 66, lineHeight: 66, fontWeight: '900', letterSpacing: -2.6, marginTop: 4 },
+  kind: { fontFamily: HEADING, fontSize: 66, lineHeight: 66, letterSpacing: -2.6, marginTop: 4 },
   unit: { fontSize: 32, fontWeight: '800', letterSpacing: -0.8, marginTop: -6 },
   line: { fontSize: 21, lineHeight: 27, fontWeight: '600', marginTop: 16 },
-  headline: { fontSize: 40, lineHeight: 44, fontWeight: '900', letterSpacing: -1.4 },
+  headline: { fontFamily: HEADING, fontSize: 40, lineHeight: 44, letterSpacing: -1.4 },
   opening: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  year: { color: '#fff', fontSize: 78, fontWeight: '900', letterSpacing: -3, textAlign: 'center' },
+  year: { color: '#fff', fontFamily: HEADING, fontSize: 78, letterSpacing: -3, textAlign: 'center' },
   with: { color: '#fff', fontSize: 25, fontWeight: '700', textAlign: 'center', marginTop: -8 },
   bars: { position: 'absolute', left: 20, right: 20, bottom: 54, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   bar: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 8, overflow: 'hidden' },
@@ -580,8 +582,8 @@ const styles = StyleSheet.create({
   sportTimes: { fontSize: 15, fontWeight: '600', color: '#000' },
   poster: { flex: 1, backgroundColor: '#000', paddingHorizontal: 22 },
   posterRings: { position: 'absolute', right: -56, top: 112 },
-  posterYear: { color: '#fff', fontSize: 82, lineHeight: 90, fontWeight: '900', letterSpacing: -4 },
-  posterKind: { color: '#fff', fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
+  posterYear: { color: '#fff', fontFamily: HEADING, fontSize: 82, lineHeight: 90, letterSpacing: -4 },
+  posterKind: { color: '#fff', fontFamily: HEADING, fontSize: 27, letterSpacing: -0.6 },
   facts: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', rowGap: 16 },
   fact: { width: '50%', paddingRight: 12 },
   factName: { fontSize: 14, fontWeight: '700' },

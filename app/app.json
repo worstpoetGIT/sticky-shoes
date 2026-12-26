@@ -72,6 +72,20 @@
           "locationWhenInUsePermission": "Sticky Shoes shows where you are on the map, measures the way you go during a session, and gets the weather for your watch.",
           "isIosBackgroundLocationEnabled": true
         }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/PeaceSans.otf",
+            "./assets/fonts/OpenSauceOne-Regular.ttf",
+            "./assets/fonts/OpenSauceOne-Medium.ttf",
+            "./assets/fonts/OpenSauceOne-SemiBold.ttf",
+            "./assets/fonts/OpenSauceOne-Bold.ttf",
+            "./assets/fonts/OpenSauceOne-ExtraBold.ttf",
+            "./assets/fonts/OpenSauceOne-Black.ttf"
+          ]
+        }
       ]
     ]
   }

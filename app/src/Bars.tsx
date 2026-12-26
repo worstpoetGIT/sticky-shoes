@@ -3,6 +3,7 @@ import { View, type GestureResponderHandlers } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { METRICS, show, type Bar, type Metric } from './metrics';
+import { SMALL } from './letters';
 import { color } from './theme';
 
 export function Bars({ bars, metric, marks, height: tall = 150, chosen = null, slide, onWidth }: {
@@ -26,7 +27,7 @@ export function Bars({ bars, metric, marks, height: tall = 150, chosen = null, s
   const cell = width / bars.length;
   const wide = Math.min(26, cell * 0.62);
   const line = tall - (tall * goal) / top;
-  const text = { fill: color.dim, fontSize: 11, fontWeight: '600' } as const;
+  const text = { fill: color.dim, ...SMALL };
   return (
     <View
       onLayout={({ nativeEvent }) => {

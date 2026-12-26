@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { average } from '../calc';
 import { useData } from '../data';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { moodWord, stressWord } from '../training';
 import { Button, Card, Fact, Grid, Head, Label, Note, Section, Status } from '../ui';

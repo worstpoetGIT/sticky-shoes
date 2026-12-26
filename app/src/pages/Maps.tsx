@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { around, type Area } from '../area';
 import { noted } from '../db';
 import { removeMap, saveArea, useMaps } from '../offline';
 import { search, type Place } from '../places';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Choice, Field, Grid, Head, Label, Note, Section, Status, Touch } from '../ui';
 import { listMaps, removeWatchMap, useWatch } from '../watch';

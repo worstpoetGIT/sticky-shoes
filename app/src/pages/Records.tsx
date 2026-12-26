@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { dayStart, moveDay } from '../calc';
 import { routeOf, useData, type Data } from '../data';
 import { personalOf, type Personal } from '../records';
 import { duration, type RoutePoint } from '../route';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Grid, HALF, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';

@@ -1,11 +1,13 @@
 import { Canvas, Circle, drawAsImage, Group, LinearGradient, Path as Line, Vertices, usePathValue } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withDecay, withSpring, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { lettered } from './letters';
 import { log } from './log';
 import { heights, look, shapeOf, type RoutePoint, type Seen } from './route';
+import { Text } from './Text';
 import { color } from './theme';
 
 /** The path from above, small enough for a card */
@@ -152,5 +154,5 @@ export function Route({ points, size, upright }: { points: RoutePoint[]; size: n
 }
 
 const styles = StyleSheet.create({
-  height: { position: 'absolute', width: 70, textAlign: 'center', color: color.text, fontSize: 12, fontWeight: '700' },
+  height: { position: 'absolute', width: 70, textAlign: 'center', color: color.text, ...lettered({ fontSize: 12, fontWeight: '700' }) },
 });

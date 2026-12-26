@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Image, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { routeOf, useData } from '../data';
 import { cellOf, EDGE, fit } from '../photo';
 import { sharePicture } from '../share';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Head, InPhoto } from '../ui';
 import { Session } from './Session';

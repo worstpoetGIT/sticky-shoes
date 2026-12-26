@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { balance, remove, saveFood, saveSettings, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
 import { eatenBefore, proteinGoal, together } from '../foods';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Choice, Fact, Grid, Head, Note, Section, Tile } from '../ui';
 import { eatGoal } from '../weight';

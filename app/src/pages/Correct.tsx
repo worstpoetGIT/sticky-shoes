@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { dayStart, moveDay } from '../calc';
 import { correctDay, useData } from '../data';
+import { HEADING } from '../letters';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Label, Note, NumberField, Section, Touch } from '../ui';
 import { longDate } from './Today';
@@ -66,7 +68,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center' },
   sign: { color: color.text, fontSize: 30, lineHeight: 34, fontWeight: '600' },
-  title: { color: color.text, fontSize: 17, fontWeight: '700' },
+  title: { color: color.text, fontFamily: HEADING, fontSize: 17 },
   name: { fontSize: 14, fontWeight: '600' },
   number: { fontSize: 24, fontWeight: '700' },
 });

@@ -1,8 +1,9 @@
 import { File } from 'expo-file-system';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { readPackage, type WatchApp } from '../core';
 import { feel } from '../haptics';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Label, Note, Section, Status } from '../ui';
 import { installApp, listApps, release, removeApp, useWatch } from '../watch';

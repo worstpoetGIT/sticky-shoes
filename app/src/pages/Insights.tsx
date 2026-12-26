@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { span } from '../activities';
 import { dayStart } from '../calc';
 import { useData, type Data } from '../data';
 import { insightOf, newestOf, rangeOf, WRAP_FROM, WRAP_UNTIL, wrapNow, yearsOf, type Part, type Range, type Shown } from '../insights';
+import { HEADING } from '../letters';
 import { setText } from '../lifts';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Section, Status, Tile, Touch } from '../ui';
 import type { Open } from '../../App';
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
   middle: { alignItems: 'center' },
   arrow: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center' },
   sign: { color: color.text, fontSize: 30, lineHeight: 34, fontWeight: '600' },
-  title: { color: color.text, fontSize: 17, fontWeight: '700' },
+  title: { color: color.text, fontFamily: HEADING, fontSize: 17 },
   dim: { color: color.dim, fontSize: 13 },
   wrap: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   wide: { backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 10 },

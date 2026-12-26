@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { AppState, Keyboard, StyleSheet, Text } from 'react-native';
+import { AppState, Keyboard, StyleSheet } from 'react-native';
 import { saveSettings, useData, type Settings } from '../data';
 import { feel } from '../haptics';
 import type { Shape } from '../icons';
 import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
 import { sync } from '../server';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Label, Note, Section } from '../ui';
 import { AboutYou, BottleSize, EveryDay, GymDays, Rings, TargetWeight, type Edit } from './forms';

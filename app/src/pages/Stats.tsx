@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { span } from '../activities';
 import { Bars } from '../Bars';
 import { average, dayStart, lastDays, moveDay, sum } from '../calc';
@@ -8,6 +8,7 @@ import { METRICS, PERIODS, barsOf, goalOf, show, valueOf, type Period } from '..
 import { asleepIn } from '../naps';
 import { Night } from '../Night';
 import { SleepReview } from '../SleepReview';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Choice, Fact, Grid, HALF, Head, Label, Note, Touch } from '../ui';
 import { useSlide } from '../useSlide';

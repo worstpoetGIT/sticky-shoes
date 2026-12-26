@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { notices } from '../core';
 import { getData, saveSettings, useData } from '../data';
 import { planNotices } from '../notices';
 import { openPhoneSettings, type Allowed } from '../permissions';
 import { isOn, SWITCHES, timeOf, type Reminder, type Switch } from '../reminders';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Note, Touch } from '../ui';
 

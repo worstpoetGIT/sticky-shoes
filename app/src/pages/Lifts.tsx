@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { dayStart, isGymDay } from '../calc';
 import { saveLifts, skipGym, useData } from '../data';
 import { aimOn, planOn, planText, progress } from '../gym';
@@ -8,6 +8,7 @@ import { against, bestOf, doneBefore, findExercise, lastTime, setsOf, setText, v
 import { LiftLine } from '../LiftLine';
 import { Moving } from '../Moving';
 import { Swipe } from '../Swipe';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Fact, Field, Grid, HALF, Head, Label, Note, Section, Tile, Touch } from '../ui';
 import type { Open } from '../../App';

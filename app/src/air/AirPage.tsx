@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { feel } from '../haptics';
+import { HEADING, SMALLER } from '../letters';
 import { skyWord } from '../sky';
+import { Text } from '../Text';
 import type { Advice } from './advice';
 import { Chart } from './Chart';
-import { degrees, FAINT, FONT, INK, SOFT } from './ink';
+import { degrees, FAINT, INK, SOFT } from './ink';
 import { Roll, wideOf } from './Roll';
 import { signOf } from './sign';
 import { MoonSign, SIGN_OF, SkySign } from './Signs';
@@ -46,7 +48,7 @@ function Line({ over, strong, soft, size }: Advice & { size: number }) {
       <Text style={styles.over}>{over}</Text>
       <View style={styles.sentence}>
         {words.map(({ word, colour }, index) => (
-          <Animated.Text key={index} style={[styles.strong, { color: colour, fontSize: size, lineHeight: size * 1.1, opacity: come[index], transform: [{ translateY: come[index].interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{word}{' '}</Animated.Text>
+          <Animated.Text key={index} style={[styles.strong, { color: colour, fontSize: size * SMALLER, lineHeight: size * 1.1, opacity: come[index], transform: [{ translateY: come[index].interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{word}{' '}</Animated.Text>
         ))}
       </View>
     </View>
@@ -309,32 +311,32 @@ const styles = StyleSheet.create({
   placeRow: { paddingRight: 20, paddingTop: 4 },
   words: { flexDirection: 'row', gap: 20 },
   spread: { justifyContent: 'space-between', gap: 0 },
-  wordText: { fontFamily: FONT, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.5 },
+  wordText: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.5 },
   under: { height: 1.5, marginTop: 4 },
   head: { flexDirection: 'row', alignItems: 'flex-start' },
   beside: { marginLeft: 8, marginTop: 0, gap: 3, flexShrink: 1 },
-  unit: { color: INK, marginLeft: 5, fontFamily: FONT, fontSize: 15, fontWeight: '600' },
+  unit: { color: INK, marginLeft: 5, fontSize: 15, fontWeight: '600' },
   below: { flex: 1 },
-  line: { color: INK, fontFamily: FONT, fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  line: { color: INK, fontSize: 18, lineHeight: 24, fontWeight: '600' },
   block: { marginTop: 30, gap: 16 },
   spans: { height: 92 },
   columns: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -4 },
   column: { alignItems: 'center', gap: 2, minWidth: 38 },
-  small: { color: SOFT, fontFamily: FONT, fontSize: 11.5, fontWeight: '500' },
-  degrees: { color: INK, fontFamily: FONT, fontSize: 16, lineHeight: 19, fontWeight: '600' },
+  small: { color: SOFT, fontSize: 11.5, fontWeight: '500' },
+  degrees: { color: INK, fontSize: 16, lineHeight: 19, fontWeight: '600' },
   lows: { color: SOFT, marginTop: -4 },
   soon: { gap: 14 },
-  plain: { color: INK, fontFamily: FONT, fontSize: 16, fontWeight: '600' },
+  plain: { color: INK, fontSize: 16, fontWeight: '600' },
   bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 40 },
   bar: { width: 7, borderRadius: 3.5 },
   ways: { marginTop: 14 },
   rest: { flex: 1 },
-  over: { color: SOFT, fontFamily: FONT, fontSize: 12.5, fontWeight: '500', marginBottom: 5 },
+  over: { color: SOFT, fontSize: 12.5, fontWeight: '500', marginBottom: 5 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap' },
-  strong: { fontFamily: FONT, fontWeight: '700', letterSpacing: -0.8 },
+  strong: { fontFamily: HEADING, letterSpacing: -0.4 },
   rows: { marginTop: 22 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 29 },
-  rowText: { fontFamily: FONT, fontSize: 16, fontWeight: '600' },
+  rowText: { fontSize: 16, fontWeight: '600' },
   value: { fontVariant: ['tabular-nums'] },
   spanWords: { marginTop: 8 },
   tabs: { marginTop: 22, marginBottom: 6 },

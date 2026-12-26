@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { getData, saveSettings, useData } from '../data';
 import { change, earlier, planText, type GymPlan, type Planned } from '../gym';
 import { feel } from '../haptics';
 import { bestOf, findExercise, lastTime } from '../lifts';
 import { log } from '../log';
 import { dropPictures, Moving, pickPictures } from '../Moving';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, HALF, Head, Label, Note, NumberField, Section, Tile, Touch, Words } from '../ui';
 import type { Open } from '../../App';

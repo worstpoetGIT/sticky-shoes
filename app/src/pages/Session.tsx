@@ -1,11 +1,12 @@
 import { useContext, useMemo, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
 import { remove, routeOf, stepsAround, useData, zonesIn } from '../data';
 import { beatenBy } from '../records';
 import { Route, RouteStill } from '../Route';
 import { duration, tempo } from '../route';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Choice, Fact, Grid, Head, InPhoto, Note, Section, ShareButton } from '../ui';
 import { ZONES } from '../zones';

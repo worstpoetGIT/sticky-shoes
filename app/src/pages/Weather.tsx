@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { search, type Place } from '../places';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Field, Grid, Head, Note, Section, Status, Tile, Touch } from '../ui';
 import { addArea, chooseArea, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, useWeather, type Area } from '../weather';

@@ -1,8 +1,9 @@
 // The fields of Goals and Settings, which someone new also gets one after the other
 import { Fragment, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { dayStart, type Profile, type RingGoals } from '../calc';
 import { useData, type Settings } from '../data';
+import { Text } from '../Text';
 import { color } from '../theme';
 import { Card, Choice, Fact, Grid, Label, Note, NumberField, Touch } from '../ui';
 import { MONTHS, monthsOf, planOf, type Plan } from '../weight';

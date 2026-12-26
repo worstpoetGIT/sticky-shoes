@@ -1,8 +1,10 @@
 import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { Icon, type Shape } from './icons';
+import { HEADING } from './letters';
+import { Text, TextInput } from './Text';
 import { color } from './theme';
 
 type Inside = { children: ReactNode };
@@ -235,8 +237,8 @@ const styles = StyleSheet.create({
   share: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 2 },
   over: { color: color.dim, fontSize: 12, fontWeight: '600' },
-  title: { color: color.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
-  section: { color: color.dim, fontSize: 12, fontWeight: '700', marginTop: 8, marginLeft: 4 },
+  title: { color: color.text, fontFamily: HEADING, fontSize: 34, letterSpacing: -0.5 },
+  section: { color: color.dim, fontFamily: HEADING, fontSize: 12, marginTop: 8, marginLeft: 4 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   label: { color: color.soft, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   status: { color: color.text, fontSize: 17, fontWeight: '700', marginHorizontal: 4 },
