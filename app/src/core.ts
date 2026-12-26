@@ -53,6 +53,8 @@ export type CoreEvent =
   | { is: 'stress_set'; on: boolean; sure: boolean; problem: string | null }
   /** Time in seconds, state, how pleasant and how stirred up */
   | { is: 'moods'; list: [number, number, number | null, number | null][]; done: boolean }
+  /** Interruptions in the breathing while asleep: Unix time in seconds, and the watch's level from 1 to 4 */
+  | { is: 'breathing'; list: [number, number][]; done: boolean }
   | { is: 'stress_score'; score: number | null; problem: string | null }
   | { is: 'stress_answer'; part: 'emotions' | 'stress'; code: number | null }
   /** The music page of the watch: it wants to know what plays, or a button was pressed */
@@ -82,6 +84,8 @@ export type WatchNight = {
   oxygen: number | null;
   breaths: number | null;
   hrv: number | null;
+  /** From where to where it usually is for you, as the watch learned it. Not there: read before build 21. */
+  ranges?: { [what in 'heart' | 'oxygen' | 'breaths' | 'hrv']: [low: number, high: number] | null };
 };
 export type WatchWorkout = {
   start: number;
@@ -126,7 +130,7 @@ type Request =
     }
   | { do: 'receive'; bytes: string }
   | { do: 'timeout' }
-  | { do: 'sync' | 'sleep' | 'stress' | 'moods'; from: number; to: number }
+  | { do: 'sync' | 'sleep' | 'stress' | 'moods' | 'breathing'; from: number; to: number }
   /** `known`: when the workouts began that need not be read again */
   | { do: 'workouts'; from: number; to: number; known: number[] }
   | { do: 'apps' }

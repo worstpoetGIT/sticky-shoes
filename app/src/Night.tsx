@@ -21,9 +21,6 @@ export const STAGES = [
 ];
 const ROW = 26;
 
-export const minutesIn = ({ stages }: Slept, kinds: number[]) =>
-  stages.filter(([kind]) => kinds.includes(kind)).reduce((total, [, minutes]) => total + minutes, 0);
-
 const TIMES = 20;
 const DOT = 15.6;
 /** What can be touched: more than the dot, which is smaller than a fingertip */

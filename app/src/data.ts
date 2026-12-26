@@ -46,7 +46,7 @@ export type Day = {
   corrected?: true;
 };
 /** Belongs to the day it ended on. `asleep` leaves out the minutes awake. */
-export type Night = WatchNight & { day: string; asleep: number };
+export type Night = WatchNight & { day: string; asleep: number; breathing?: number };
 export type Water = { day: string; time: number; ml: number };
 export type Food = Eaten & { day: string; time: number };
 export type Activity = {
@@ -322,15 +322,30 @@ export function saveNights(nights: WatchNight[]) {
   for (const night of nights) {
     const id = `night-${night.start}`;
     const awake = night.stages.filter(([kind]) => kind === 4).reduce((total, [, minutes]) => total + minutes, 0);
+    const { breathing } = data.sleep.find((old) => old.start < night.end && old.end > night.start) ?? {};
     const text = JSON.stringify({
       ...night,
       day: dayId(new Date(night.end * 1000)),
       asleep: Math.round((night.end - night.start) / 60) - awake,
+      // Came on its own
+      ...(breathing !== undefined && { breathing }),
     } satisfies Night);
     // The watch may correct a night it had already given
     for (const old of data.sleep)
       if (old.id !== id && old.start < night.end && old.end > night.start) write('sleep', old.id, null);
     if (readOne('sleep', id) !== text) write('sleep', id, text);
+  }
+  reload();
+  changed();
+}
+
+/** The watch gives it on its own, with a time in the night or soon after it */
+export function saveBreathing(list: [time: number, level: number][]) {
+  for (const [time, breathing] of list) {
+    const night = data.sleep.filter(({ start, end }) => time >= start - 3600 && time <= end + 6 * 3600).sort((a, b) => b.asleep - a.asleep)[0];
+    if (!night || night.breathing === breathing) continue;
+    const { id, ...rest } = night;
+    write('sleep', id, JSON.stringify({ ...rest, breathing } satisfies Night));
   }
   reload();
   changed();

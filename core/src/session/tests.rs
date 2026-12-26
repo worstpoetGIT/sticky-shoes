@@ -889,15 +889,16 @@ fn without_clear_heartbeats_nothing_is_turned_on() {
 }
 
 #[test]
-fn moods_come_in_parts_until_there_are_no_more() {
+fn a_dictionary_comes_in_parts_until_there_are_no_more() {
     let (mut session, mut watch) = connected();
     let start = 1_797_900_000u32;
     let at = |minutes: u64| (u64::from(start) + minutes * 60) * 1000;
-    let out = session.moods(start, start + 86_400);
+    let out = session.dictionary(List::Moods, start, start + 86_400);
     // That it was received is not the list yet
     assert_eq!(run(&mut session, &mut watch, out), []);
-    let say = |watch: &Watch, list: &[(u64, f64, f64)]| watch.say(0x34, 0x01, crate::moods::tests::answer(list));
-    let out = session.receive(&say(&watch, &[(at(10), 2.0, 40.0), (at(40), 3.0, 55.0)]));
+    use crate::{dictionary::tests::answer, moods::STATE};
+    let say = |watch: &Watch, list: &[(u64, &[(u64, f64)])]| watch.say(0x34, 0x01, answer(List::Moods, list));
+    let out = session.receive(&say(&watch, &[(at(10), &[(STATE, 2.0)]), (at(40), &[(STATE, 3.0)])]));
     assert_eq!((out.events.len(), out.timeout), (0, Some(10)));
     run(&mut session, &mut watch, out);
     // Asked again from where the first part ended
@@ -911,11 +912,14 @@ fn moods_come_in_parts_until_there_are_no_more() {
 }
 
 #[test]
-fn a_watch_that_knows_no_moods_does_not_hold_up_the_rest() {
+fn a_watch_without_a_dictionary_does_not_hold_up_the_rest() {
     let (mut session, mut watch) = connected();
-    let out = session.moods(1, 2);
+    let out = session.dictionary(List::Moods, 1, 2);
     run(&mut session, &mut watch, out);
     assert_eq!(session.timed_out().events, [Event::Moods { list: vec![], done: false }]);
+    let out = session.dictionary(List::Breathing, 1, 2);
+    run(&mut session, &mut watch, out);
+    assert_eq!(session.timed_out().events, [Event::Breathing { list: vec![], done: false }]);
     let out = session.sync(6000, 9000);
     assert_eq!(run(&mut session, &mut watch, out).last(), Some(&Event::SyncDone));
 }

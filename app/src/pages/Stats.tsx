@@ -1,12 +1,13 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { span } from '../activities';
 import { Bars } from '../Bars';
-import { average, dayStart, lastDays, moveDay, sum, wokeUp } from '../calc';
+import { average, dayStart, lastDays, moveDay, sum } from '../calc';
 import { napsOf, sleepOf, useData } from '../data';
 import { METRICS, PERIODS, barsOf, goalOf, show, valueOf, type Period } from '../metrics';
 import { asleepIn } from '../naps';
-import { Night, STAGES, minutesIn } from '../Night';
+import { Night } from '../Night';
+import { SleepReview } from '../SleepReview';
 import { color } from '../theme';
 import { Button, Choice, Fact, Grid, HALF, Head, Label, Note, Touch } from '../ui';
 import { useSlide } from '../useSlide';
@@ -100,23 +101,6 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
             <Text style={styles.dim}>No goal for this day.</Text>
           )}
         </Touch>
-        {nights.map((night) => {
-          const awake = wokeUp(night.stages);
-          return (
-            <Fragment key={night.id}>
-              {night.score ? <Fact name="Score" value={String(night.score)} unit="points" /> : null}
-              {STAGES.filter(({ name }) => name !== 'Awake').reverse().map(({ name, kinds, tint: own }) => {
-                const minutes = minutesIn(night, kinds);
-                return <Fact key={name} name={`${name} sleep`} tint={own} value={span(minutes)} under={`${Math.round((100 * minutes) / Math.max(1, night.asleep))}% of your sleep`} />;
-              })}
-              <Fact name="Woke up" tint={color.orange} value={times(awake.count)} under={span(awake.minutes)} />
-              {night.heart ? <Fact name="Heart rate" value={String(night.heart)} unit="bpm" /> : null}
-              {night.oxygen ? <Fact name="Blood oxygen" value={`${night.oxygen}%`} /> : null}
-              {night.breaths ? <Fact name="Breathing" value={String(night.breaths)} unit="a minute" /> : null}
-              {night.hrv ? <Fact name="Heart rate variability" value={String(night.hrv)} unit="ms" /> : null}
-            </Fragment>
-          );
-        })}
         {napped.length > 0 && <Fact name="Naps" tint={color.purple} value={times(napped.length)} under={`${span(napped.reduce((all, nap) => all + asleepIn(nap), 0))} together`} />}
         {metric === 'Steps' && known.length > 0 && (
           <>
@@ -127,6 +111,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
           </>
         )}
       </Grid>
+      {metric === 'Sleep' && <SleepReview days={lastDays(end, DAYS[period])} />}
       {metric === 'Stand' && <Note>An hour counts when you walked in at least one minute of it.</Note>}
       {metric === 'Sleep' && period === 'Day' && !nights.length && <Note>No night from the watch for this day.</Note>}
     </>

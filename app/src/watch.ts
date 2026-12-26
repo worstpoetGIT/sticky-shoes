@@ -4,7 +4,7 @@ import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { countryOf } from './country';
 import { stressWord } from './training';
 import { core, keepScreenOn, maySleep, ringer, stayAwake, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
-import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, todaysGoals } from './data';
+import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, sleepOf, todaysGoals } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -469,7 +469,8 @@ const since = (key: string) =>
 
 function readSleep() {
   set({ message: 'Reading your sleep…' });
-  run(() => core({ do: 'sleep', from: since('sleep_read'), to: seconds() }));
+  // Nights read before build 21 lack your usual ranges
+  run(() => core({ do: 'sleep', from: noted('ranges_read') ? since('sleep_read') : seconds() - FIRST_LOOK * DAY, to: seconds() }));
 }
 
 /** A watch that has none stays silent for seconds, so it is asked only once an hour */
@@ -481,9 +482,17 @@ function readStress() {
 }
 
 function readMoods() {
-  if (noted('no_moods') === hour()) return readWorkouts();
+  if (noted('no_moods') === hour()) return readBreathing();
   set({ message: 'Reading your mood…' });
   run(() => core({ do: 'moods', from: since('moods_read'), to: seconds() }));
+}
+
+/** Only as long as it is missing for last night */
+function readBreathing() {
+  const nights = sleepOf(getData(), getData().today);
+  if (!nights.length || nights.some(({ breathing }) => breathing) || noted('no_breathing') === hour()) return readWorkouts();
+  set({ message: 'Reading your breathing…' });
+  run(() => core({ do: 'breathing', from: since('breathing_read'), to: seconds() }));
 }
 
 function readWorkouts() {
@@ -897,7 +906,10 @@ function handle(event: CoreEvent) {
       for (const { start, end, score, stages } of event.nights)
         log(`  ${new Date(start * 1000).toLocaleString('en-GB')} to ${new Date(end * 1000).toLocaleTimeString('en-GB')}, score ${score}, ${stages.length} stages`);
       saveNights(event.nights);
-      if (event.nights.length) note('sleep_read', String(seconds()));
+      if (event.nights.length) {
+        note('sleep_read', String(seconds()));
+        note('ranges_read', '1');
+      }
       return readStress();
     case 'stress':
       settled();
@@ -919,6 +931,14 @@ function handle(event: CoreEvent) {
       saveMoods(event.list);
       if (event.list.length) note('moods_read', String(seconds()));
       if (!event.done) note('no_moods', hour());
+      return readBreathing();
+    case 'breathing':
+      settled();
+      log(`${event.done ? '✓' : '✗'} Breathing in your sleep: ${event.list.length}${event.done ? '' : ', then no answer from the watch'}`);
+      for (const [time, level] of event.list.slice(-20)) log(`  ${new Date(time * 1000).toLocaleString('en-GB')}: level ${level}`);
+      saveBreathing(event.list);
+      if (event.list.length) note('breathing_read', String(seconds()));
+      if (!event.done) note('no_breathing', hour());
       return readWorkouts();
     case 'workout': {
       const { route, beats, ...rest } = event.workout;

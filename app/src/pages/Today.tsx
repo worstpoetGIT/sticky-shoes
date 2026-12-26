@@ -14,7 +14,7 @@ import { Cards, cardsOf, TODAY } from '../cards';
 import { asleepIn } from '../naps';
 import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, InPhoto, Note, ShareButton, Touch } from '../ui';
-import { syncWatch, useWatch } from '../watch';
+import { giveUpListening, measureStress, syncWatch, useWatch } from '../watch';
 import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
@@ -112,16 +112,28 @@ export const STRESS = { Relaxed: color.cyan, Normal: color.green, Medium: color.
 
 export const MOOD = { Unpleasant: color.orange, Neutral: color.blue, Pleasant: color.green };
 
-/** The newest score of the watch, and what the day was like. Newer watches give a mood instead. A tap shows all of them. */
+/** The newest score, of the watch or measured here, and what the day was like. Newer watches give a mood too. A tap shows all of them. */
 function StressCard({ open }: { open: Open }) {
   const data = useData();
-  const { rest } = useWatch();
+  const { phase, message, rest } = useWatch();
+  const photo = useContext(InPhoto);
   const scores = data.days[data.today]?.stress ?? [];
   const last = scores.at(-1);
   const all = scores.map(([, score]) => score);
   const word = last && stressWord(last[1]);
   const felt = data.days[data.today]?.moods?.at(-1);
   const mood = felt ? moodWord(felt[1]) : null;
+  if (rest.going && !photo)
+    return (
+      <Card style={styles.tile}>
+        <CardTitle shape="pulse" tint={color.cyan}>Stress</CardTitle>
+        <View>
+          <Text style={styles.big}>{rest.left ?? '…'}{rest.left !== null && <Text style={styles.small}> s</Text>}</Text>
+          <Text style={styles.small}>{rest.left === null ? message : `Keep still${rest.rate === null ? '' : ` · ${rest.rate} bpm`}`}</Text>
+        </View>
+        <Button small title="Stop" onPress={giveUpListening} />
+      </Card>
+    );
   return (
     <Touch name="Stress" radius={22} onPress={() => open('stress')} style={styles.opens}>
       <CardTitle shape="pulse" tint={color.cyan}>{!word && mood ? 'Mood' : 'Stress'}</CardTitle>
@@ -140,9 +152,11 @@ function StressCard({ open }: { open: Open }) {
       ) : (
         <View>
           <Text style={styles.big}>–</Text>
-          <Text style={styles.small}>{rest.on ? 'On. Measured about every half hour while you wear the watch.' : 'Off. Tap to turn it on, it takes a minute.'}</Text>
+          <Text style={styles.small}>not measured today</Text>
         </View>
       )}
+      {!photo && rest.failed && rest.message !== '' && <Text style={[styles.small, { color: color.red }]}>{rest.message}</Text>}
+      <Button strong small title="Measure" disabled={phase !== 'off'} onPress={measureStress} />
     </Touch>
   );
 }

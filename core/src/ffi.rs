@@ -21,6 +21,7 @@ use crate::health::{Person, Sample};
 use crate::music::Playing;
 use crate::apps::Upload;
 use crate::session::{Config, Event, Failure, NewMap, Output, Session, Wish, new_device_id};
+use crate::dictionary::List;
 use crate::sleep::Night;
 use crate::lead;
 use crate::streets::Streets;
@@ -157,13 +158,14 @@ fn call(request: &[u8]) -> Value {
             None => error("no bytes"),
         },
         "timeout" => output(session.timed_out()),
-        "sync" | "sleep" | "stress" | "moods" | "workouts" => match (number("from"), number("to")) {
+        "sync" | "sleep" | "stress" | "moods" | "breathing" | "workouts" => match (number("from"), number("to")) {
             (Some(from), Some(to)) => {
                 let (from, to) = (from as u32, to as u32);
                 output(match action {
                     "sleep" => session.sleep(from, to),
                     "stress" => session.stress(from, to),
-                    "moods" => session.moods(from, to),
+                    "moods" => session.dictionary(List::Moods, from, to),
+                    "breathing" => session.dictionary(List::Breathing, from, to),
                     "workouts" => {
                         let known = request["known"].as_array().into_iter().flatten().filter_map(Value::as_u64);
                         session.workouts(from, to, known.collect())
@@ -348,6 +350,7 @@ fn event(event: &Event) -> Value {
             let list: Vec<_> = list.iter().map(|mood| json!([mood.time, mood.state, mood.pleasant, mood.stirred])).collect();
             json!({ "is": "moods", "list": list, "done": done })
         }
+        Event::Breathing { list, done } => json!({ "is": "breathing", "list": list, "done": done }),
         Event::StressScore { score, problem } => json!({ "is": "stress_score", "score": score, "problem": problem }),
         Event::StressAnswer { part, code } => json!({ "is": "stress_answer", "part": part, "code": code }),
         Event::MusicAsked => json!({ "is": "music_asked" }),
@@ -372,6 +375,9 @@ fn night(night: &Night) -> Value {
     json!({
         "start": night.start, "end": night.end, "stages": night.stages, "score": night.score,
         "heart": night.heart, "oxygen": night.oxygen, "breaths": night.breaths, "hrv": night.hrv,
+        "ranges": {
+            "heart": night.heart_range, "oxygen": night.oxygen_range, "breaths": night.breaths_range, "hrv": night.hrv_range,
+        },
     })
 }
 

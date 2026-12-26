@@ -9,6 +9,7 @@ import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../met
 import { asleepIn } from '../naps';
 import { Night } from '../Night';
 import { Rings } from '../Rings';
+import { SleepReview } from '../SleepReview';
 import { tempoOf, together } from '../route';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
@@ -19,8 +20,9 @@ import { bpm, clock, fraction, longDate } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-const FIRST_ROW = ['Steps', 'Calories', 'Distance'] as const;
-const SECOND_ROW = ['Water', 'Sleep', 'Heart'] as const;
+const FIRST_ROW = ['Sleep', 'Steps', 'Calories'] as const;
+const SECOND_ROW = ['Distance', 'Water', 'Heart'] as const;
+const DAYS: Record<Period, number> = { Day: 1, Week: 7, Month: 30, Year: 365 };
 
 /** One number over the period, with a bar for every part of it, and the others to choose below. Slide over the bars to read them. */
 function Chart({ metric, period, day, onChoose, open }: { metric: Metric; period: Period; day: string; onChoose: (metric: Metric) => void; open: Open }) {
@@ -126,7 +128,12 @@ export function History({ open }: { open: Open }) {
             </View>
           ),
           // It starts anew when something else is shown
-          chart: <Chart key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} onChoose={setMetric} open={open} />,
+          chart: (
+            <>
+              <Chart key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} onChoose={setMetric} open={open} />
+              {metric === 'Sleep' && <SleepReview days={lastDays(last, DAYS[period])} />}
+            </>
+          ),
           insights: <InsightsCard open={open} />,
           activities: (
             <>
