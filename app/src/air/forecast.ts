@@ -126,7 +126,7 @@ export function forecastFrom(answer: unknown, air: unknown, place: string, spot:
     uv: Math.max(0, now('uv_index', hours[0].uv)!),
     ...(known && { rain: soon[0] }),
   };
-  return { place, hours, days, soon: known ? soon : Array(5).fill(hours[0].rain) };
+  return { shift: local(current.time) - start, place, hours, days, soon: known ? soon : Array(5).fill(hours[0].rain) };
 }
 
 /** Whether hours of it have passed, so that "now" would be wrong */

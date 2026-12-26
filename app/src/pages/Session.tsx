@@ -9,6 +9,7 @@ import { duration, tempo } from '../route';
 import { color } from '../theme';
 import { Button, Choice, Fact, Grid, Head, InPhoto, Note, Section, ShareButton } from '../ui';
 import { ZONES } from '../zones';
+import { skyWord } from '../sky';
 import { recordsOf } from './Records';
 import type { Open } from '../../App';
 import { volumeOf } from '../lifts';
@@ -69,6 +70,14 @@ export function Session({ id, open, close }: { id: string; open: Open; close: ()
         {fact(item.spans && !item.watched ? 'Calories, estimate' : 'Calories', item.calories ? number(item.calories) : '–', 'kcal')}
         {fact('Heart rate, low – high', item.heart ? `${item.heart.low} – ${item.heart.high}` : '–', 'bpm')}
         {item.heart?.average ? fact('Heart rate, average', String(item.heart.average), 'bpm') : null}
+        {item.weather && (
+          <Fact
+            name="Weather"
+            tint={color.cyan}
+            value={`${Math.round(item.weather.temperature)}°`.replace('-', '−')}
+            under={[skyWord(item.weather.code), `wind ${item.weather.wind} km/h`, item.weather.rain >= 0.1 && `${item.weather.rain} mm`].filter(Boolean).join(', ')}
+          />
+        )}
         {item.type === 'strength' && (!photo || sets.length > 0) && (
           <Fact name="Your sets" tint={color.violet} value={sets.length ? String(sets.length) : 'Add'} under={sets.length ? `${number(volumeOf(sets))} kg together` : 'none logged that day'} onPress={() => open('lifts', item.day)} />
         )}

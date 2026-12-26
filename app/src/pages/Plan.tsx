@@ -13,7 +13,9 @@ import { RouteMap } from '../RouteMap';
 import { begin } from '../session';
 import { color } from '../theme';
 import { Button, Card, Choice, Fact, Field, Grid, Head, Label, Note, Section, Touch } from '../ui';
+import { betterTurned, isRound, turned, windHome } from '../air/wind';
 import { useWatch } from '../watch';
+import { forecastNow } from '../weather';
 import type { Open } from '../../App';
 
 const WAYS = ['One way', 'There and back', 'Loop'] as const;
@@ -106,6 +108,11 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
   const [way, setWay] = useState<(typeof WAYS)[number]>('There and back');
   const [found, setPlan] = useState<Planned>();
   const plan = own ?? found;
+  // Of the chosen place, when that is where the clock of the phone is
+  const [wind] = useState(() => {
+    const forecast = forecastNow();
+    return forecast && !forecast.shift ? { from: forecast.hours[0].from, speed: forecast.hours[0].wind } : null;
+  });
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const { name } = ACTIVITIES[type];
@@ -139,11 +146,19 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
     let current = true;
     setBusy(true);
     findWay(type, from, to, CODE[way])
-      .then((found) => current && (setPlan(found), feel.tick(), void saveMap(found.line)), (error: Error) => current && setProblem(error.message))
+      .then((found) => {
+        if (!current) return;
+        // Round the way that ends with the wind behind
+        setPlan(wind && found.way === 'loop' && betterTurned(found.line, wind) ? turned(found) : found);
+        feel.tick();
+        void saveMap(found.line);
+      }, (error: Error) => current && setProblem(error.message))
       .finally(() => current && setBusy(false));
     return () => void (current = false);
   }, [from, to, way]);
 
+  const home = plan && wind && plan.way !== 'one' ? windHome(plan.line, wind) : null;
+  const round = plan && !plan.same_way_back && isRound(plan.line) && plan.way !== 'back';
   const line = useMemo(() => (plan?.line ?? []).map(([lat, lon]) => [lon, lat] as [number, number]), [plan]);
   const here = useMemo(() => (from && !plan ? ([from.lon, from.lat] as [number, number]) : undefined), [from, plan]);
   const start = (chosen?: Planned) => {
@@ -172,6 +187,8 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
           <Fact name="Usual time" value={`≈${clockOf(usual(type, plan))}`} unit="h" />
         </Grid>
       )}
+      {home && <Note>{home === 'behind' ? `The wind is behind you on the way home, ${Math.round(wind!.speed)} km/h.` : `The wind is against you on the way home, ${Math.round(wind!.speed)} km/h. Keep something for the end.`}</Note>}
+      {round && <Button small title="The other way round" onPress={() => { feel.press(); (own ? setOwn : setPlan)(turned(plan)); }} />}
       {plan?.way === 'loop' && plan.same_way_back && <Note>There is no other good way back, so it goes back the same way.</Note>}
       {area && going[area] && (
         <Note>

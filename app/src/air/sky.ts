@@ -34,7 +34,8 @@ export type Moment = {
   /** 0 to 1, and whether there is more of it every night */
   moon: { lit: number; growing: boolean; rise: number | null; set: number | null; full: number; fresh: number };
 };
-export type Forecast = { place: string; hours: Moment[]; days: Moment[]; /** Millimetres an hour, every quarter of the next hour */ soon: number[] };
+/** `shift`: how much later than on the phone the clock of the place is, in milliseconds. Not there: not at all. */
+export type Forecast = { shift?: number; place: string; hours: Moment[]; days: Moment[]; /** Millimetres an hour, every quarter of the next hour */ soon: number[] };
 
 export const isSnow = (code: number) => (code >= 71 && code <= 77) || code === 85 || code === 86;
 export const isStorm = (code: number) => code >= 95;

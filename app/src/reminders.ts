@@ -1,18 +1,22 @@
 // Which notifications come in the next days, from what was planned. Sums only, so that it can be tested without a phone.
-import { dayStart, isGymDay, moveDay } from './calc.ts';
+import { dayId, dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data } from './data';
 import { together } from './foods.ts';
 import { aimOn, planOn, progress } from './gym.ts';
 import { menuOf, type Slot } from './menu.ts';
+import { howItIs } from './air/advice.ts';
+import { judge } from './air/outside.ts';
+import type { Forecast } from './air/sky.ts';
 
 /** When they come, in minutes after midnight */
-const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, water: 16 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60 };
+const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, water: 16 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60, outside: 9 * 60 };
 export type Reminder = keyof typeof TIMES;
 /** What can be turned on and off. The three meals are one. */
 export const SWITCHES = [
   { id: 'meals', name: 'Breakfast, lunch and dinner', about: 'what you planned, until you ate it', first: true, times: ['breakfast', 'lunch', 'dinner'] },
   { id: 'gym', name: 'Gym day', about: 'your goal and your exercises, on gym days', first: true, times: ['gym'] },
   { id: 'receipt', name: 'Workout Receipt', about: 'every Monday, for the week before', first: true, times: ['receipt'] },
+  { id: 'outside', name: 'Good time for a run', about: 'half an hour before the best hour, once a day, not on gym days and not before', first: false, times: ['outside'] },
   { id: 'water', name: 'Water', about: 'until you reached your goal', first: false, times: ['water'] },
   { id: 'weigh', name: 'Weigh yourself', about: 'every Friday', first: true, times: ['weigh'] },
 ] as const satisfies { id: string; name: string; about: string; first: boolean; times: Reminder[] }[];
@@ -36,10 +40,34 @@ const WEEKS = 8;
 const LONG = 160;
 const cut = (text: string) => (text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text);
 
-export function noticesOf(data: Data, now: number): Notice[] {
+/** Good enough to call someone outside, and long enough before to put the shoes on */
+const NICE = 75;
+const BEFORE = 30 * 60_000;
+
+/** The best hour for a run on each of the next days that the forecast knows. `told`: the day on which it was said already. */
+function goodHours({ settings, activity }: Data, now: number, { hours, shift = 0 }: Forecast, told?: string): Notice[] {
+  // A place far away says nothing about the weather at the door
+  if (shift || !isOn(settings.reminders, 'outside')) return [];
+  const days = new Map<string, typeof hours>();
+  for (const hour of hours) {
+    const time = new Date(hour.time);
+    const day = dayId(time);
+    const early = dayStart(day).getTime() + timeOf(settings.reminders, 'outside') * 60_000;
+    if (time.getHours() < 7 || time.getHours() > 20 || hour.time - BEFORE < Math.max(now, early) || judge(hour, 'run').points < NICE) continue;
+    days.set(day, [...(days.get(day) ?? []), hour]);
+  }
+  return [...days].flatMap(([day, own]) => {
+    if (day === told || isGymDay(day, settings) || activity.some((item) => item.day === day && item.type.endsWith('run'))) return [];
+    const top = Math.max(...own.map((hour) => judge(hour, 'run').points));
+    const best = own.find((hour) => judge(hour, 'run').points >= top - 6)!;
+    return [{ id: `outside-${day}`, kind: 'outside' as const, title: `Good for a run at ${new Date(best.time).getHours()}:00`, body: `It is ${howItIs(best)}. Only if you feel like it.`, time: (best.time - BEFORE) / 1000 }];
+  });
+}
+
+export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: string): Notice[] {
   const { settings, today, food, lifts, water, activity } = data;
   const { reminders } = settings;
-  const found: Notice[] = [];
+  const found: Notice[] = forecast ? goodHours(data, now, forecast, told) : [];
   for (let ahead = 0; ahead < WEEKS * 7; ahead++) {
     const day = moveDay(today, ahead);
     const week = dayStart(day).getDay();

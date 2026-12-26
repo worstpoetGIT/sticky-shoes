@@ -5,6 +5,7 @@ import {
 } from './calc';
 import { ACTIVITIES, activityFromWatch } from './activities';
 import { restOf } from './burn';
+import type { Had } from './air/past';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import type { Plan } from './places';
@@ -71,6 +72,8 @@ export type Activity = {
   steps?: number | null;
   /** The rest only comes with a session that this phone recorded */
   spans?: Span[];
+  /** As it was outside, see pastWeather.ts */
+  weather?: Had;
   /** Kilometres of the way that was planned */
   planned?: number;
   /** The watch was worn: calories and heart rate are its own, not a guess */
@@ -197,6 +200,10 @@ export const onWater = (tell: () => void) => void (poured = tell);
 export function addWater(ml: number) {
   save('water', newId(), { ...stamp(), ml });
   poured();
+}
+export function saveHad(id: string, weather: Had) {
+  const old = data.activity.find((item) => item.id === id);
+  if (old) save('activity', id, { ...old, id: undefined, weather });
 }
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = ({ name, calories, protein }: Eaten, old?: With<Food>) =>

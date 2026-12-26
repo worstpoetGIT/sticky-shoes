@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Forecast, Moment } from './air/sky';
 import type { Data, Settings } from './data';
 import { noticesOf, SWITCHES, type Reminders, type Switch } from './reminders.ts';
 
@@ -64,4 +65,30 @@ test('never more than iOS keeps, each once and in order', () => {
   const found = noticesOf(data({ gymDays: [0, 1, 2, 3, 4, 5, 6], foodPlan: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((one) => [one, day])) }), at(0));
   assert.ok(found.length <= 60 && found.length > 30 && new Set(found.map(({ id }) => id)).size === found.length);
   assert.ok(found.every((one, index) => !index || one.time >= found[index - 1].time) && found.every(({ body }) => body.length <= 160));
+});
+
+const skyFrom = (hour: number, make: (hour: number) => Partial<Moment>): Forecast => {
+  const start = at(hour);
+  const hours = Array.from({ length: 24 }, (_, index) => {
+    const now = (hour + index) % 24;
+    return { time: start + index * 3_600_000, code: 3, dark: false, temperature: 9, high: 16, low: 9, feels: 8, humidity: 70, dew: 8, rain: 3, chance: 90, cover: 60, uv: 2, sunrise: 0, sunset: 0, wind: 10, gust: 18, from: 0, visibility: 20, pressure: 1010, aqi: 20, pollen: 1, moon: { lit: 0.5, growing: true, rise: null, set: null, full: 0, fresh: 0 }, ...make(now) } satisfies Moment;
+  });
+  return { place: 'Here', hours, days: hours, soon: [0, 0, 0, 0, 0] };
+};
+
+test('a good time for a run: half an hour before, once a day, and never uninvited', () => {
+  const sky = skyFrom(8, (hour) => (hour === 16 || hour === 17 ? { rain: 0, chance: 5 } : {}));
+  const free = { gymDays: [] as number[], reminders: only('outside') };
+  const runs = (settings: Partial<Settings> = {}, rest: Partial<Data> = {}, forecast = sky, told?: string, now = at(8)) => noticesOf(data({ ...free, ...settings }, rest), now, forecast, told);
+  const [one, ...more] = runs();
+  assert.deepEqual([one.title, one.time * 1000, more.length], ['Good for a run at 16:00', at(15, 30), 0]);
+  assert.match(one.body, /dry, 9° and hardly any wind/);
+  assert.equal(noticesOf(data({ gymDays: [], reminders: undefined }), at(8), sky).some(({ kind }) => kind === 'outside'), false, 'off at first');
+  assert.equal(runs({}, {}, sky, '2026-12-25').length, 0, 'said already');
+  assert.equal(runs({ gymDays: [5] }).length, 0, 'gym day');
+  assert.equal(runs({}, { activity: [{ id: 'a', day: '2026-12-25', type: 'outdoor_run' }] as Data['activity'] }).length, 0, 'has run');
+  assert.equal(runs({}, {}, skyFrom(8, () => ({}))).length, 0, 'rain all day');
+  assert.equal(runs({}, {}, { ...sky, shift: 19_800_000 }).length, 0, 'the weather of another part of the world');
+  assert.equal(runs({}, {}, sky, undefined, at(15, 36))[0]?.title, 'Good for a run at 17:00');
+  assert.equal(runs({ reminders: { ...only('outside'), at: { outside: 16 * 60 } } })[0]?.title, 'Good for a run at 17:00', 'not before');
 });

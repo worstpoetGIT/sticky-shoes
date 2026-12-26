@@ -31,6 +31,12 @@ const subscribe = (tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);
 };
+export const onWeather = subscribe;
+/** Of the place that is shown. The clock in it is that of the place. */
+export const forecastNow = (): Forecast | undefined => {
+  const area = chosenArea();
+  return area && state.held[keyOf(area)]?.forecast;
+};
 export const useWeather = () => useSyncExternalStore(subscribe, () => state);
 export const chosenArea = (): Area | undefined => state.areas[state.chosen];
 export const nameOfArea = (area: Area, held = state.held) => ('here' in area ? (held.here?.weather.place ?? 'Here') : area.name);
@@ -76,7 +82,7 @@ async function nameOf({ lat, lon }: Spot) {
   return place?.city ?? place?.subregion ?? place?.region ?? 'Here';
 }
 
-async function get(address: string): Promise<unknown> {
+export async function get(address: string): Promise<unknown> {
   const stop = new AbortController();
   const late = setTimeout(() => stop.abort(), 8000);
   try {

@@ -178,6 +178,7 @@ function Pages() {
       else if (about === 'weigh') open('weight');
       else if (about === 'receipt') open('insights');
       else if (about === 'water') select(0);
+      else if (about === 'outside') select(TABS.findIndex((tab) => tab.name === 'Weather'));
       else open('food');
     };
     go();

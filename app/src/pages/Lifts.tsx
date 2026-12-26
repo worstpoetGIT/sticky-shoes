@@ -5,6 +5,7 @@ import { saveLifts, skipGym, useData } from '../data';
 import { aimOn, planOn, planText, progress } from '../gym';
 import { feel } from '../haptics';
 import { against, bestOf, doneBefore, findExercise, lastTime, setsOf, setText, volumeOf, type LiftSet } from '../lifts';
+import { LiftLine } from '../LiftLine';
 import { Moving } from '../Moving';
 import { Swipe } from '../Swipe';
 import { color } from '../theme';
@@ -99,6 +100,7 @@ export function Lifts({ day: given, open, close }: { day?: string; open: Open; c
           <Button strong title={editing ? 'Save this set' : `+ Add set ${own.length + 1}`} disabled={!Number(reps)} onPress={add} />
           {editing && <Button small title="Cancel" onPress={() => { setEditing(undefined); fill(own.at(-1)); }} />}
           {how && <Text style={[styles.how, { color: AGAINST[how][1] }]}>{AGAINST[how][0]}</Text>}
+          <LiftLine key={exercise} lifts={lifts.filter((one) => one.day <= day)} exercise={exercise} />
           {own.length > 0 && (
             <>
               <Section>{day === today ? 'SETS TODAY' : 'SETS ON THIS DAY'}</Section>

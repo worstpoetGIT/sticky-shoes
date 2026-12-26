@@ -11,11 +11,14 @@ const felt = ({ feels, temperature }: Moment) => feels ?? temperature;
 const windy = ({ wind }: Moment) => (wind < 12 ? 'hardly any wind' : wind < 25 ? 'a light wind' : wind < 40 ? 'windy' : 'very windy');
 const falling = ({ code, rain }: Moment) => (rain < 0.1 ? 'dry' : isSnow(code) ? 'snow' : rain < 0.5 ? 'only light rain' : 'rain');
 
+/** In half a sentence */
+export const howItIs = (moment: Moment) => `${falling(moment)}, ${degrees(moment.temperature)} and ${windy(moment)}`;
+
 /** The same as the line for it on the page, in a sentence */
 export function whenToGo(forecast: Forecast, way: Way = 'walk'): Advice {
   const { is, best, now, tomorrow, until } = outside(forecast, way);
   const over = way === 'walk' ? 'for a walk' : 'for a run';
-  const how = `${falling(best)}, ${degrees(best.temperature)} and ${windy(best)}`;
+  const how = howItIs(best);
   if (is === 'later') return { over, strong: `${tomorrow ? 'tomorrow' : 'better'} at ${at(best)},`, soft: how };
   if (is === 'no') return { over, strong: tomorrow ? 'not tomorrow,' : 'not today,', soft: `${now.why || 'too much rain'}. inside is fine too` };
   if (until) return { over, strong: 'good now,', soft: `${isStorm(until.code) ? 'a storm' : isSnow(until.code) ? 'snow' : until.rain >= 0.1 ? 'rain' : 'worse weather'} comes at ${at(until)}` };

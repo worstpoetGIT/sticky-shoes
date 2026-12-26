@@ -6,6 +6,7 @@ import { getData, onData, onWater, reload, todaysGoals } from './data';
 import { note, noted } from './db';
 import { log } from './log';
 import './notices';
+import { fillWeather } from './pastWeather';
 import { check, onDrink, take } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';
@@ -77,6 +78,7 @@ async function everything(why: string, what: What, long: boolean) {
     }
     if (told && part === 'all') note('for_watch', telling);
     await sync();
+    if (open()) void fillWeather();
     // The widget has a few seconds to draw a new drink while iOS still lets the app run
     if (!open() && what === 'server') await new Promise((done) => setTimeout(done, 6000));
     check();

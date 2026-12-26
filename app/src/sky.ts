@@ -45,6 +45,19 @@ export const addressFor = (lat: number, lon: number) =>
     forecast_minutely_15: '6',
   })}`;
 
+/** Days that are over, for the workouts in them. Written as 2026-12-24, in the time of Greenwich. */
+export const pastAddressFor = (lat: number, lon: number, from: string, to: string) =>
+  `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
+    latitude: String(coarse(lat)),
+    longitude: String(coarse(lon)),
+    hourly: 'temperature_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,is_day',
+    models: ASKED,
+    timeformat: 'unixtime',
+    timezone: 'GMT',
+    start_date: from,
+    end_date: to,
+  })}`;
+
 /** Air quality and pollen come from another desk of the same service */
 export const airAddressFor = (lat: number, lon: number) =>
   `https://air-quality-api.open-meteo.com/v1/air-quality?${new URLSearchParams({
