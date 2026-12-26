@@ -64,7 +64,7 @@ export function outside({ hours }: Forecast, way: Way): Outside {
   const soon = today.slice(1, 5).find((moment) => points(moment) >= now.points + 20 && points(moment) >= GOOD);
   if (soon && soon.time - first.time <= 4 * 3_600_000) return { ...about, best: soon, is: 'later', until: null };
   if (now.points >= GOOD || (best === first && now.points >= OKAY)) {
-    const until = today.find((moment) => moment !== first && points(moment) < OKAY) ?? null;
+    const until = today.find((moment) => moment !== first && moment.time > first.time && points(moment) < (now.points >= GOOD ? GOOD : OKAY)) ?? null;
     return { ...about, best: first, is: now.points >= GOOD ? 'now' : 'okay', until };
   }
   return { ...about, is: top >= OKAY ? 'later' : 'no', until: null };

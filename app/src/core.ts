@@ -195,6 +195,7 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   liveAllowed(): boolean;
   liveCommands(): Tap[];
   widgetShow(shown: string | null, took: string[], kinds: string[]): boolean;
+  widgetSky(shown: string | null): void;
   widgetDrawn(): number | null;
   widgetTaps(): { key: string; id: string; ml: number; time: number; gone: boolean }[];
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
@@ -256,6 +257,8 @@ export const onLiveTap = (tell: () => void) => native.addListener('live', tell);
 export const widgets = {
   /** `kinds`: the widgets to draw again */
   show: (shown: object | null, took: string[], kinds: string[]) => native.widgetShow(shown && JSON.stringify(shown), took, kinds),
+  /** Null: none. See air/widget.ts */
+  sky: (shown: string | null) => native.widgetSky(shown),
   /** ml on the water widget, null before it was ever drawn */
   drawn: () => native.widgetDrawn(),
   taps: () => native.widgetTaps(),

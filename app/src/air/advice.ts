@@ -2,7 +2,7 @@
 import { at, outside, type Way } from './outside.ts';
 import { isSnow, isStorm, type Forecast, type Moment } from './sky.ts';
 
-const degrees = (value: number) => `${Math.round(value)}°`.replace('-', '−');
+export const degrees = (value: number) => `${Math.round(value)}°`.replace('-', '−');
 
 /** `strong` is read first, `soft` says why */
 export type Advice = { over: string; strong: string; soft: string };
@@ -25,12 +25,18 @@ export function whenToGo(forecast: Forecast, way: Way = 'walk'): Advice {
   return is === 'now' ? { over, strong: now.points >= 85 ? 'very good now,' : 'good now,', soft: how } : { over, strong: 'okay now,', soft: `${how}. it does not get better today` };
 }
 
-export function whatToWear({ hours }: Forecast): Advice {
+/** For the coldest of the next eight hours, the most important first */
+export function clothes(hours: Moment[]) {
   const next = hours.slice(0, 8);
   const coldest = Math.min(...next.map(felt));
   const things = coldest < 0 ? ['warm coat', 'hat', 'gloves'] : coldest < 7 ? ['jacket', 'jumper', 'hat'] : coldest < 14 ? ['light jacket', 'long sleeves'] : coldest < 21 ? ['t-shirt', 'a layer to take off'] : ['t-shirt', 'shorts'];
   const wet = next.some(({ rain, chance }) => rain >= 0.1 || (chance ?? 0) >= 60);
   if (wet) things[0] = coldest < 0 ? 'warm coat' : 'rain jacket';
   if (next.some(({ uv }) => uv >= 3)) things.push('sun cream');
+  return { things, wet, coldest };
+}
+
+export function whatToWear({ hours }: Forecast): Advice {
+  const { things, wet, coldest } = clothes(hours);
   return { over: 'to wear', strong: `${things.join(', ')},`, soft: wet ? 'and shoes with grip' : `it feels like ${degrees(coldest)} at its coldest` };
 }

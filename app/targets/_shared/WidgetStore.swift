@@ -121,6 +121,37 @@ enum WidgetStore {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(tapped as CFString), nil, nil, true)
   }
 
+  // MARK: Weather
+
+  /// The weather of the place on the weather page, with a sentence for every hour, see src/air/widget.ts
+  struct Sky: Codable {
+    var place: String
+    var hours: [Hour]
+
+    struct Hour: Codable {
+      /// When it begins, in seconds since 1970
+      var time: Double
+      var now: String
+      var feels: String?
+      var sign: String
+      var what: String
+      var when: String
+      var wear: String
+      var run: String
+      var walk: String
+    }
+  }
+
+  static func save(sky text: String?) {
+    guard let file = folder?.appendingPathComponent("sky.json") else { return }
+    if let text { try? Data(text.utf8).write(to: file, options: .atomic) } else { try? FileManager.default.removeItem(at: file) }
+  }
+
+  static func sky() -> Sky? {
+    guard let file = folder?.appendingPathComponent("sky.json"), let data = try? Data(contentsOf: file) else { return nil }
+    return try? JSONDecoder().decode(Sky.self, from: data)
+  }
+
   // Whoever signs the app decides what the group is called, so the name is looked up in the signature.
   // App and widget both take the first one that works.
   private static let group: String? = {

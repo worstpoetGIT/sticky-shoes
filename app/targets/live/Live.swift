@@ -8,6 +8,7 @@ struct LiveBundle: WidgetBundle {
   var body: some Widget {
     TodayWidget()
     WaterWidget()
+    SkyWidget()
     LiveSession()
   }
 }

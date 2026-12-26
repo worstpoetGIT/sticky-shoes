@@ -425,3 +425,138 @@ struct WaterWidget: Widget {
       .contentMarginsDisabled()
   }
 }
+
+// MARK: Weather
+
+struct SkyMoment: TimelineEntry {
+  let date: Date
+  var place = ""
+  var hour: WidgetStore.Sky.Hour?
+}
+
+/// The app writes a sentence for every hour, and the widget turns the pages by itself
+struct Skies: TimelineProvider {
+  static let example = WidgetStore.Sky.Hour(
+    time: 0, now: "9°", feels: "6°", sign: "rain", what: "rain", when: "next 2 hrs", wear: "rain jacket, jumper, hat", run: "better at 14:00", walk: "better at 14:00")
+
+  private func moments(at now: Date) -> [SkyMoment] {
+    guard let sky = WidgetStore.sky() else { return [] }
+    return sky.hours.compactMap { hour in
+      let start = Date(timeIntervalSince1970: hour.time)
+      return start.addingTimeInterval(3600) > now ? SkyMoment(date: max(start, now), place: sky.place, hour: hour) : nil
+    }
+  }
+
+  func placeholder(in context: Context) -> SkyMoment { SkyMoment(date: Date(), place: "Dublin", hour: Skies.example) }
+
+  func getSnapshot(in context: Context, completion: @escaping (SkyMoment) -> Void) {
+    let now = Date()
+    completion(moments(at: now).first ?? (context.isPreview ? placeholder(in: context) : SkyMoment(date: now)))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<SkyMoment>) -> Void) {
+    let now = Date()
+    let all = moments(at: now)
+    // After the last hour there is nothing to say: old weather is worse than none
+    let end = all.last.map { $0.date.addingTimeInterval(3600) } ?? now
+    completion(Timeline(entries: all + [SkyMoment(date: end)], policy: .after(max(end, now.addingTimeInterval(3 * 3600)))))
+  }
+}
+
+/// One text: what matters is bright, the words around it are pale
+private struct SkyView: View {
+  @Environment(\.widgetFamily) private var family
+  let moment: SkyMoment
+  private static let ink = Color(web: 0xfcf6ed)
+
+  private func bright(_ words: String) -> Text { Text(verbatim: words).foregroundColor(SkyView.ink) }
+  private func pale(_ words: String) -> Text { Text(verbatim: words).foregroundColor(SkyView.ink.opacity(0.45)) }
+
+  @ViewBuilder private func weather(_ hour: WidgetStore.Sky.Hour, _ size: Double) -> some View {
+    bright(hour.now) + pale(" now")
+    pale("in ") + bright(moment.place)
+    if let feels = hour.feels { pale("feels ") + bright(feels) }
+    HStack(alignment: .center, spacing: 0.22 * size) {
+      Image("sky-\(hour.sign.replacingOccurrences(of: " ", with: "-"))")
+        .renderingMode(.template)
+        .resizable()
+        .foregroundColor(SkyView.ink)
+        .frame(width: 1.34 * size, height: 1.34 * size)
+        .padding(.vertical, -0.12 * size)
+        .accessibilityHidden(true)
+      bright(hour.what) + pale(" \(hour.when)")
+    }
+  }
+
+  private func small(_ hour: WidgetStore.Sky.Hour, _ size: Double) -> some View {
+    VStack(alignment: .leading, spacing: 0.06 * size) {
+      weather(hour, size)
+      pale("wear ") + bright(hour.wear)
+    }
+    .font(.system(size: size, weight: .semibold))
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func wide(_ hour: WidgetStore.Sky.Hour, _ size: Double) -> some View {
+    HStack(alignment: .top, spacing: 0.9 * size) {
+      VStack(alignment: .leading, spacing: 0.06 * size) { weather(hour, size) }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      VStack(alignment: .leading, spacing: 0.06 * size) {
+        pale("wear ") + bright(hour.wear)
+        pale("run ") + bright(hour.run)
+        pale("walk ") + bright(hour.walk)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .font(.system(size: size, weight: .semibold))
+  }
+
+  var body: some View {
+    if let hour = moment.hour {
+      GeometryReader { space in
+        let w = space.size.width
+        Group {
+          // As big as all of it still fits
+          if family == .systemMedium {
+            ViewThatFits(in: .vertical) {
+              wide(hour, 0.062 * w)
+              wide(hour, 0.057 * w)
+              wide(hour, 0.052 * w)
+              wide(hour, 0.047 * w)
+              wide(hour, 0.042 * w).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 0.055 * w)
+          } else {
+            ViewThatFits(in: .vertical) {
+              small(hour, 0.122 * w)
+              small(hour, 0.112 * w)
+              small(hour, 0.103 * w)
+              small(hour, 0.095 * w)
+              small(hour, 0.087 * w)
+              small(hour, 0.079 * w).minimumScaleFactor(0.7)
+            }
+            .padding(.leading, 0.115 * w)
+            .padding(.trailing, 0.07 * w)
+          }
+        }
+        .padding(.vertical, 0.09 * space.size.height)
+        .frame(width: w, height: space.size.height)
+      }
+      .accessibilityElement(children: .combine)
+    } else {
+      NoData()
+    }
+  }
+}
+
+struct SkyWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "weather", provider: Skies()) {
+      SkyView(moment: $0).behind { Color.black }.widgetURL(URL(string: "stickyshoes://weather"))
+    }
+    .configurationDisplayName("Weather")
+    .description("The weather, what to wear, and when to go out.")
+    .supportedFamilies([.systemSmall, .systemMedium])
+    .contentMarginsDisabled()
+  }
+}

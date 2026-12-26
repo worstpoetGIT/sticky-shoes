@@ -4,7 +4,9 @@ import { onWidgetDrink, widgets } from './core';
 import { getData, onData, saveDrinks } from './data';
 import { noted } from './db';
 import { log } from './log';
+import { widgetOf } from './air/widget';
 import { shownOf } from './shown';
+import { forecastNow, onWeather } from './weather';
 
 /** iOS draws a widget only some 40 to 70 times a day while the app is not open. A little less than the time between two syncs, so that each can show the rings. */
 const OFTEN = 19 * 60_000;
@@ -39,11 +41,29 @@ function show(took: string[] = []) {
   }
 }
 
+let lastSky: string | null | undefined;
+let skyAt = 0;
+let skyTimer: ReturnType<typeof setTimeout> | undefined;
+/** The weather has its own widget. It knows the next hours, so it is told less often than the water. */
+function showSky() {
+  const forecast = noted('email') ? forecastNow() : undefined;
+  const text = forecast ? JSON.stringify(widgetOf(forecast)) : null;
+  if (text === lastSky || (AppState.currentState === 'background' && Date.now() - skyAt < OFTEN)) return;
+  lastSky = text;
+  skyAt = Date.now();
+  widgets.sky(text);
+}
+onWeather(() => {
+  clearTimeout(skyTimer);
+  skyTimer = setTimeout(showSky, 200);
+});
+
 /** Once more, also when nothing changed: iOS may have skipped drawing what came while the app was closed */
 function redraw() {
   lastWater = lastRest = '';
   restAt = 0;
   show();
+  showSky();
 }
 
 /** iOS may put off drawing the widget, or leave it out, while the app is closed: then it is asked again */
@@ -84,3 +104,4 @@ onData(() => {
 AppState.addEventListener('change', (now) => void (now !== 'active' && redraw()));
 take();
 show();
+showSky();

@@ -66,6 +66,10 @@ public class StickyCoreModule: Module {
       for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
       return WidgetStore.folder != nil
     }
+    Function("widgetSky") { (text: String?) in
+      WidgetStore.save(sky: text)
+      WidgetCenter.shared.reloadTimelines(ofKind: "weather")
+    }
     Function("widgetDrawn") { () -> Int? in WidgetStore.drawn }
     Function("widgetTaps") { () -> [[String: Any]] in
       WidgetStore.taps().map { ["key": $0.key, "id": $0.drink.id, "ml": $0.drink.ml, "time": $0.drink.time, "gone": $0.gone] }

@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { AppState, BackHandler, Keyboard, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Keyboard, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -183,6 +183,15 @@ function Pages() {
     };
     go();
     const listening = onNotice(go);
+    return () => listening.remove();
+  }, [signedIn, setUp]);
+
+  // The weather widget was tapped
+  useEffect(() => {
+    if (!signedIn || setUp !== 'yes') return;
+    const go = (url?: string | null) => url?.includes('://weather') && select(TABS.findIndex((tab) => tab.name === 'Weather'));
+    Linking.getInitialURL().then((url) => void go(url), () => {});
+    const listening = Linking.addEventListener('url', ({ url }) => void go(url));
     return () => listening.remove();
   }, [signedIn, setUp]);
 

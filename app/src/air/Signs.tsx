@@ -2,18 +2,10 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { INK } from './ink';
+import type { Sign } from './sign';
 import { PATHS, type Line } from './signPaths';
-import { isSnow, isStorm, type Moment, type Page } from './sky';
+import type { Page } from './sky';
 
-export type Sign = 'sun' | 'moon' | 'some' | 'some night' | 'cloud' | 'shower' | 'shower night' | 'rain' | 'snow' | 'storm' | 'fog' | 'wind' | 'warm';
-
-export function signOf({ code, dark }: Pick<Moment, 'code' | 'dark'>): Sign {
-  if (code <= 1) return dark ? 'moon' : 'sun';
-  if (code === 2) return dark ? 'some night' : 'some';
-  if (code === 45 || code === 48) return 'fog';
-  if (code >= 80 && code <= 82) return dark ? 'shower night' : 'shower';
-  return isStorm(code) ? 'storm' : isSnow(code) ? 'snow' : code === 3 ? 'cloud' : 'rain';
-}
 export const SIGN_OF: Record<Page, Sign> = { Temperature: 'warm', Precipitation: 'rain', Sun: 'sun', Clouds: 'cloud', Air: 'wind', Moon: 'moon' };
 
 type Move = 'turn' | 'fall' | 'later' | 'glow' | 'blow' | 'against' | 'flash' | 'strike';
