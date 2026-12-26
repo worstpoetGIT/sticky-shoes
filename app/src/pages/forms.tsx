@@ -146,7 +146,12 @@ export function TargetWeight({ settings, change }: Edit) {
           </>
         )}
       </Grid>
-      {plan && typeof plan !== 'string' && <Note>What you burn is what you usually do on such a day, by your watch. You need not do more than that.</Note>}
+      {plan && typeof plan !== 'string' && (
+        <Note>
+          At rest by the formula of Mifflin and St Jeor for your age, height and weight, and moving as your watch measured it in the last four weeks.
+          {plan.gym ? ' A watch counts moving too high, so only half of what a gym day burns more is there to be eaten.' : settings.gymDays.length ? ' Your gym days count like the others until three whole ones are measured.' : ''}
+        </Note>
+      )}
       {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan)}</Note>}
     </>
   );

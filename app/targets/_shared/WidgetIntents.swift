@@ -29,3 +29,13 @@ struct UndoWater: AppIntent {
     return .result()
   }
 }
+
+/// The rings in the corner of the lock screen. Both the app and the widgets have to know it, or iOS does not open the app.
+@available(iOS 18.0, *)
+struct OpenStickyShoes: AppIntent {
+  static var title: LocalizedStringResource = "Open Sticky Shoes"
+  static var isDiscoverable: Bool = false
+  static var openAppWhenRun: Bool = true
+
+  func perform() async throws -> some IntentResult { .result() }
+}

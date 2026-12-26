@@ -13,14 +13,14 @@ export const PERMISSIONS = [
   {
     id: 'gps',
     name: 'Location',
-    why: 'Shows you on the map, measures how far you go while a session runs, and gets the weather for your watch when you turn that on.',
+    why: 'Shows you on the map, measures how far you go while a session runs, and gets the weather for the place where you are.',
     look: async () => read(await Location.getForegroundPermissionsAsync()),
     ask: async () => read(await Location.requestForegroundPermissionsAsync()),
   },
   {
     id: 'steps',
     name: 'Motion and fitness',
-    why: 'Counts your steps during a session.',
+    why: 'Counts your steps: all day long without a watch, and with one only during a session on the phone.',
     look: async () => read(await Pedometer.getPermissionsAsync()),
     ask: async () => read(await Pedometer.requestPermissionsAsync()),
   },

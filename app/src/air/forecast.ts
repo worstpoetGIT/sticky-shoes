@@ -79,12 +79,17 @@ export function forecastFrom(answer: unknown, air: unknown, place: string, spot:
     });
   }
 
+  /** A day is at least as wet as its wettest hour */
+  const wettest = (chances: (number | null)[]) => chances.reduce((most, one) => (one === null || (most !== null && most >= one) ? most : one), null);
+
   const days: Moment[] = [];
   for (const { index, from, to } of nights) {
     const code = maybe(daily, 'weather_code', index);
     const { high, low, day: _, ...rest } = about(from + 43_200);
     if (code === null || high === null || low === null) break;
     const value = (name: string) => maybe(daily, name, index);
+    // Of today only what is still to come: that it rained in the morning is no chance any more
+    const left = hours.filter((hour) => hour.time >= local(from) && hour.time < local(to)).map((hour) => hour.chance);
     days.push({
       ...rest,
       time: local(from + 43_200),
@@ -97,7 +102,7 @@ export function forecastFrom(answer: unknown, air: unknown, place: string, spot:
       humidity: value('relative_humidity_2m_mean'),
       dew: value('dew_point_2m_mean'),
       rain: value('precipitation_sum') ?? 0,
-      chance: value('precipitation_probability_max'),
+      chance: wettest(days.length || !left.length ? [value('precipitation_probability_max'), ...left] : left),
       cover: value('cloud_cover_mean') ?? 0,
       uv: Math.max(0, value('uv_index_max') ?? 0),
       wind: value('wind_speed_10m_max') ?? 0,
@@ -129,5 +134,5 @@ export function forecastFrom(answer: unknown, air: unknown, place: string, spot:
   return { shift: local(current.time) - start, place, hours, days, soon: known ? soon : Array(5).fill(hours[0].rain) };
 }
 
-/** Whether hours of it have passed, so that "now" would be wrong */
-export const isOld = (at: number, now: number) => now - at > 30 * 60_000 || Math.floor(at / HOUR) !== Math.floor(now / HOUR);
+/** The page looks every five minutes, and then there has to be something new. A little less, or it would be every ten. */
+export const isOld = (at: number, now: number) => now - at > 4.5 * 60_000 || Math.floor(at / HOUR) !== Math.floor(now / HOUR);

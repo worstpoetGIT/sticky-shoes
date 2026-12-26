@@ -1,4 +1,6 @@
 // The Rust core, see core/src/ffi.rs
+import type { AppleTold } from './air/apple';
+import type { Walked } from './phoneDay';
 import type { Lead } from './lead';
 import { NativeModule, requireNativeModule, requireNativeView } from 'expo';
 import type { ViewProps } from 'react-native';
@@ -189,6 +191,8 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   keepScreenOn(on: boolean): Promise<void>;
   wakeIn(watch: string, seconds: number): Promise<void>;
   cancelWake(): Promise<void>;
+  refreshIn(seconds: number): Promise<void>;
+  stepsCounted(from: number, to: number): Promise<{ steps: number; metres: number; minutes: Walked[] }>;
   liveStart(name: string, symbol: string, card: Card): Promise<void>;
   liveUpdate(card: Card): Promise<void>;
   liveEnd(): Promise<void>;
@@ -198,6 +202,7 @@ declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) =
   widgetSky(shown: string | null): void;
   widgetDrawn(): number | null;
   widgetTaps(): { key: string; id: string; ml: number; time: number; gone: boolean }[];
+  appleWeather(lat: number, lon: number): Promise<string>;
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
   musicNow(): Promise<Playing>;
   musicPress(button: string): Promise<string>;
@@ -225,6 +230,10 @@ export const keepScreenOn = (on: boolean) => native.keepScreenOn(on);
 /** iOS wakes the app when it reaches the watch, but not before this many seconds. See Alarm.swift. */
 export const wakeIn = (watch: string, seconds: number) => native.wakeIn(watch, seconds);
 export const cancelWake = () => native.cancelWake();
+/** Without a watch: some time after this many seconds, when the phone thinks it is a good moment */
+export const refreshIn = (seconds: number) => native.refreshIn(seconds);
+/** What the phone itself counted, in seconds since 1970. See Steps.swift. */
+export const stepsCounted = (from: number, to: number) => native.stepsCounted(from, to);
 export const onWake = (tell: (why: string) => void) => native.addListener('wake', ({ why }) => tell(why));
 
 function ask<T>(request: object): T {
@@ -265,6 +274,8 @@ export const widgets = {
 };
 export const onWidgetDrink = (tell: () => void) => native.addListener('drink', tell);
 
+/** See AppleWeather.swift and air/apple.ts. Fails when the signature of the app does not allow it. */
+export const appleWeather = async (lat: number, lon: number): Promise<AppleTold> => JSON.parse(await native.appleWeather(lat, lon));
 export const findAddresses = (typed: string, near: [number, number] | null) => native.findPlaces(typed, near);
 
 /** What plays on the iPhone, see Music.swift */

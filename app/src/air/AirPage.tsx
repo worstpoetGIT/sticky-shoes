@@ -102,6 +102,9 @@ function Soon({ soon }: { soon: number[] }) {
   );
 }
 
+/** Under every hour and every day: how likely rain is. Nothing when it is not. */
+const likely = ({ chance }: Moment) => ((chance ?? 0) >= 5 ? `${chance}%` : ' ');
+
 const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment, 'code' | 'dark'>; children: ReactNode }) => (
   <View style={styles.column}>
     <Text style={styles.small}>{name}</Text>
@@ -110,7 +113,7 @@ const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment,
   </View>
 );
 
-function Now({ forecast, on }: { forecast: Forecast; on: boolean }) {
+function Now({ forecast, on, met }: { forecast: Forecast; on: boolean; met?: MetLine }) {
   const [span, setSpan] = useState(1);
   const { width, height } = useWindowDimensions();
   return (
@@ -122,12 +125,16 @@ function Now({ forecast, on }: { forecast: Forecast; on: boolean }) {
             <View style={styles.columns}>
               {span === 1
                 ? forecast.hours.filter((_, index) => index % 4 === 0).slice(0, 6).map((hour, index) => (
-                    <Column key={hour.time} name={index ? `${hourOf(hour.time)}:00` : 'now'} moment={hour}><Text style={styles.degrees}>{degrees(hour.temperature)}</Text></Column>
+                    <Column key={hour.time} name={index ? `${hourOf(hour.time)}:00` : 'now'} moment={hour}>
+                      <Text style={styles.degrees}>{degrees(hour.temperature)}</Text>
+                      <Text style={styles.small}>{likely(hour)}</Text>
+                    </Column>
                   ))
                 : forecast.days.slice(0, 7).map((day, index) => (
                     <Column key={day.time} name={index ? DAYS[new Date(day.time).getDay()].slice(0, 3) : 'today'} moment={{ code: day.code, dark: false }}>
                       <Text style={styles.degrees}>{degrees(day.high)}</Text>
                       <Text style={[styles.degrees, styles.lows]}>{degrees(day.low)}</Text>
+                      <Text style={styles.small}>{likely(day)}</Text>
                     </Column>
                   ))}
             </View>
@@ -135,6 +142,15 @@ function Now({ forecast, on }: { forecast: Forecast; on: boolean }) {
         </View>
       </View>
       <View style={styles.ways}>
+        {met && (
+          <Pressable accessibilityRole="button" onPressIn={feel.tick} onPress={met.onPress} style={styles.row}>
+            <Text style={[styles.rowText, { color: SOFT }]}>met éireann</Text>
+            <View style={styles.warning}>
+              {met.tint && <View style={[styles.dot, { backgroundColor: met.tint }]} />}
+              <Text style={[styles.rowText, styles.value, { color: INK }]} numberOfLines={1}>{met.text} ›</Text>
+            </View>
+          </Pressable>
+        )}
         {(['walk', 'run'] as const).map((way) => {
           const own = outside(forecast, way);
           return (
@@ -219,7 +235,18 @@ export function AirPage({ forecast, message, on = true, ...rest }: Around & {
   );
 }
 
-type Around = { places: string[]; place: number; onPlace: (index: number) => void; onAdd: () => void; below: number };
+/** The line of Met Éireann. `tint`: the colour of a warning. */
+export type MetLine = { text: string; tint?: string; onPress: () => void };
+type Around = {
+  places: string[];
+  place: number;
+  onPlace: (index: number) => void;
+  onAdd: () => void;
+  below: number;
+  met?: MetLine;
+  /** Whose weather it is, which all of them ask for */
+  credit?: { text: string; onPress: () => void };
+};
 
 const Places = ({ places, place, onPlace, onAdd }: Around) => (
   <View style={styles.places}>
@@ -230,7 +257,7 @@ const Places = ({ places, place, onPlace, onAdd }: Around) => (
 );
 
 function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on: boolean }) {
-  const { below } = around;
+  const { below, met, credit } = around;
   const { top } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [tab, setTab] = useState(0);
@@ -243,7 +270,7 @@ function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on:
   const [, figure = '–', unit = ''] = /^(-?[\d.]+)\s*(.*)$/.exec(stat.say(moment, week && tab > 0)) ?? [];
   const when = week ? dayOf(moment.time, at) : at ? `${hourOf(moment.time)}:00` : 'now';
   const [today] = forecast.days;
-  const under = tab ? `${stat.name.toLowerCase()}, ${when}` : `today ${degrees(today.low)} – ${degrees(today.high)}`;
+  const under = tab ? `${stat.name.toLowerCase()}, ${when}` : `today ${degrees(today.low)} – ${degrees(today.high)}${today.chance === null ? '' : `, rain ${today.chance}%`}`;
   const more = tab ? '' : `${skyWord(moment.code).toLowerCase()}${moment.feels === null ? '' : `, feels like ${degrees(moment.feels)}`}`;
   const degree = unit === '°C';
   const size = Math.min(172, height / 4.9, (width - 134) / wideOf(figure));
@@ -297,10 +324,11 @@ function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on:
         {tab ? (
           <About page={tab - 1} moments={moments} week={week} onWeek={(next) => { setWeek(next); setAt(0); }} at={Math.min(at, moments.length - 1)} onMove={setAt} picked={picked} onPick={setPicked} />
         ) : (
-          <Now forecast={forecast} on={on} />
+          <Now forecast={forecast} on={on} met={met} />
         )}
       </Animated.View>
       <View style={styles.tabs}><Words names={TABS} chosen={tab} onChoose={go} spread /></View>
+      {credit && <Text style={styles.credit} onPress={credit.onPress} suppressHighlighting>{credit.text}</Text>}
     </View>
   );
 }
@@ -318,8 +346,8 @@ const styles = StyleSheet.create({
   unit: { color: INK, marginLeft: 5, fontSize: 15, fontWeight: '600' },
   below: { flex: 1 },
   line: { color: INK, fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  block: { marginTop: 30, gap: 16 },
-  spans: { height: 92 },
+  block: { marginTop: 24, gap: 14 },
+  spans: { height: 106 },
   columns: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -4 },
   column: { alignItems: 'center', gap: 2, minWidth: 38 },
   small: { color: SOFT, fontSize: 11.5, fontWeight: '500' },
@@ -338,6 +366,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 29 },
   rowText: { fontSize: 16, fontWeight: '600' },
   value: { fontVariant: ['tabular-nums'] },
+  warning: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
+  dot: { width: 9, height: 9, borderRadius: 4.5 },
+  credit: { color: FAINT, fontSize: 10, textAlign: 'center', marginTop: 4 },
   spanWords: { marginTop: 8 },
-  tabs: { marginTop: 22, marginBottom: 6 },
+  tabs: { marginTop: 18, marginBottom: 4 },
 });

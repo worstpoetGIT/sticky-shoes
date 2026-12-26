@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, Platform, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { exportText } from '../data';
+import { exportText, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
+import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
+import { readPhone } from '../phone';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
 import { Grid, Head, Section, Status, Tile } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
-import { chosenArea, nameOfArea, useWeather } from '../weather';
 import { useYumYum } from '../yumyum';
 import { useNoticesAllowed } from './Reminders';
+import { WeatherFrom } from './WeatherFrom';
 import type { Open } from '../../App';
 
 const fail = (error: unknown) => {
@@ -24,13 +26,22 @@ export function Settings({ open }: { open: Open }) {
   const yum = useYumYum();
   const watch = useWatch();
   const { alert } = watch;
-  useWeather();
-  const area = chosenArea();
   const { allowed: notified } = useNoticesAllowed();
   const [added, setAdded] = useState(false);
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
   const [hears, setHears] = useState(music.allowed);
+  const watched = !watchless(useData().settings);
+  const [counts, setCounts] = useState<Allowed>();
+  const steps = PERMISSIONS.find(({ id }) => id === 'steps')!;
+  useEffect(() => void steps.look().then(setCounts, () => {}), []);
+  const allowSteps = () => {
+    if (counts === 'no') return openPhoneSettings();
+    void steps.ask().then((state) => {
+      setCounts(state);
+      void readPhone('now');
+    }, fail);
+  };
 
   // iOS asks only once
   const allowMusic = (yes: boolean) => {
@@ -73,16 +84,22 @@ export function Settings({ open }: { open: Open }) {
     <>
       <Head title="Settings" />
       <Section>WATCH</Section>
+      {!watched ? (
+        <Grid>
+          {Platform.OS === 'ios' && <Tile title="Huawei watch" value="None. Tap to add one" onPress={() => saveSettings({ watch: undefined })} />}
+          <Tile title="Steps" value={counts === 'yes' ? 'Counted by this phone' : counts ? 'Not allowed. Tap to change it' : ''} onPress={counts === 'yes' ? undefined : allowSteps} />
+        </Grid>
+      ) : (
+      <>
       <Grid>
         <Tile title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
         <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
-        <Tile title="Weather" value={area ? nameOfArea(area) : 'Off'} onPress={() => open('weather')} />
         <Tile title="Find watch or phone" onPress={() => open('find')} />
         <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
-        <Tile title="Stress" value={watch.rest.on ? 'On' : 'Off'} onPress={() => open('stress')} />
         <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
         <Tile title="Apple Music on the watch" value={hears ? 'Allowed' : 'Allow'} onPress={hears ? undefined : () => void music.allow().then(allowMusic, fail)} />
         <Tile title="Watch and Huawei account ID" value={added ? 'Added' : 'Add'} onPress={() => open('watch')} />
+        {!added && <Tile title="I have no watch" value="Count with this phone" onPress={() => saveSettings({ watch: 'none' })} />}
       </Grid>
       <Section>MESSAGES ON YOUR WATCH</Section>
       {(alert.going || alert.message !== '') && <Status failed={alert.failed && !alert.going}>{alert.going ? watch.message : alert.message}</Status>}
@@ -93,6 +110,9 @@ export function Settings({ open }: { open: Open }) {
           onPress={watch.phase === 'off' ? () => setAlert(alert.on === false) : undefined}
         />
       </Grid>
+      </>
+      )}
+      <WeatherFrom />
       <Section>MAPS</Section>
       <Grid>
         <Tile title="Offline maps" value="Any place in the world" onPress={() => open('maps')} />

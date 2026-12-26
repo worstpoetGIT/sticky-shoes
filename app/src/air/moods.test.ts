@@ -52,3 +52,11 @@ test('by what it feels like', () => {
   assert.deepEqual([-1, 0, 8, 15, 22, 28].map((feels) => warmthOf(moment({ feels }))), ['freezing', 'cold', 'cool', 'mild', 'warm', 'hot']);
   assert.equal(warmthOf(moment({ feels: null, temperature: 30 })), 'hot');
 });
+
+test('nobody is sent for a run in the cold', () => {
+  for (const feels of [-8, -2, 0])
+    for (const { over, strong, soft } of sentences(forecast({ feels, temperature: feels + 3 }))) {
+      if (over === 'for a walk' || over === 'for a run') assert.match(strong, /^(okay now|not today),$/);
+      else assert.doesNotMatch(`${strong} ${soft}`, /\b(run now|go for a walk|walk an extra|walk somewhere)\b/);
+    }
+});

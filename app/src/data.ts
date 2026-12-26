@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import {
   average, calorieScale, climbOf, dayId, dayStart, during, goalsFor, guessCalories, hasGoals, mergeMinutes, newest, summary, vitals,
   type Minute, type Profile, type RingGoals, type Span,
@@ -8,6 +9,7 @@ import { restOf } from './burn';
 import type { Had } from './air/past';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
+import type { phoneDay } from './phoneDay';
 import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { dropHere, has, idsHere, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
@@ -80,6 +82,8 @@ export type Activity = {
   watched?: true;
 };
 export type Settings = {
+  /** Without one the phone counts, see phone.ts. Not there: a Huawei watch. */
+  watch?: 'none';
   goals: { normal: RingGoals; gym: RingGoals };
   gymDays: number[];
   /** Gym days on which it was "not today": they count as normal days */
@@ -248,6 +252,10 @@ export function stepsAround({ type, day, time, end, steps }: Activity): number |
   return Math.round(during(minutesOf(day), dayStart(day).getTime() / 1000, [[time / 1000, end / 1000]]).steps) || null;
 }
 
+/** On Android our app knows no watch yet */
+export const watchless = (settings: Settings) => Platform.OS !== 'ios' || settings.watch === 'none';
+export const hasWatch = () => !watchless(data.settings);
+
 export function saveSettings(change: Partial<Settings>) {
   const settings = { ...data.settings, ...change };
   write('settings', 'all', JSON.stringify(settings));
@@ -321,6 +329,20 @@ export function saveDay(
   const kept = data.days[day]?.corrected && byHand(data.days[day]);
   write('minutes', day, JSON.stringify(minutes));
   write('day', day, JSON.stringify({ ...counted, ...vitals(minutes), calories, ...(totals && newest(totals, counted)), goals, full, ...(stress && { stress }), ...(moods && { moods }), ...kept } satisfies Day));
+  reload();
+  changed();
+}
+
+/** A day of someone without a watch, see phoneDay.ts. `counted`: the steps and metres of the whole day. */
+export function savePhoneDay(day: string, { minutes, calories, exercise, stand }: ReturnType<typeof phoneDay>, counted: { steps: number; metres: number } | null, full: boolean) {
+  const old = data.days[day];
+  const goals = old?.goals && hasGoals(old.goals) ? old.goals : goalsFor(day, data.settings);
+  const next = { steps: counted?.steps ?? null, distance: counted ? Math.round(counted.metres) : null, calories, exercise, stand, goals, full, ...(old?.corrected && byHand(old)) } satisfies Day;
+  const told = JSON.stringify(next);
+  // Every few minutes, and mostly nothing is new
+  if (readOne('day', day) === told) return;
+  write('minutes', day, JSON.stringify(minutes));
+  write('day', day, told);
   reload();
   changed();
 }

@@ -1,6 +1,6 @@
 // What the weather means for someone who wants to go out: one sentence. Only from the forecast, nothing made up.
 import { at, outside, type Way } from './outside.ts';
-import { isSnow, isStorm, type Forecast, type Moment } from './sky.ts';
+import { falls, isSnow, isStorm, LIKELY, UNLIKELY, type Forecast, type Moment } from './sky.ts';
 
 export const degrees = (value: number) => `${Math.round(value)}°`.replace('-', '−');
 
@@ -9,7 +9,7 @@ export type Advice = { over: string; strong: string; soft: string };
 
 const felt = ({ feels, temperature }: Moment) => feels ?? temperature;
 const windy = ({ wind }: Moment) => (wind < 12 ? 'hardly any wind' : wind < 25 ? 'a light wind' : wind < 40 ? 'windy' : 'very windy');
-const falling = ({ code, rain }: Moment) => (rain < 0.1 ? 'dry' : isSnow(code) ? 'snow' : rain < 0.5 ? 'only light rain' : 'rain');
+const falling = ({ code, rain, chance }: Moment) => (rain < 0.1 ? ((chance ?? 0) < UNLIKELY ? 'dry' : (chance ?? 0) < LIKELY ? `rain only ${chance} % likely` : `rain ${chance} % likely`) : isSnow(code) ? 'snow' : rain < 0.5 ? 'only light rain' : 'rain');
 
 /** In half a sentence */
 export const howItIs = (moment: Moment) => `${falling(moment)}, ${degrees(moment.temperature)} and ${windy(moment)}`;
@@ -21,7 +21,7 @@ export function whenToGo(forecast: Forecast, way: Way = 'walk'): Advice {
   const how = howItIs(best);
   if (is === 'later') return { over, strong: `${tomorrow ? 'tomorrow' : 'better'} at ${at(best)},`, soft: how };
   if (is === 'no') return { over, strong: tomorrow ? 'not tomorrow,' : 'not today,', soft: `${now.why || 'too much rain'}. inside is fine too` };
-  if (until) return { over, strong: 'good now,', soft: `${isStorm(until.code) ? 'a storm' : isSnow(until.code) ? 'snow' : until.rain >= 0.1 ? 'rain' : 'worse weather'} comes at ${at(until)}` };
+  if (until) return { over, strong: 'good now,', soft: `${isStorm(until.code) ? 'a storm' : isSnow(until.code) ? 'snow' : falls(until) ? 'rain' : 'worse weather'} comes at ${at(until)}` };
   return is === 'now' ? { over, strong: now.points >= 85 ? 'very good now,' : 'good now,', soft: how } : { over, strong: 'okay now,', soft: `${how}. it does not get better today` };
 }
 
@@ -30,7 +30,7 @@ export function clothes(hours: Moment[]) {
   const next = hours.slice(0, 8);
   const coldest = Math.min(...next.map(felt));
   const things = coldest < 0 ? ['warm coat', 'hat', 'gloves'] : coldest < 7 ? ['jacket', 'jumper', 'hat'] : coldest < 14 ? ['light jacket', 'long sleeves'] : coldest < 21 ? ['t-shirt', 'a layer to take off'] : ['t-shirt', 'shorts'];
-  const wet = next.some(({ rain, chance }) => rain >= 0.1 || (chance ?? 0) >= 60);
+  const wet = next.some(falls);
   if (wet) things[0] = coldest < 0 ? 'warm coat' : 'rain jacket';
   if (next.some(({ uv }) => uv >= 3)) things.push('sun cream');
   return { things, wet, coldest };

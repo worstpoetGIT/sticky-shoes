@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { AppState, Keyboard, StyleSheet } from 'react-native';
-import { saveSettings, useData, type Settings } from '../data';
+import { AppState, Keyboard, Platform, StyleSheet } from 'react-native';
+import { saveSettings, useData, watchless, type Settings } from '../data';
 import { feel } from '../haptics';
 import type { Shape } from '../icons';
 import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
+import { readPhone } from '../phone';
 import { sync } from '../server';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Button, Card, CardTitle, Grid, Head, Label, Note, Section } from '../ui';
+import { Button, Card, CardTitle, Choice, Grid, Head, Label, Note, Section } from '../ui';
 import { AboutYou, BottleSize, EveryDay, GymDays, Rings, TargetWeight, type Edit } from './forms';
 
 const SIGNS: Record<(typeof PERMISSIONS)[number]['id'], { shape: Shape; tint: string }> = {
@@ -43,7 +44,20 @@ function Permissions() {
   );
 }
 
+const WATCHES = ['No watch', 'Huawei watch'] as const;
+const YourWatch = ({ settings, change }: Edit) => (
+  <>
+    <Choice options={WATCHES} chosen={WATCHES[settings.watch === 'none' ? 0 : 1]} onChoose={(one) => change({ watch: one === 'No watch' ? 'none' : undefined })} />
+    <Note>
+      {settings.watch === 'none'
+        ? 'Your phone counts your steps, so carry it with you. Workouts, food, water, the gym, weather and maps work the same. Sleep, heart rate and stress need a watch.'
+        : 'Made for the Huawei Watch Fit 4. You connect it in Settings, after this.'}
+    </Note>
+  </>
+);
+
 const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
+  ...(Platform.OS === 'ios' ? [{ title: 'Your watch', about: 'Sticky Shoes works with a watch and without one. You can change it later.', Fields: YourWatch }] : []),
   { title: 'Permissions', about: 'What Sticky Shoes may use on your phone. You can say no, and change it later.', Fields: Permissions },
   { title: 'About you', about: 'To work out what your body burns.', Fields: AboutYou },
   { title: 'Target weight', about: 'Your weight goal, and in how many months. It gives the calories to eat each day. Leave it at 0 for none.', Fields: TargetWeight },
@@ -70,12 +84,13 @@ const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
       </EveryDay>
     ),
   },
-  { title: 'Sleep and food', about: 'Hours of sleep and calories to eat. Leave food at 0 to follow your target weight.', Fields: (edit) => <EveryDay {...edit} only={['sleep', 'food']} /> },
+  { title: 'Sleep and food', about: 'Hours of sleep and calories to eat. Leave food at 0 to follow your target weight.', Fields: (edit) => <EveryDay {...edit} only={watchless(edit.settings) ? ['food'] : ['sleep', 'food']} /> },
 ];
 
 /** After the first sign-in: the permissions, then every kind of goal. Saved at the end, all at once. */
 export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: ComponentType<{ children: ReactNode }> }) {
-  const [settings, setSettings] = useState<Settings>(useData().settings);
+  // Most people have none. Whoever has one says so on the first page.
+  const [settings, setSettings] = useState<Settings>({ watch: 'none', ...useData().settings });
   const latest = useRef(settings);
   latest.current = settings;
   const [step, setStep] = useState(0);
@@ -107,6 +122,7 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
   const next = () => {
     if (!last) return setStep(step + 1);
     saveSettings(latest.current);
+    void readPhone('now');
     feel.done();
   };
   return (
@@ -118,7 +134,7 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
       <Fields settings={settings} change={change} />
       <Button strong title={last ? 'Start' : 'Next'} onPress={() => go(next)} />
       {step > 0 && <Button title="Back" onPress={() => go(() => setStep(step - 1))} />}
-      <Note>{last ? 'You can change all of this in Goals, Food and Settings. A Huawei watch is added in Settings.' : 'You can change all of this later in Goals, Food and Settings.'}</Note>
+      <Note>{last ? 'You can change all of this in Goals, Food and Settings. A Huawei watch is connected in Settings.' : 'You can change all of this later in Goals, Food and Settings.'}</Note>
     </Frame>
   );
 }

@@ -12,7 +12,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "21",
+      "buildNumber": "22",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -28,7 +28,7 @@
         ],
         "NSSupportsLiveActivities": true,
         "NSAppleMusicUsageDescription": "Lets the music page of your watch show and control what plays in Apple Music.",
-        "NSMotionUsageDescription": "Sticky Shoes counts your steps during a session."
+        "NSMotionUsageDescription": "Sticky Shoes counts your steps: all day long without a watch, and with one during a session on the phone."
       }
     },
     "plugins": [

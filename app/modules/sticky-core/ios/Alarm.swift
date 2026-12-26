@@ -46,6 +46,13 @@ final class Alarm: NSObject, CBCentralManagerDelegate {
     connect()
   }
 
+  /// Without a watch there is only the moment that iOS picks
+  func refresh(seconds: Double) {
+    let request = BGAppRefreshTaskRequest(identifier: Alarm.refresh)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: seconds)
+    try? BGTaskScheduler.shared.submit(request)
+  }
+
   func cancel() {
     UserDefaults.standard.removeObject(forKey: Alarm.watchKey)
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Alarm.refresh)

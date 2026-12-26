@@ -85,7 +85,7 @@ export function Weight({ open, close }: { open: Open; close: () => void }) {
             : burn.is === 'unknown'
               ? 'Fill in About you in Goals first.'
               : burn.ready
-                ? 'Our app measures what your body really burns: what you ate, against how your weight changed. That takes three weeks. A day counts when all your food is logged and you wore the watch.'
+                ? 'Our app measures what your body really burns: what you ate, against how your weight changed. That takes three weeks. A day counts when all your food is logged and your steps were counted.'
                 : 'Your weight jumps too much from day to day to be sure. Weigh yourself every morning for a few more days.'}
       </Note>
       {days.length > 0 && (

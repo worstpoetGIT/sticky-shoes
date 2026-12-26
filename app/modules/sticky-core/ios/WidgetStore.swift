@@ -132,6 +132,10 @@ enum WidgetStore {
       /// When it begins, in seconds since 1970
       var time: Double
       var now: String
+      /// The same as a number, and the lowest and highest of the day
+      var degrees: Double?
+      var low: Double?
+      var high: Double?
       var feels: String?
       var sign: String
       var what: String

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { span } from '../activities';
 import { dayStart } from '../calc';
-import { useData, type Data } from '../data';
+import { useData, type Data, hasWatch } from '../data';
 import { insightOf, newestOf, rangeOf, WRAP_FROM, WRAP_UNTIL, wrapNow, yearsOf, type Part, type Range, type Shown } from '../insights';
 import { HEADING } from '../letters';
 import { setText } from '../lifts';
@@ -88,7 +88,7 @@ function Period({ data, part, range, onMove }: { data: Data; part: Part; range: 
         {records.map((set) => <Fact key={set.exercise} name={`New best: ${set.exercise}`} tint={color.violet} value={setText(set)} />)}
       </Grid>
       <Note>
-        {found.known} {found.known === 1 ? 'day' : 'days'} from your watch. The numbers are of a day, on average, over the days that are known. Workouts, training and lifted are all of it together.
+        {found.known} {found.known === 1 ? 'day' : 'days'} from your {hasWatch() ? 'watch' : 'phone'}. The numbers are of a day, on average, over the days that are known. Workouts, training and lifted are all of it together.
         {headline === '' ? ` The next ${part.toLowerCase()} is compared with this one.` : ''}
       </Note>
     </>

@@ -4,7 +4,7 @@ import { ACTIVITIES, span } from '../activities';
 import { average, dayStart, lastDays, moveDay } from '../calc';
 import { Bars } from '../Bars';
 import { Cards, cardsOf, HISTORY, KINDS } from '../cards';
-import { napsOf, sleepOf, useData } from '../data';
+import { napsOf, sleepOf, useData, watchless } from '../data';
 import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../metrics';
 import { asleepIn } from '../naps';
 import { Night } from '../Night';
@@ -23,6 +23,8 @@ const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'n
 
 const FIRST_ROW = ['Sleep', 'Steps', 'Calories'] as const;
 const SECOND_ROW = ['Distance', 'Water', 'Heart'] as const;
+/** What a phone can count */
+const WITHOUT_WATCH = [['Steps', 'Calories'], ['Distance', 'Water']] as const;
 const DAYS: Record<Period, number> = { Day: 1, Week: 7, Month: 30, Year: 365 };
 
 /** One number over the period, with a bar for every part of it, and the others to choose below. Slide over the bars to read them. */
@@ -30,6 +32,7 @@ function Chart({ metric, period, day, onChoose, open }: { metric: Metric; period
   const data = useData();
   const [width, setWidth] = useState(0);
   const bars = barsOf(data, period, day, metric);
+  const [first, second] = watchless(data.settings) ? WITHOUT_WATCH : [FIRST_ROW, SECOND_ROW];
   const { chosen, slide } = useSlide((x) => (width ? Math.min(bars.length - 1, Math.max(0, Math.floor((x / width) * bars.length))) : null));
   const bar = chosen === null ? undefined : bars[chosen];
   const whole = period === 'Day' ? valueOf(data, day, metric) : average(bars.map((item) => item.value));
@@ -63,8 +66,8 @@ function Chart({ metric, period, day, onChoose, open }: { metric: Metric; period
           Nap {clock(nap.start * 1000)} – {clock(nap.end * 1000)}, {span(asleepIn(nap))}{nap.gaps.length > 0 && `, woke up ${nap.gaps.length === 1 ? 'once' : `${nap.gaps.length} times`}`}
         </Text>
       ))}
-      <Choice<Metric> options={FIRST_ROW} chosen={metric} onChoose={onChoose} />
-      <Choice<Metric> options={SECOND_ROW} chosen={metric} onChoose={onChoose} />
+      <Choice<Metric> options={first} chosen={metric} onChoose={onChoose} />
+      <Choice<Metric> options={second} chosen={metric} onChoose={onChoose} />
     </Card>
   );
 }

@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES } from '../activities';
 import { dayStart } from '../calc';
-import { addActivity, routeOf, useData, type Activity as Done } from '../data';
+import { addActivity, routeOf, useData, type Activity as Done, hasWatch } from '../data';
 import { Icon } from '../icons';
 import { canPlan } from '../places';
 import { RouteSmall } from '../Route';
@@ -105,7 +105,7 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
         {field('calories', 'Calories')}
       </Grid>
       <Button strong title="Save for today" onPress={save} disabled={!Number(typed.minutes)} />
-      <Note>Workouts you start on the watch come in by themselves at the next sync.</Note>
+      {hasWatch() && <Note>Workouts you start on the watch come in by themselves at the next sync.</Note>}
     </>
   );
 }

@@ -1,10 +1,31 @@
 import { useEffect, useRef } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Open } from '../../App';
-import { AirPage } from '../air/AirPage';
+import { AirPage, type MetLine } from '../air/AirPage';
+import type { Met } from '../weatherFrom';
+import { noted } from '../db';
+import type { Source } from '../air/turns';
 import { showWeather, useWatch } from '../watch';
-import { chooseArea, chosenArea, keyOf, nameOfArea, refresh, useWeather } from '../weather';
+import { chooseArea, chosenArea, keyOf, nameOfArea, refresh, shorten, useWeather } from '../weather';
+
+const TINTS = { yellow: '#ffd60a', orange: '#ff9500', red: '#ff3b30' };
+/** The worst warning for where someone is, or that there is none */
+function lineOf({ warnings }: Met, onPress: () => void): MetLine {
+  const worst = warnings.find(({ here, to }) => here && to > Date.now());
+  return worst ? { text: `${worst.level} ${worst.type.toLowerCase().replace('-', ' ')} warning`, tint: TINTS[worst.level], onPress } : { text: 'no warnings, report', onPress };
+}
+/** \uf8ff is the apple */
+const CREDITS: Record<Source, [name: string, link: () => string]> = {
+  apple: ['\uf8ff Weather', () => noted('apple_legal') ?? 'https://weatherkit.apple.com/legal-attribution.html'],
+  google: ['Google Maps', () => 'https://www.google.com/maps'],
+  meteo: ['Open-Meteo.com', () => 'https://open-meteo.com'],
+  met: ['Met Éireann', () => 'https://www.met.ie'],
+};
+function creditOf(source: Source = 'meteo') {
+  const [name, link] = CREDITS[source];
+  return { text: `weather: ${name} · radar: RainViewer.com`, onPress: () => void Linking.openURL(link()) };
+}
 
 /** The tab of the weather. What it shows is also what the watch shows: at once when it is connected, or with the next sync. */
 export function Sky({ open, on }: { open: Open; on: boolean }) {
@@ -15,6 +36,7 @@ export function Sky({ open, on }: { open: Open; on: boolean }) {
   const key = area && keyOf(area);
   const mine = key ? held[key] : undefined;
 
+  useEffect(() => void shorten(), []);
   useEffect(() => {
     if (!on || !key) return;
     const look = () => void refresh();
@@ -49,6 +71,8 @@ export function Sky({ open, on }: { open: Open; on: boolean }) {
         place={chosen}
         onPlace={(index) => (index === chosen && chosenArea() ? void refresh() : chooseArea(index))}
         onAdd={() => open('weather')}
+        met={mine?.met ? lineOf(mine.met, () => open('report')) : undefined}
+        credit={mine && creditOf(mine.source)}
         below={Math.max(bottom, 16) + 62 + 8}
       />
     </View>

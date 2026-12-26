@@ -24,6 +24,7 @@ import type { Slot } from './src/menu';
 import { Photo } from './src/pages/Photo';
 import { Plan } from './src/pages/Plan';
 import { Readiness } from './src/pages/Readiness';
+import { Report } from './src/pages/Report';
 import { Reminders } from './src/pages/Reminders';
 import { notices, onNotice } from './src/core';
 import { Running } from './src/pages/Running';
@@ -50,7 +51,7 @@ import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'report';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 const WeatherIcon = () => <SkySign sign="some" size={34} line={2} still />;
@@ -115,6 +116,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'correct') return <Correct day={detail} close={close} />;
   if (name === 'insights') return <Insights open={open} close={close} />;
   if (name === 'weather') return <Weather close={close} />;
+  if (name === 'report') return <Report close={close} />;
   if (name === 'find') return <Find close={close} />;
   if (name === 'maps') return <Maps close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;

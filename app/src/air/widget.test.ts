@@ -23,15 +23,18 @@ test('what comes next, in the words of the design', () => {
   assert.deepEqual(say((hour) => (hour < 2 ? rain : {})), ['rain', 'rain', 'next 2 hrs']);
   assert.deepEqual(say((hour) => (hour < 1 ? rain : {})), ['rain', 'rain', 'this hour']);
   assert.deepEqual(say(() => ({ rain: 2, code: 73 })), ['snow', 'snow', 'all day']);
-  assert.deepEqual(say((hour) => (hour === 3 ? { rain: 4, code: 95 } : {})), ['storm', 'storm', 'in 3 hrs']);
-  assert.deepEqual(say((hour) => (hour === 1 ? { rain: 1, code: 81 } : {})), ['shower', 'showers', 'in 1 hr']);
+  assert.deepEqual(say((hour) => (hour === 3 ? { rain: 4, code: 95 } : {})), ['storm', 'storm 10%', 'in 3 hrs']);
+  assert.deepEqual(say((hour) => (hour === 1 ? { rain: 1, code: 81 } : {})), ['shower', 'showers 10%', 'in 1 hr']);
   assert.deepEqual(say(() => ({ code: 0 })), ['sun', 'dry', 'next 12 hrs']);
+  // Nobody sees it falling, but it is likely: then it is not "dry"
+  assert.deepEqual(say((hour) => (hour === 4 ? { chance: 60, code: 80 } : {})), ['shower', 'showers 60%', 'in 4 hrs']);
+  assert.deepEqual(say((hour) => ({ chance: hour === 5 ? 25 : 5 })), ['cloud', 'rain 25%', 'in 5 hrs']);
 });
 
 test('every hour has its own sentence, from that hour on', () => {
   const { place, hours } = widgetOf(from((hour) => ({ temperature: 7.4 + hour, feels: 2.8 + hour, ...(hour >= 2 && hour < 4 ? rain : {}) })));
   assert.deepEqual([place, hours.length], ['Dublin', 18]);
-  assert.deepEqual(hours[0], { time: START / 1000, now: '7°', feels: '3°', sign: 'rain', what: 'rain', when: 'in 2 hrs', wear: 'rain jacket, jumper, hat', run: 'good until 11:00', walk: 'good until 11:00' });
+  assert.deepEqual(hours[0], { time: START / 1000, now: '7°', degrees: 7, low: 7, high: 16, feels: '3°', sign: 'rain', what: 'rain 10%', when: 'in 2 hrs', wear: 'rain jacket, jumper, hat', run: 'better at 13:00', walk: 'better at 13:00' });
   assert.deepEqual([hours[1].when, hours[2].when, hours[3].when, hours[4].what], ['in 1 hr', 'next 2 hrs', 'this hour', 'dry']);
   assert.equal(hours[4].time, START / 1000 + 4 * 3600);
 });

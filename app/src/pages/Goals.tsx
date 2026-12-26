@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { saveSettings, useData } from '../data';
+import { saveSettings, useData, watchless } from '../data';
 import { Choice, Head, Note, Section } from '../ui';
 import type { Open } from '../../App';
 import { AboutYou, EveryDay, GymDays, Rings } from './forms';
@@ -10,6 +10,7 @@ const SETS = ['Normal days', 'Gym days'] as const;
 /** What to reach, and what that is worked out from */
 export function Goals({ open }: { open: Open }) {
   const { settings } = useData();
+  const watched = !watchless(settings);
   const [set, setSet] = useState<(typeof SETS)[number]>('Normal days');
   const which = set === 'Gym days' ? 'gym' : 'normal';
   const edit = { settings, change: saveSettings };
@@ -26,10 +27,12 @@ export function Goals({ open }: { open: Open }) {
         Your goals follow what you really do, and are new every Monday.{' '}
         {which === 'gym' && !settings.gymDays.length
           ? 'Tap the days you go to the gym. The other days use your normal goals.'
-          : 'Tap a number to type it. The goals of the day go to your watch at the next sync. A goal of 0 is not sent.'}
+          : watched
+            ? 'Tap a number to type it. The goals of the day go to your watch at the next sync. A goal of 0 is not sent.'
+            : 'Tap a number to type it. A goal of 0 is none.'}
       </Note>
       <Section>EVERY DAY</Section>
-      <EveryDay {...edit} only={['water', 'sleep']} />
+      <EveryDay {...edit} only={watched ? ['water', 'sleep'] : ['water']} />
       <Section>ABOUT YOU</Section>
       <AboutYou {...edit} />
       <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food.</Note>

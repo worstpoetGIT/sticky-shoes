@@ -1,6 +1,7 @@
 // Sentences that change all the time, for every sky and every temperature. All of them have to be true for the weather they stand
 // under: they joke about it, but claim nothing the forecast does not say. Kind ones only, nobody is told off here.
 import { whatToWear, whenToGo, type Advice } from './advice.ts';
+import { outside } from './outside.ts';
 import { isSnow, isStorm, type Forecast, type Moment } from './sky.ts';
 
 export type Kind = 'rain' | 'shower' | 'snow' | 'storm' | 'fog' | 'cloud' | 'some' | 'sun' | 'night' | 'cloudy night' | 'wind';
@@ -244,6 +245,9 @@ export function parse(text: string): Advice[] {
 const shuffled = <T,>(list: T[], roll: () => number): T[] =>
   list.map((one) => [roll(), one] as const).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
 
+/** Sends someone out for a walk or a run, and does not only joke about it */
+const sendsOut = ({ strong, soft }: Advice) => /\b(walk|run|walking)\b/.test(`${strong} ${soft}`) && !/later|penguin|drops|showers|instead|inside/.test(`${strong} ${soft}`);
+
 /** All that fits this weather, in another order every time. What is useful comes first, and again after every third. */
 export function sentences(forecast: Forecast, roll: () => number = Math.random): Advice[] {
   const now = forecast.hours[0];
@@ -252,7 +256,10 @@ export function sentences(forecast: Forecast, roll: () => number = Math.random):
   const special = both ? parse(both) : [];
   const dry = kind === 'cloud' || kind === 'some' || kind === 'sun';
   const felt = WARMTH[warmth].trim().split('\n').filter((line) => dry || !line.startsWith('*')).join('\n');
-  const fun = [...special, ...shuffled([...parse(SKY[kind]), ...parse(felt)], roll)];
+  // Nobody is sent for a run that is not a good one
+  const good = (['walk', 'run'] as const).every((way) => outside(forecast, way).is === 'now');
+  const fits = (one: Advice) => good || !sendsOut(one);
+  const fun = [...special.filter(fits), ...shuffled([...parse(SKY[kind]), ...parse(felt)].filter(fits), roll)];
   const mixed = [...shuffled(fun.slice(0, special.length + 3), roll), ...fun.slice(special.length + 3)];
   const useful = [whenToGo(forecast, 'walk'), whenToGo(forecast, 'run'), whatToWear(forecast)];
   return mixed.flatMap((one, index) => (index % 3 === 0 ? [useful[(index / 3) % useful.length], one] : [one]));

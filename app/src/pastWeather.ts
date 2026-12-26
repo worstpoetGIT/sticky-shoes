@@ -5,7 +5,8 @@ import { weatherDuring } from './air/past';
 import { getData, routeOf, saveHad } from './data';
 import { log } from './log';
 import { pastAddressFor } from './sky';
-import { chosenArea, get, lastSpot } from './weather';
+import { get } from './ask';
+import { chosenArea, lastSpot } from './weather';
 
 const DAY = 86_400_000;
 /** The service knows about three months */

@@ -113,7 +113,7 @@ export function weatherFrom(answer: unknown, place: string): Weather | null {
   if (!hours.length || !days.length) return null;
   return {
     place: place.slice(0, 40),
-    source: 'Open-Meteo',
+    source: typeof (answer as Row).source === 'string' ? String((answer as Row).source) : 'Open-Meteo',
     time,
     code,
     temperature,

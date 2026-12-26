@@ -2,7 +2,7 @@ import { useContext, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { isGymDay, average, dayId } from '../calc';
-import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData } from '../data';
+import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData, watchless } from '../data';
 import { proteinGoal, together } from '../foods';
 import { Battery } from '../icons';
 import { wrapNow } from '../insights';
@@ -207,6 +207,7 @@ export function Today({ open }: { open: Open }) {
   const data = useData();
   const { phase, message, water: waterProblem } = useWatch();
   const photo = useContext(InPhoto);
+  const watched = !watchless(data.settings);
   const day = data.days[data.today];
   const goals = todaysGoals();
   const { sleep } = data.settings;
@@ -219,7 +220,7 @@ export function Today({ open }: { open: Open }) {
     return { heart: minutes.findLast((minute) => minute[4]), oxygen: minutes.findLast((minute) => minute[5]) };
   }, [data]);
   const rings = [
-    { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: '' },
+    { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: watched ? '' : '≈' },
     { name: 'Exercise', tint: color.leaf, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
     { name: 'Stand', tint: color.blue, value: day?.stand, goal: goals.stand, unit: 'h', about: '≈' },
   ];
@@ -230,12 +231,12 @@ export function Today({ open }: { open: Open }) {
       <Head over={longDate(new Date())} title="Today">
         {!photo && (
           <View style={styles.right}>
-            <SyncChip open={open} />
+            {watched && <SyncChip open={open} />}
             <ShareButton onPress={() => open('photo')} />
           </View>
         )}
       </Head>
-      {!photo && problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
+      {!photo && watched && problem && <Touch onPress={() => open('watch')} style={styles.problem}><Text style={styles.problemText}>{message}</Text></Touch>}
       {!photo && <Now open={open} />}
       <Cards order={cardsOf(data, 'today')} of={TODAY}>
         {{
@@ -340,7 +341,11 @@ export function Today({ open }: { open: Open }) {
       </Cards>
       <Button title="Edit cards" onPress={() => open('arrange', 'today')} />
       {!photo && waterProblem !== '' && <Note>{waterProblem}</Note>}
-      <Note>≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.</Note>
+      <Note>
+        {watched
+          ? '≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.'
+          : `Your phone counts your steps, so carry it with you. ≈ Move, Exercise and Stand are worked out from them and from your workouts.${data.settings.profile.weight ? '' : ' For Move, add your weight in Goals.'}`}
+      </Note>
     </>
   );
 }

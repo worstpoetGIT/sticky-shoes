@@ -1,7 +1,7 @@
 import { Fragment, useContext, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, FIRST_EIGHT } from './activities';
-import type { Data } from './data';
+import { watchless, type Data } from './data';
 import type { Shape } from './icons';
 import { wrapNow, yearsOf } from './insights';
 import { arranged } from './order';
@@ -41,6 +41,9 @@ export const KINDS: Record<string, CardOf> = Object.fromEntries(
   Object.entries(ACTIVITIES).map(([id, { name, shape, tint }]) => [id, { name, shape, tint }]),
 );
 
+/** Nothing but a watch on the arm can measure these */
+const MEASURED = ['readiness', 'stress', 'training', 'sleep', 'heart', 'oxygen'];
+
 export type List = 'today' | 'history' | 'kinds';
 export const LISTS: Record<List, Record<string, CardOf>> = { today: TODAY, history: HISTORY, kinds: KINDS };
 
@@ -52,7 +55,7 @@ function possible(data: Data, list: List, used?: string[]): string[] {
     const plan = planOf(data);
     const year = wrapNow(data.today);
     // The wrap is only there around the new year
-    const not = [...(plan && typeof plan !== 'string' ? [] : ['target']), ...(year && yearsOf(data).includes(year) ? [] : ['wrap'])];
+    const not = [...(plan && typeof plan !== 'string' ? [] : ['target']), ...(year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
     return all.filter((id) => !not.includes(id));
   }
   if (list === 'history') return all;

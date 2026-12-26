@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { dayStart, moveDay } from '../calc';
-import { correctDay, useData } from '../data';
+import { correctDay, useData, hasWatch } from '../data';
 import { HEADING } from '../letters';
 import { Text } from '../Text';
 import { color } from '../theme';
@@ -41,7 +41,7 @@ export function Correct({ day: first, close }: { day?: string; close: () => void
         <Text style={styles.title}>{longDate(dayStart(day))}</Text>
         {arrow('›', 'The day after', 1, day >= yesterday)}
       </View>
-      <Note>{own?.corrected ? 'You entered this day yourself.' : own?.steps == null ? 'Nothing is known about this day.' : 'These are the numbers from your watch.'} Tap a number to change it.</Note>
+      <Note>{own?.corrected ? 'You entered this day yourself.' : own?.steps == null ? 'Nothing is known about this day.' : `These are the numbers from your ${hasWatch() ? 'watch' : 'phone'}.`} Tap a number to change it.</Note>
       <Grid>
         {NUMBERS.map(({ key, name, tint, most }) => (
           <Card key={`${day} ${key}`}>

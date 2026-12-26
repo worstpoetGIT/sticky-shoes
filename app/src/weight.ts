@@ -36,7 +36,7 @@ export type Plan = {
   /** The day it can be reached */
   until: string | null;
   normal: DayPlan;
-  /** Null without gym days */
+  /** Null without gym days, and until enough of them are measured: then they count like the others */
   gym: DayPlan | null;
 };
 
@@ -44,17 +44,23 @@ const daysBetween = (a: string, b: string) => Math.round((dayStart(b).getTime() 
 
 export const lowestWeight = (height: number) => Math.ceil(LEAST_BMI * (height / 100) ** 2);
 
-/** What moving usually burns on a normal day and on a gym day: measured over the last four weeks, or the goals until there are enough whole days */
+/** So many whole days of a kind have to be measured before our app says what is usual on them */
+const ENOUGH_DAYS = 3;
+/**
+ * Watches count moving too high: the best of seven was off by 27 percent (Shcherbina and others, 2017). So of what a gym
+ * day burns more, only half is there to be eaten, and never more than this.
+ */
+const PART_BACK = 0.5;
+const MOST_BACK = 500;
+
+/** What moving usually burns on a normal day and on a gym day, as measured in the last four weeks. Null: not enough whole days yet, and never a goal in its place. */
 export function usualMoving({ days, today, settings }: Data) {
-  const { goals, gymDays } = settings;
   const known = lastDays(today, 29).slice(0, -1).filter((id) => days[id]?.full && days[id].calories);
   const of = (kind: 'normal' | 'gym') => {
     const own = known.filter((id) => isGymDay(id, settings) === (kind === 'gym'));
-    return own.length >= 3 ? own.reduce((sum, id) => sum + days[id].calories!, 0) / own.length : goals[kind].move;
+    return own.length >= ENOUGH_DAYS ? own.reduce((sum, id) => sum + days[id].calories!, 0) / own.length : null;
   };
-  const normal = of('normal');
-  // Without numbers of its own a gym day counts like the others
-  return { normal, gym: gymDays.length ? of('gym') || normal : null };
+  return { normal: of('normal'), gym: settings.gymDays.length ? of('gym') : null };
 }
 
 /** Null without a target; words when there cannot be a plan */
@@ -70,22 +76,25 @@ export function planOf(data: Data): Plan | string | null {
 
   // Moving stays as it is. More of it is welcome, but never asked for to make up for a hurry.
   const moving = usualMoving(data);
-  const burns = { normal: resting + moving.normal, gym: moving.gym === null ? null : resting + moving.gym };
+  if (moving.normal === null) return `Wear your watch, or carry your phone without one, for ${ENOUGH_DAYS} whole days first. Then our app knows how much you move, and what you can eat.`;
+  const back = moving.gym === null ? 0 : Math.min(MOST_BACK, PART_BACK * Math.max(0, moving.gym - moving.normal));
+  /** What counts for eating */
+  const burns = { normal: resting + moving.normal, gym: moving.gym === null ? null : resting + moving.normal + back };
   const change = Math.round((target.weight - profile.weight) * 10) / 10;
   const tens = (value: number) => Math.round(value / 10) * 10;
   const often = data.settings.gymDays.length / 7;
   /** Over a whole week */
   const usual = (of: (burn: number) => number) => of(burns.normal) * (1 - often) + of(burns.gym ?? burns.normal) * often;
   const each = (eat: (burn: number) => number) => {
-    const day = (burn: number): DayPlan => ({ burn: tens(burn), move: tens(burn - resting), eat: tens(eat(burn)) });
-    return { normal: day(burns.normal), gym: burns.gym === null ? null : day(burns.gym) };
+    const day = (burn: number, move: number): DayPlan => ({ burn: tens(resting + move), move: tens(move), eat: tens(eat(burn)) });
+    return { normal: day(burns.normal, moving.normal!), gym: burns.gym === null ? null : day(burns.gym, moving.gym!) };
   };
   if (!change) return { change, months: 0, longer: false, low: false, until: null, ...each((burn) => food || burn) };
 
   // Not less than the body burns at rest, and only a little less than it burns in all: on the quietest day too
   const least = Math.min(burns.normal, burns.gym ?? Infinity);
   const room = change > 0 ? MOST_OVER : Math.min(MOST_UNDER, PART_UNDER * least, least - Math.max(LEAST[profile.sex], resting));
-  if (room < LEAST_ROOM) return 'Wear your watch for a few days first. Then our app knows how much you move, and what you can eat.';
+  if (room < LEAST_ROOM) return 'Wear your watch, or carry your phone without one, for a few days first. Then our app knows how much you move, and what you can eat.';
   // Counted from the day it was set, or the end would move on with every day. Late is late: then it takes longer, not harder.
   const gone = target.since ? Math.max(0, daysBetween(target.since, data.today)) : 0;
   const wanted = (Math.abs(change) * KCAL_PER_KG) / Math.max(DAYS_A_MONTH, monthsOf(target) * DAYS_A_MONTH - gone);

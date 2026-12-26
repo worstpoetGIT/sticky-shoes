@@ -1,5 +1,5 @@
 // What the six pages say, and what their charts show. Sums only, so that it can be tested without a phone.
-import { isSnow, isStorm, type Moment, type Page } from './sky.ts';
+import { falls, isSnow, isStorm, type Moment, type Page } from './sky.ts';
 
 const NONE = '--';
 const whole = (value: number | null, unit = '') => (value === null ? NONE : `${Math.round(value)}${unit}`);
@@ -16,7 +16,7 @@ export function phaseName({ lit, growing }: Moment['moon']) {
   if (lit > 0.47 && lit < 0.53) return growing ? 'FIRST QUARTER' : 'LAST QUARTER';
   return `${growing ? 'WAXING' : 'WANING'} ${lit > 0.5 ? 'GIBBOUS' : 'CRESCENT'}`;
 }
-const kindOf = ({ code, rain }: Moment) => (rain < 0.05 ? NONE : isSnow(code) ? 'SNOW' : isStorm(code) ? 'STORM' : 'RAIN');
+const kindOf = (moment: Moment) => (!falls(moment) ? NONE : isSnow(moment.code) ? 'SNOW' : isStorm(moment.code) ? 'STORM' : 'RAIN');
 
 /** `chart`: what can be drawn of it. `least`: the chart is at least this high, so that little does not look like much. */
 export type Stat = { name: string; say: (moment: Moment, week: boolean) => string; chart?: (moment: Moment) => number | null; full?: true; least?: number; most?: number };
@@ -31,8 +31,9 @@ export const STATS: Record<Page, Stat[]> = {
     { name: 'DEW POINT', say: ({ dew }) => whole(dew, '°C'), chart: ({ dew }) => dew },
   ],
   Precipitation: [
-    { name: 'RATE', say: ({ rain }, week) => `${rain.toFixed(1)} MM/${week ? 'DAY' : 'HOUR'}`, chart: ({ rain }) => rain, full: true, least: 0, most: 3 },
-    { name: 'CHANCE', say: ({ chance }) => whole(chance, '%'), chart: ({ chance }) => chance, full: true, least: 0, most: 100 },
+    // The first one is the big number
+    { name: 'CHANCE OF RAIN', say: ({ chance }) => whole(chance, '%'), chart: ({ chance }) => chance, full: true, least: 0, most: 100 },
+    { name: 'AMOUNT', say: ({ rain }, week) => `${rain.toFixed(1)} MM/${week ? 'DAY' : 'HOUR'}`, chart: ({ rain }) => rain, full: true, least: 0, most: 3 },
     { name: 'TYPE', say: kindOf },
   ],
   Sun: [

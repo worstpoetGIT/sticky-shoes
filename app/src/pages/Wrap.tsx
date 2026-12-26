@@ -9,7 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { ACTIVITIES, span } from '../activities';
 import { dayStart } from '../calc';
-import { useData } from '../data';
+import { useData, hasWatch } from '../data';
 import { feel } from '../haptics';
 import { Icon, type Shape } from '../icons';
 import { yearOf, type Year } from '../insights';
@@ -424,7 +424,7 @@ function scenesOf(year: Year): Scene[] {
       id: 'rings', back: color.cyan, ink: black, art: (size) => <Dots {...size} days={year.rings} />,
       words: (
         <Words ink={black} over="All three rings closed" to={year.rings} unit={year.rings === 1 ? 'day' : 'days'}>
-          <Line ink={black}>Of {plural(year.days, 'day')} with the watch.</Line>
+          <Line ink={black}>Of {plural(year.days, 'day')} with {hasWatch() ? 'the watch' : 'the phone'}.</Line>
         </Words>
       ),
     },
@@ -479,7 +479,7 @@ function Poster({ year }: { year: Year }) {
           </View>
         ))}
       </View>
-      <Text style={styles.from}>Sticky Shoes · {year.days ? `${plural(year.days, 'day')} with the watch, from ${date(year.from)}` : `from ${date(year.from)}`}</Text>
+      <Text style={styles.from}>Sticky Shoes · {year.days ? `${plural(year.days, 'day')} with ${hasWatch() ? 'the watch' : 'the phone'}, from ${date(year.from)}` : `from ${date(year.from)}`}</Text>
     </>
   );
 }

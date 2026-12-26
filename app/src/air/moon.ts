@@ -78,3 +78,14 @@ export function riseAndSet(midnight: number, lat: number, lon: number): { rise: 
   }
   return { rise, set };
 }
+
+/** How high the middle of the sun stands above the horizon there, in degrees */
+export function sunAt(time: number, lat: number, lon: number): number {
+  const t = century(time);
+  const long = sunLong(t);
+  const tilt = 23.4392911 - 0.0130042 * t;
+  const right = Math.atan2(sin(long) * cos(tilt), cos(long)) / DEG;
+  const up = Math.asin(sin(tilt) * sin(long)) / DEG;
+  const star = turn(280.46061837 + 360.98564736629 * (time / DAY + 2440587.5 - 2451545));
+  return Math.asin(sin(lat) * sin(up) + cos(lat) * cos(up) * cos(star + lon - right)) / DEG;
+}

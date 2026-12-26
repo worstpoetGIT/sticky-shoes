@@ -34,13 +34,24 @@ test('a run minds the heat, a walk the rain', () => {
   assert.ok(points({ feels: 1 }, 'run') > points({ feels: 1 }, 'walk'));
 });
 
+test('how cold it feels decides, and rain makes it worse', () => {
+  const verdicts = (way: Way, more: Partial<Moment> = {}) => [8, 4, 2, 1, 0, -1, -2, -8].map((feels) => say(from(10, () => ({ feels, temperature: feels + 3, ...more })), way));
+  assert.deepEqual(verdicts('run'), ['very good now', 'very good now', 'good now', 'okay, cold', 'okay, cold', 'not today, too cold', 'not today, too cold', 'not today, too cold']);
+  assert.deepEqual(verdicts('walk'), ['very good now', 'good now', 'okay, cold', 'okay, cold', 'okay, cold', 'not today, too cold', 'not today, too cold', 'not today, too cold']);
+  // Light rain is nothing at 10 degrees, and too much around zero
+  const wet = { rain: 0.2, code: 61 };
+  assert.deepEqual([10, 5, 2, -1].map((feels) => say(from(10, () => ({ feels, temperature: feels + 3, ...wet })), 'run')), ['good now', 'okay, light rain', 'not today, cold and wet', 'not today, too cold']);
+  // Colder now, warmer later
+  assert.equal(say(from(8, (hour) => ({ feels: hour < 12 ? -2 : 5 })), 'run'), 'better at 12:00');
+});
+
 test('never into a storm, a gale, or onto ice', () => {
   for (const way of ['walk', 'run'] as const) {
     assert.equal(points({ code: 95 }, way), 0);
     assert.equal(points({ gust: 80 }, way), 0);
     assert.equal(say(from(9, () => ({ code: 95, rain: 5 })), way), 'not today, thunderstorm');
   }
-  assert.equal(judge(from(8, () => ({ temperature: 0, feels: -3, humidity: 95 })).hours[0], 'run').why, 'maybe icy');
+  assert.equal(judge(from(8, () => ({ temperature: 0, feels: 1, humidity: 95 })).hours[0], 'run').why, 'maybe icy');
   assert.ok(points({ temperature: 0, feels: -3, humidity: 95 }, 'run') < 42);
 });
 

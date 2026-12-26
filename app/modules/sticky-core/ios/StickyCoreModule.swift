@@ -51,6 +51,7 @@ public class StickyCoreModule: Module {
     AsyncFunction("wakeIn") { (watch: String, seconds: Double) in
       Alarm.shared.set(watch: watch, seconds: seconds)
     }.runOnQueue(.main)
+    AsyncFunction("refreshIn") { (seconds: Double) in Alarm.shared.refresh(seconds: seconds) }.runOnQueue(.main)
     AsyncFunction("cancelWake") { Alarm.shared.cancel() }.runOnQueue(.main)
 
     AsyncFunction("liveStart") { (name: String, symbol: String, state: LiveState) in
@@ -64,6 +65,7 @@ public class StickyCoreModule: Module {
     Function("widgetShow") { (text: String?, took: [String], kinds: [String]) -> Bool in
       WidgetStore.save(text, took: took)
       for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+      if kinds.contains("today"), #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: "rings") }
       return WidgetStore.folder != nil
     }
     Function("widgetSky") { (text: String?) -> Void in
@@ -96,6 +98,12 @@ public class StickyCoreModule: Module {
     View(DockView.self) {
       Events("onChoose")
       Prop("selected") { (view: DockView, index: Int) in view.choose(index) }
+    }
+    AsyncFunction("stepsCounted") { (from: Double, to: Double) async throws -> [String: Any] in
+      try await Steps.counted(from: from, to: to)
+    }
+    AsyncFunction("appleWeather") { (lat: Double, lon: Double) async throws -> String in
+      try await AppleWeather.told(lat: lat, lon: lon)
     }
     AsyncFunction("findPlaces") { (typed: String, near: [Double]?) -> [FoundPlace] in
       try await findPlaces(typed, near: near)

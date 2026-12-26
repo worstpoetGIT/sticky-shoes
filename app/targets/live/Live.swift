@@ -3,13 +3,31 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
+/// The corner of the lock screen came with iOS 18
 @main
+enum Start {
+  static func main() {
+    if #available(iOS 18.0, *) { LiveBundleWithControl.main() } else { LiveBundle.main() }
+  }
+}
+
 struct LiveBundle: WidgetBundle {
   var body: some Widget {
     TodayWidget()
     WaterWidget()
     SkyWidget()
     LiveSession()
+  }
+}
+
+@available(iOS 18.0, *)
+struct LiveBundleWithControl: WidgetBundle {
+  var body: some Widget {
+    TodayWidget()
+    WaterWidget()
+    SkyWidget()
+    LiveSession()
+    RingsControl()
   }
 }
 

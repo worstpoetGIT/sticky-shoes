@@ -2,20 +2,24 @@
 import * as Location from 'expo-location';
 import { useSyncExternalStore } from 'react';
 import { forecastFrom, isOld } from './air/forecast';
-import { mixed } from './air/mix';
 import type { Forecast } from './air/sky';
+import { countyOf } from './air/met';
+import type { Provider, Source } from './air/turns';
 import { note, noted } from './db';
 import { log } from './log';
-import { addressFor, airAddressFor, weatherFrom, type Weather } from './sky';
+import { shortName, shortOf } from './placeName';
+import { get } from './ask';
+import { airAddressFor, weatherFrom, type Weather } from './sky';
+import { askMet, askWeather, chosenProvider, keepProvider, type Met } from './weatherFrom';
 
 /** `here`: wherever the phone is. The rough place goes to the service, so nothing is asked until someone adds a place. */
-export type Area = { here: true } | { name: string; lat: number; lon: number };
+export type Area = { here: true } | { name: string; lat: number; lon: number; /** Its name is a town, not a whole address */ town?: true; /** In Ireland, as the warnings call it: EI07 */ county?: string | null };
 type Spot = { lat: number; lon: number; time: number };
-/** `weather` for the watch, `forecast` for the page */
-type Held = { weather: Weather; forecast: Forecast; at: number };
+/** `weather` for the watch, `forecast` for the page: out of the same answer. `why`: it is not from the source that was chosen. */
+type Held = { weather: Weather; forecast: Forecast; at: number; source?: Source; why?: string; met?: Met | null };
 type State = { areas: Area[]; chosen: number; held: Record<string, Held>; loading: boolean; problem: string };
 
-export const MOST_AREAS = 5;
+export const MOST_AREAS = 3;
 export const keyOf = (area: Area) => ('here' in area ? 'here' : `${area.lat.toFixed(2)} ${area.lon.toFixed(2)}`);
 
 const read = <T,>(key: string): T | null => JSON.parse(noted(key) ?? 'null');
@@ -77,27 +81,31 @@ export async function lastSpot(): Promise<Spot | null> {
   return spot && Date.now() - spot.time < NEAR ? spot : null;
 }
 
-async function nameOf({ lat, lon }: Spot) {
+async function townAt({ lat, lon }: { lat: number; lon: number }) {
   const [place] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon }).catch(() => []);
-  return place?.city ?? place?.subregion ?? place?.region ?? 'Here';
+  return { name: place ? shortName(place) : null, county: countyOf([place?.region, place?.subregion, place?.city]) };
+}
+/** A place that was searched for, called "Dublin 2" and not by its street */
+export async function townOf(place: { name: string; area: string; lat: number; lon: number }): Promise<Area> {
+  const { name, county } = await townAt(place);
+  return { name: name ?? shortOf(place), lat: place.lat, lon: place.lon, town: true, county };
 }
 
-export async function get(address: string): Promise<unknown> {
-  const stop = new AbortController();
-  const late = setTimeout(() => stop.abort(), 8000);
-  try {
-    const answer = await fetch(address, { signal: stop.signal });
-    if (!answer.ok) throw new Error(`The weather service answered ${answer.status}.`);
-    return await answer.json();
-  } catch (error) {
-    throw stop.signal.aborted ? new Error('The weather service did not answer. Is there internet?') : error;
-  } finally {
-    clearTimeout(late);
+/** Places from before were kept with their whole address */
+export async function shorten() {
+  for (const old of state.areas) {
+    if ('here' in old || (old.town && old.county !== undefined)) continue;
+    const next = await townOf({ ...old, area: '' });
+    if ('here' in next) continue;
+    const key = keyOf(old);
+    const held = state.held[key];
+    if (held) state = { ...state, held: { ...state.held, [key]: { ...held, weather: { ...held.weather, place: next.name }, forecast: { ...held.forecast, place: next.name } } } };
+    keep(state.areas.map((area) => (area === old ? next : area)), state.chosen);
   }
 }
 
 async function fetchFor(area: Area, ask: boolean): Promise<Held> {
-  let place: { name: string; lat: number; lon: number };
+  let place: { name: string; lat: number; lon: number; county?: string | null };
   if ('here' in area) {
     if (ask) {
       const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -107,15 +115,19 @@ async function fetchFor(area: Area, ask: boolean): Promise<Held> {
     }
     const spot = await lastSpot();
     if (!spot) throw new Error('Your iPhone does not know where it is right now.');
-    place = { ...spot, name: await nameOf(spot) };
+    const { name, county } = await townAt(spot);
+    place = { ...spot, name: name ?? 'Here', county };
   } else place = area;
   // The air is an extra: without it the rest is still there
-  const [answers, air] = await Promise.all([get(addressFor(place.lat, place.lon)), get(airAddressFor(place.lat, place.lon)).catch(() => null)]);
-  const answer = mixed(answers);
+  const [{ table: answer, source, why }, air, met] = await Promise.all([
+    askWeather(place.lat, place.lon),
+    get(airAddressFor(place.lat, place.lon)).catch(() => null),
+    askMet(place.lat, place.lon, place.county ?? null).catch((error) => void log(`Met Éireann: ${error}`)),
+  ]);
   const weather = weatherFrom(answer, place.name);
   const forecast = forecastFrom(answer, air, place.name, place);
   if (!weather || !forecast) throw new Error('The weather service sent something unreadable.');
-  return { weather, forecast, at: Date.now() };
+  return { weather, forecast, at: Date.now(), source, why, met: met ?? null };
 }
 
 const running = new Map<string, Promise<Held>>();
@@ -167,3 +179,16 @@ export async function refresh(ask = false): Promise<boolean> {
     return false;
   }
 }
+
+/** Another source: what is there is from the old one, so all of it is asked for again */
+export async function chooseProvider(provider: Provider) {
+  if (provider === chosenProvider()) return;
+  keepProvider(provider);
+  note('weather_held', '{}');
+  set({ held: {}, problem: '' });
+  await refresh(true);
+}
+export const heldNow = () => {
+  const area = chosenArea();
+  return area && state.held[keyOf(area)];
+};

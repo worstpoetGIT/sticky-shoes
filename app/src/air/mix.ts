@@ -1,5 +1,6 @@
 // Five weather services see the same sky and make different mistakes: together they are right more often than any of them alone.
 // Tested against what the airports of Dublin, Shannon and Hyderabad measured, see the README.
+import { LIKELY } from './sky.ts';
 
 /** United Kingdom, Germany, Europe, France, Canada */
 export const MODELS = ['ukmo_seamless', 'icon_seamless', 'ecmwf_ifs', 'meteofrance_seamless', 'gem_seamless'];
@@ -10,7 +11,7 @@ export const ASKED = [...MODELS, OTHER].join(',');
 type Row = Record<string, unknown>;
 const real = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-/** So many of them have to see rain. Two of five were right most often. */
+/** So many of them have to see fog, and rain where nobody says how likely it is */
 const enough = (seen: number, of: number) => seen > 0 && seen >= 0.4 * of;
 const isWet = (code: number) => code > 48;
 const isFog = (code: number) => code === 45 || code === 48;
@@ -19,10 +20,10 @@ function around(degrees: number[]) {
   const [x, y] = [mean(degrees.map((one) => Math.cos((one * Math.PI) / 180))), mean(degrees.map((one) => Math.sin((one * Math.PI) / 180)))];
   return Math.round((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
-/** The middle one of those that see rain, or what the clouds say */
-function skyOf(codes: number[], cover: number) {
+/** The middle one of those that see rain, or what the clouds say. Likely, but none of them sees it now: a shower. */
+function skyOf(codes: number[], cover: number, rainy: boolean) {
   const wet = codes.filter(isWet).sort((a, b) => a - b);
-  if (enough(wet.length, codes.length)) return wet[Math.floor((wet.length - 1) / 2)];
+  if (rainy) return wet.length ? wet[Math.floor((wet.length - 1) / 2)] : 80;
   const fog = codes.filter(isFog);
   if (enough(fog.length, codes.length)) return fog[0];
   return cover >= 80 ? 3 : cover >= 35 ? 2 : cover >= 15 ? 1 : 0;
@@ -36,6 +37,15 @@ function together(table: Row | undefined, drop = 0.1): Row {
   const at = (name: string, model: string, index: number) => (table[`${name}_${model}`] as unknown[] | undefined)?.[index];
   const all = (name: string, index: number) => MODELS.map((model) => at(name, model, index)).filter(real);
   const out: Row = { time: times };
+  const sees = (index: number) => {
+    const own = all('precipitation', index).concat(all('precipitation_sum', index));
+    return own.length ? (100 * own.filter((value) => value >= drop).length) / own.length : 0;
+  };
+  const chances = [...names].find((name) => name.startsWith('precipitation_probability'));
+  /** As likely as the services say, or as many of them as see it. When we said 40 %, it rained in 39 of 100 hours. */
+  const chanceAt = (index: number) => Math.round(Math.max(chances && all(chances, index).length ? mean(all(chances, index)) : 0, sees(index)));
+  // That two of five have to see it missed every fourth hour of rain
+  const rainy = (index: number) => chanceAt(index) >= (chances === 'precipitation_probability' ? LIKELY : 40);
   for (const name of names)
     out[name] = times.map((_, index) => {
       const own = all(name, index);
@@ -45,14 +55,9 @@ function together(table: Row | undefined, drop = 0.1): Row {
       }
       if (name.startsWith('sunrise') || name.startsWith('sunset') || name === 'is_day') return own[0];
       if (name.startsWith('wind_direction')) return around(own);
-      // As likely as the services say, or as many of them as see it
-      if (name.startsWith('precipitation_probability')) {
-        const falls = all('precipitation', index).concat(all('precipitation_sum', index));
-        return Math.round(Math.max(mean(own), falls.length ? (100 * falls.filter((value) => value >= drop).length) / falls.length : 0));
-      }
-      // Rain that only one of them sees is no rain
-      if (name.startsWith('precipitation')) return enough(own.filter((value) => value >= drop).length, own.length) ? mean(own) : 0;
-      if (name === 'weather_code') return skyOf(own, mean(all('cloud_cover', index).concat(all('cloud_cover_mean', index), names.has('cloud_cover') || names.has('cloud_cover_mean') ? [] : [100])));
+      if (name === chances) return chanceAt(index);
+      if (name.startsWith('precipitation')) return rainy(index) ? mean(own) : 0;
+      if (name === 'weather_code') return skyOf(own, mean(all('cloud_cover', index).concat(all('cloud_cover_mean', index), names.has('cloud_cover') || names.has('cloud_cover_mean') ? [] : [100])), rainy(index));
       return mean(own);
     });
   return out;

@@ -43,6 +43,12 @@ test('days have their own numbers, and the air is missing where nobody knows it'
   assert.deepEqual([days[0].aqi, days[5].aqi, days[5].pollen], [41, null, null]);
 });
 
+test('how likely it rains today is about what is left of today', () => {
+  const { hours, days } = forecastFrom(answer(), null, 'Dublin', DUBLIN)!;
+  const left = hours.filter(({ time }) => new Date(time).getDate() === new Date(hours[0].time).getDate()).map(({ chance }) => chance ?? 0);
+  assert.equal(days[0].chance, Math.max(...left));
+});
+
 test('the page and the watch have the same weather', () => {
   const page = forecastFrom(answer(), null, 'Dublin', DUBLIN)!;
   const watch = weatherFrom(answer(), 'Dublin')!;
@@ -63,7 +69,7 @@ test('half an answer is none', () => {
   for (const wrong of [null, {}, { ...answer(), current: {} }, { ...answer(), hourly: {} }, { ...answer(), daily: {} }]) assert.equal(forecastFrom(wrong, null, 'x', DUBLIN), null);
 });
 
-test('old after half an hour, or when the hour is over', () => {
-  const at = Date.UTC(2026, 0, 1, 10, 50);
-  assert.deepEqual([isOld(at, at + 9 * 60_000), isOld(at, at + 11 * 60_000), isOld(Date.UTC(2026, 0, 1, 10, 1), Date.UTC(2026, 0, 1, 10, 32))], [false, true, true]);
+test('old after five minutes, or when the hour is over', () => {
+  const at = Date.UTC(2026, 11, 26, 13, 10);
+  assert.deepEqual([isOld(at, at + 4 * 60_000), isOld(at, at + 5 * 60_000), isOld(at + 49 * 60_000, at + 51 * 60_000)], [false, true, true]);
 });

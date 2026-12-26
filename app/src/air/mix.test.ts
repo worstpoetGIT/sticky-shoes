@@ -25,12 +25,15 @@ test('the average of all, and north is between 350 and 10 degrees', () => {
   assert.deepEqual([current.temperature_2m, current.weather_code], [10.5, 2], 'half past, and not what one alone says');
 });
 
-test('one alone makes no rain, two do', () => {
+test('one alone makes no rain, two do, and so does one when the others think it likely', () => {
   const one = mixed(answer((model) => (model === 0 ? 3 : 0))) as Plain;
   assert.deepEqual([one.hourly.precipitation[0], one.hourly.weather_code[0], one.current.weather_code], [0, 2, 2]);
   const two = mixed(answer((model) => (model < 2 ? 1 : 0))) as Plain;
   assert.deepEqual([two.hourly.precipitation[0], two.hourly.weather_code[0], two.current.weather_code], [0.4, 61, 61]);
   assert.deepEqual([one.hourly.precipitation_probability[0], two.hourly.precipitation_probability[0]], [20, 40]);
+  // As on 26 December at 13:00, when it rained and we said dry
+  const likely = mixed(answer((model) => (model === 3 ? 3 : 0), { precipitation_probability: (model: number) => [0, 0, 95, null, 70][model] })) as Plain;
+  assert.deepEqual([likely.hourly.precipitation_probability[0], Math.round(likely.hourly.precipitation[0] * 10), likely.hourly.weather_code[0]], [41, 6, 61]);
 });
 
 test('page and watch are made of the same mix', () => {

@@ -3,24 +3,27 @@
 import { clothes, degrees } from './advice.ts';
 import { inWords, outside } from './outside.ts';
 import { signOf, type Sign } from './sign.ts';
-import { isSnow, isStorm, type Forecast, type Moment } from './sky.ts';
+import { falls, isSnow, isStorm, UNLIKELY, type Forecast, type Moment } from './sky.ts';
 
 /** How far ahead it speaks, and for how many hours there is something to say about the ones after them */
 const AHEAD = 12;
 const MOST = 18;
 
-const wet = ({ rain }: Moment) => rain >= 0.1;
 const kindOf = ({ code }: Moment) => (isStorm(code) ? 'storm' : isSnow(code) ? 'snow' : code >= 80 && code <= 82 ? 'showers' : 'rain');
 const count = (hours: number) => `${hours} ${hours === 1 ? 'hr' : 'hrs'}`;
 
-/** What happens next: how long it rains, when it begins to, or how long it stays dry */
+/** What happens next: how long it rains, when it begins to, and how likely. Dry it is only when nothing speaks for rain. */
 export function comes(hours: Moment[]): { sign: Sign; what: string; when: string } {
   const [now] = hours;
   const next = hours.slice(0, AHEAD);
-  const change = next.findIndex((hour) => wet(hour) !== wet(now));
-  if (wet(now)) return { sign: signOf(now), what: kindOf(now), when: change < 0 ? 'all day' : change === 1 ? 'this hour' : `next ${count(change)}` };
-  if (change < 0) return { sign: signOf(now), what: 'dry', when: `next ${count(next.length)}` };
-  return { sign: signOf(next[change]), what: kindOf(next[change]), when: `in ${count(change)}` };
+  const change = next.findIndex((hour) => falls(hour) !== falls(now));
+  if (falls(now)) return { sign: signOf(now), what: kindOf(now), when: change < 0 ? 'all day' : change === 1 ? 'this hour' : `next ${count(change)}` };
+  const top = next.reduce((most, hour) => ((hour.chance ?? 0) > (most.chance ?? 0) ? hour : most));
+  if (change < 0 && (top.chance ?? 0) < UNLIKELY) return { sign: signOf(now), what: 'dry', when: `next ${count(next.length)}` };
+  const hour = change < 0 ? top : next[change];
+  const at = next.indexOf(hour);
+  const likely = hour.chance === null ? '' : ` ${hour.chance}%`;
+  return { sign: change < 0 ? signOf(now) : signOf(hour), what: kindOf(hour) + likely, when: at ? `in ${count(at)}` : 'now' };
 }
 
 export function widgetOf(forecast: Forecast) {
@@ -33,6 +36,9 @@ export function widgetOf(forecast: Forecast) {
       return {
         time: (hour.time - shift) / 1000,
         now: degrees(hour.temperature),
+        degrees: Math.round(hour.temperature),
+        low: Math.round(Math.min(hour.low, hour.temperature)),
+        high: Math.round(Math.max(hour.high, hour.temperature)),
         feels: hour.feels === null ? null : degrees(hour.feels),
         ...comes(left),
         wear: clothes(left).things.join(', '),

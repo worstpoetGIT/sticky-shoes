@@ -1,10 +1,11 @@
+import { hasWatch } from '../data';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { search, type Place } from '../places';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Field, Grid, Head, Note, Section, Status, Tile, Touch } from '../ui';
-import { addArea, chooseArea, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, useWeather, type Area } from '../weather';
+import { addArea, chooseArea, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, townOf, useWeather, type Area } from '../weather';
 
 /** The places of the weather page: here, or anywhere in the world */
 export function Weather({ close }: { close: () => void }) {
@@ -54,7 +55,7 @@ export function Weather({ close }: { close: () => void }) {
           <Section>YOUR PLACES</Section>
           <Grid>
             {areas.map((area, index) => (
-              <Tile key={keyOf(area)} title={nameOfArea(area, held)} value={[index === chosen && 'On your watch', 'here' in area && 'Where you are'].filter(Boolean).join(' · ')} tint={index === chosen ? color.green : undefined} onPress={() => about(index)} />
+              <Tile key={keyOf(area)} title={nameOfArea(area, held)} value={[index === chosen && (hasWatch() ? 'On your watch' : 'On the weather page'), 'here' in area && 'Where you are'].filter(Boolean).join(' · ')} tint={index === chosen ? color.green : undefined} onPress={() => about(index)} />
             ))}
           </Grid>
         </>
@@ -68,7 +69,7 @@ export function Weather({ close }: { close: () => void }) {
           </View>
           <Grid>
             {found?.map((place, index) => (
-              <Touch key={`${place.name}${index}`} radius={22} onPress={() => void add({ name: place.name.slice(0, 40), lat: place.lat, lon: place.lon })} style={styles.place}>
+              <Touch key={`${place.name}${index}`} radius={22} onPress={async () => add(await townOf(place))} style={styles.place}>
                 <Text style={styles.name} numberOfLines={2}>{place.name}</Text>
                 <Text style={styles.dim} numberOfLines={2}>{place.area}</Text>
               </Touch>
@@ -78,10 +79,10 @@ export function Weather({ close }: { close: () => void }) {
           {!here && <Button strong title="Where I am" onPress={() => void add({ here: true })} />}
         </>
       )}
-      <Note>The place you see on the weather page is also the one on your watch.</Note>
+      <Note>The place you see on the weather page is also the one on your {hasWatch() ? 'watch' : 'widgets'}.</Note>
       <Note>
-        The weather is from Open-Meteo.com, air quality and pollen with it from Copernicus. It only learns the place to about five
-        kilometres, never where you live, and nothing about you. Without a place, nothing is sent at all.
+        You choose in Settings where the weather comes from. Air quality and pollen are from Copernicus, by Open-Meteo.com. All of them only
+        learn the place to about five kilometres, never where you live, and nothing about you. Without a place, nothing is sent at all.
       </Note>
     </>
   );

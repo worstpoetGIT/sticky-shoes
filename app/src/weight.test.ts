@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { dayStart, lastDays } from './calc.ts';
 import type { Data, Settings } from './data';
 import { eatGoal, pathOf, planOf, type Plan } from './weight.ts';
 
 const goals = { move: 500, exercise: 0, stand: 0, steps: 0 };
-const data = (change: Partial<Settings>, days: Data['days'] = {}): Data => ({
-  today: '2026-12-22', days, sleep: [], water: [], food: [], activity: [],
+const TODAY = '2026-12-22';
+const day = (calories: number, full = true) => ({ steps: 1, calories, distance: 1, exercise: 0, stand: 0, goals, full });
+/** Four weeks with the watch on: so much by moving on a normal day, and so much on a gym day */
+const lived = (gymDays: number[] = [], normal = 500, gym = 850): Data['days'] =>
+  Object.fromEntries(lastDays(TODAY, 29).map((id) => [id, day(gymDays.includes(dayStart(id).getDay()) ? gym : normal)]));
+const data = (change: Partial<Settings>, days: Data['days'] = lived(change.gymDays)): Data => ({
+  today: TODAY, days, sleep: [], water: [], food: [], activity: [],
   settings: {
     goals: { normal: goals, gym: { ...goals, move: 850 } }, gymDays: [], water: 0, sleep: 0, food: 0, bottle: 750,
     profile: { born: 1996, height: 180, weight: 80, sex: 'male' }, target: { weight: 75, months: 6 }, ...change,
@@ -18,16 +24,16 @@ test('five kilos in six months is about 200 kcal a day less', () => {
   assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, low: false, until: '2027-06-23', normal: { burn: 2280, move: 500, eat: 2070 }, gym: null });
 });
 
-test('a gym day burns more, and there is more to eat on it', () => {
+test('a gym day burns more, and half of that is there to be eaten', () => {
   const all = data({ gymDays: [1, 5] });
   const { normal, gym, months } = plan(all);
-  assert.deepEqual([normal, gym, months], [{ burn: 2280, move: 500, eat: 2070 }, { burn: 2630, move: 850, eat: 2420 }, 6]);
+  assert.deepEqual([normal, gym, months], [{ burn: 2280, move: 500, eat: 2070 }, { burn: 2630, move: 850, eat: 2240 }, 6]);
   // 22 December 2026 is a Tuesday
-  assert.deepEqual([eatGoal(all), eatGoal(all, 5), eatGoal(all, 0)], [2070, 2420, 2070]);
+  assert.deepEqual([eatGoal(all), eatGoal(all, 5), eatGoal(all, 0)], [2070, 2240, 2070]);
   assert.equal(eatGoal(data({ gymDays: [2], gymOff: ['2026-12-22'] })), 2070, 'not today');
-  assert.equal(eatGoal(data({ gymDays: [2] })), 2420);
-  // Not known yet what a gym day is like
-  assert.equal(plan(data({ gymDays: [1], goals: { normal: goals, gym: { ...goals, move: 0 } } })).gym?.burn, 2280);
+  assert.equal(eatGoal(data({ gymDays: [2] })), 2240);
+  // However much it was, it is no reason to eat for two
+  assert.equal(eatGoal(data({ gymDays: [2] }, lived([2], 500, 2200))), 2570);
 });
 
 test('in a hurry it takes longer, and never asks for more moving', () => {
@@ -46,16 +52,18 @@ test('nobody has to live far below what the body burns, whatever the numbers', (
           for (const food of [0, 800, 1500, 2200, 2600])
             for (const months of [3, 6, 18]) {
               const all = data({
-                goals: { normal: { ...goals, move }, gym: { ...goals, move: move + more } }, gymDays: more ? [1, 3, 5] : [], food,
+                gymDays: more ? [1, 3, 5] : [], food,
                 profile: { born: 1996, height: 165, weight, sex }, target: { weight: 51, months },
-              });
+              }, lived(more ? [1, 3, 5] : [], move, move + more));
               const found = planOf(all);
               if (!found || typeof found === 'string') continue;
               for (const day of [found.normal, found.gym]) {
                 if (!day) continue;
                 count++;
                 const why = JSON.stringify({ sex, weight, move, more, food, months, found });
-                assert.ok(day.burn - day.eat <= 410 && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= day.burn - day.move - 10, why);
+                // Of the extra moving of a gym day a part is left out, because watches count it too high
+                const left = day === found.gym ? more - Math.min(500, more / 2) : 0;
+                assert.ok(day.burn - day.eat <= 410 + left && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= day.burn - day.move - 10, why);
               }
               assert.ok(Math.abs(found.normal.move - move) <= 5 && (!found.gym || Math.abs(found.gym.move - move - more) <= 5));
             }
@@ -86,16 +94,21 @@ test('an own food goal counts, unless it is too little or leads elsewhere', () =
   assert.deepEqual([own(1500).normal.eat, own(1500).low], [1940, true]);
   assert.deepEqual([own(2600).normal.eat, own(2600).months], [2600, null]);
   // Enough for a normal day, too little for one at the gym
-  assert.deepEqual([plan(data({ food: 2000, gymDays: [1] })).normal.eat, plan(data({ food: 2000, gymDays: [1] })).gym?.eat], [2000, 2290]);
+  assert.deepEqual([plan(data({ food: 2000, gymDays: [1] })).normal.eat, plan(data({ food: 2000, gymDays: [1] })).gym?.eat], [2000, 2110]);
   assert.deepEqual([eatGoal(data({ food: 1500 })), eatGoal(data({ food: 1700, target: { weight: 0 } }))], [1940, 1700]);
 });
 
-test('what the watch measured goes before the goals, for each kind of day', () => {
-  const day = (calories: number, full = true) => ({ steps: 1, calories, distance: 1, exercise: 0, stand: 0, goals, full });
+test('only what the watch measured counts, for each kind of day, and never a goal', () => {
   // Saturday to Monday, and three Fridays
   const days = { '2026-12-19': day(700), '2026-12-20': day(800), '2026-12-21': day(900), '2026-12-22': day(50, false), '2026-12-18': day(1200), '2026-12-11': day(1100), '2026-12-04': day(1000) };
   const found = plan(data({ gymDays: [5] }, days));
   assert.deepEqual([found.normal.move, found.gym?.move], [800, 1100]);
+  // Two gym days are too few to say what is usual: they count like the others, whatever the goal for them is
+  const { '2026-12-04': _, ...fewer } = days;
+  const early = data({ gymDays: [5] }, fewer);
+  assert.deepEqual([plan(early).gym, eatGoal(early, 5)], [null, plan(early).normal.eat]);
+  // And too few days of any kind are no plan at all
+  assert.match(planOf(data({}, { '2026-12-21': day(900), '2026-12-20': day(800) })) as string, /3 whole days/);
 });
 
 test('no plan without a target, a body, or a healthy one', () => {

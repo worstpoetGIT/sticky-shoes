@@ -6,6 +6,8 @@
 const SIGNS = ['sun', 'moon', 'some', 'some night', 'cloud', 'shower', 'shower night', 'rain', 'snow', 'storm', 'fog'];
 const file = (sign) => sign.replace(' ', '-');
 
+require('./rings').write(__dirname);
+
 module.exports = {
   type: 'widget',
   name: 'StickyShoesLive',

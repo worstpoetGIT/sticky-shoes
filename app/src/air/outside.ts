@@ -1,6 +1,7 @@
 // Is it good outside for a walk, or for a run? Every hour gets 100 points, and the weather takes some away. Our own rules, not
-// medical advice: cold is fine for a run and heat is not, and who walks minds the rain more.
-import { isSnow, isStorm, type Forecast, type Moment } from './sky.ts';
+// medical advice: what counts is how cold it feels, with the wind in it. Below zero nobody is sent out, around zero it can be
+// done, and who runs gets warm sooner. Wet and cold together are worse than both alone, and heat is worse for a run.
+import { falls, isSnow, isStorm, LIKELY, UNLIKELY, type Forecast, type Moment } from './sky.ts';
 
 export type Way = 'walk' | 'run';
 export type Verdict = { points: number; why: string };
@@ -12,11 +13,12 @@ export function judge(moment: Moment, way: Way): Verdict {
   const takes: [points: number, why: string][] = [
     [isStorm(code) ? 100 : 0, 'thunderstorm'],
     [isSnow(code) ? (run ? 50 : 20) : 0, 'snow'],
-    isSnow(code) ? [0, ''] : rain >= 2 ? [80, 'heavy rain'] : rain >= 0.5 ? [run ? 45 : 55, 'rain'] : rain >= 0.1 ? [run ? 22 : 32, 'light rain'] : [(chance ?? 0) >= 50 ? 12 : 0, 'maybe rain'],
+    isSnow(code) ? [0, ''] : rain >= 2 ? [80, 'heavy rain'] : rain >= 0.5 ? [run ? 45 : 55, 'rain'] : rain >= 0.1 ? [run ? 22 : 32, 'light rain'] : [(chance ?? 0) >= LIKELY ? 20 : (chance ?? 0) >= UNLIKELY ? 8 : 0, 'maybe rain'],
     // Wet and around zero
     [temperature <= 1 && (rain >= 0.1 || (humidity ?? 0) >= 88) ? (run ? 50 : 35) : 0, 'maybe icy'],
     [(gust ?? 0) >= 75 ? 100 : Math.max(0, wind - 24) * 1.6 + Math.max(0, (gust ?? 0) - 50) * 0.8, 'windy'],
-    [run ? Math.max(0, -felt) * 4 : Math.max(0, 4 - felt) * 3, 'cold'],
+    [run ? Math.max(0, 5 - felt) * 10 : Math.max(0, 7 - felt) * 8, felt < 0 ? 'too cold' : 'cold'],
+    [falls(moment) ? Math.max(0, 10 - felt) * 4 : 0, 'cold and wet'],
     [run ? Math.max(0, felt - 18) * 5 : Math.max(0, felt - 25) * 6, felt >= 28 ? 'too hot' : 'warm'],
     [Math.max(0, uv - 5) * 9, 'strong sun'],
     [Math.max(0, (aqi ?? 0) - 60) * 1.2, 'bad air'],

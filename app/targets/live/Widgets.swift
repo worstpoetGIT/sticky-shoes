@@ -176,7 +176,23 @@ private struct TodayView: View {
 
 // MARK: Lock screen
 
-/// Whole circles, and in one colour: iOS takes the colours of the wallpaper there
+/// Open at the bottom, as the arcs in our app. `part` of it, from the lower left over the top.
+private struct Bow: Shape {
+  /// Of the whole circle, how much is left open
+  var gap = 0.25
+  var part = 1.0
+
+  func path(in rect: CGRect) -> Path {
+    let from = 90 + 180 * gap
+    var path = Path()
+    path.addArc(
+      center: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
+      startAngle: .degrees(from), endAngle: .degrees(from + 360 * (1 - gap) * min(max(part, 0), 1)), clockwise: false)
+    return path
+  }
+}
+
+/// In one colour: iOS takes the colours of the wallpaper there
 private struct LockRings: View {
   let parts: [Double]
 
@@ -190,10 +206,8 @@ private struct LockRings: View {
           let style = StrokeStyle(lineWidth: line, lineCap: .round)
           let across = size - line - Double(index) * 2 * 1.3 * line
           ZStack {
-            Circle().stroke(.white.opacity(0.25), style: style)
-            if part > 0.005 {
-              Circle().trim(from: 0, to: min(part, 1)).rotation(.degrees(-90)).stroke(.white, style: style).widgetAccentable()
-            }
+            Bow().stroke(.white.opacity(0.25), style: style)
+            if part > 0.005 { Bow(part: part).stroke(.white, style: style).widgetAccentable() }
           }
           .frame(width: across, height: across)
         }
@@ -417,7 +431,7 @@ struct SkyMoment: TimelineEntry {
 /// The app writes a sentence for every hour, and the widget turns the pages by itself
 struct Skies: TimelineProvider {
   static let example = WidgetStore.Sky.Hour(
-    time: 0, now: "9°", feels: "6°", sign: "rain", what: "rain", when: "next 2 hrs", wear: "rain jacket, jumper, hat", run: "better at 14:00", walk: "better at 14:00")
+    time: 0, now: "9°", degrees: 9, low: 5, high: 11, feels: "6°", sign: "rain", what: "rain", when: "next 2 hrs", wear: "rain jacket, jumper, hat", run: "better at 14:00", walk: "better at 14:00")
 
   private func moments(at now: Date) -> [SkyMoment] {
     guard let sky = WidgetStore.sky() else { return [] }
@@ -440,6 +454,52 @@ struct Skies: TimelineProvider {
     // After the last hour there is nothing to say: old weather is worse than none
     let end = all.last.map { $0.date.addingTimeInterval(3600) } ?? now
     completion(Timeline(entries: all + [SkyMoment(date: end)], policy: .after(max(end, now.addingTimeInterval(3 * 3600)))))
+  }
+}
+
+/// On the lock screen: the temperature now, on the way from the lowest on the left to the highest on the right.
+/// Drawn by ourselves: the two numbers stand between the ends of the arc and never in it. iOS cuts the widget to a circle,
+/// so they may not stand lower.
+private struct SkyDial: View {
+  let hour: WidgetStore.Sky.Hour?
+
+  private func whole(_ value: Double) -> String { "\(Int(value))".replacingOccurrences(of: "-", with: "−") }
+
+  var body: some View {
+    if let hour, let degrees = hour.degrees, let low = hour.low, let high = hour.high {
+      GeometryReader { space in
+        let size = min(space.size.width, space.size.height)
+        let line = 0.1 * size
+        let gap = 0.3
+        let part = high > low ? min(max((degrees - low) / (high - low), 0), 1) : 0.5
+        let angle = (90 + 180 * gap + 360 * (1 - gap) * part) * .pi / 180
+        // The dot is a little wider than the arc
+        let radius = (size - 1.2 * line) / 2
+        ZStack {
+          Bow(gap: gap).stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: line, lineCap: .round)).frame(width: 2 * radius, height: 2 * radius)
+          // The dot stands free in the arc, so that it can be seen on every wallpaper
+          Circle().frame(width: 1.75 * line, height: 1.75 * line).offset(x: radius * cos(angle), y: radius * sin(angle)).blendMode(.destinationOut)
+          Circle().fill(.white).frame(width: 1.15 * line, height: 1.15 * line).offset(x: radius * cos(angle), y: radius * sin(angle)).widgetAccentable()
+          Text(verbatim: hour.now).font(Letters.semibold.size(0.36 * size)).minimumScaleFactor(0.6).lineLimit(1).frame(width: 0.68 * size).offset(x: 0.02 * size, y: -0.02 * size)
+          HStack(spacing: 0) {
+            Text(verbatim: whole(low)).frame(maxWidth: .infinity)
+            Text(verbatim: whole(high)).frame(maxWidth: .infinity)
+          }
+          .font(Letters.semibold.size(0.18 * size))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .frame(width: 0.64 * size)
+          .offset(y: 0.355 * size)
+        }
+        .compositingGroup()
+        .foregroundStyle(.white)
+        .frame(width: space.size.width, height: space.size.height)
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(hour.now), \(hour.what) \(hour.when). From \(whole(low)) to \(whole(high)) degrees today")
+    } else {
+      Image(systemName: "cloud").font(.title2).accessibilityLabel("Open Sticky Shoes once to see the weather")
+    }
   }
 }
 
@@ -492,7 +552,9 @@ private struct SkyView: View {
   }
 
   var body: some View {
-    if let hour = moment.hour {
+    if family == .accessoryCircular {
+      SkyDial(hour: moment.hour)
+    } else if let hour = moment.hour {
       GeometryReader { space in
         let w = space.size.width
         Group {
@@ -536,7 +598,7 @@ struct SkyWidget: Widget {
     }
     .configurationDisplayName("Weather")
     .description("The weather, what to wear, and when to go out.")
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     .contentMarginsDisabled()
   }
 }

@@ -1,12 +1,13 @@
 // Syncing without a tap: when the app opens, when it closes, and about every 20 minutes in between
 import { AppState } from 'react-native';
-import { cancelWake, maySleep, onWake, stayAwake, wakeIn } from './core';
+import { cancelWake, maySleep, onWake, refreshIn, stayAwake, wakeIn } from './core';
 import { dayId, wearerOf } from './calc';
-import { getData, onData, onWater, reload, todaysGoals } from './data';
+import { getData, hasWatch, onData, onWater, reload, todaysGoals } from './data';
 import { note, noted } from './db';
 import { log } from './log';
 import './notices';
 import { fillWeather } from './pastWeather';
+import { readPhone } from './phone';
 import { check, onDrink, take } from './widgets';
 import { sync } from './server';
 import { keepAgain } from './store';
@@ -63,9 +64,10 @@ async function everything(why: string, what: What, long: boolean) {
   reload(); // the day may have changed
   take();
   check();
+  await readPhone('now');
   if (what === 'all' && !long && isFresh() && noted('for_watch') === forWatch()) what = 'water';
   // With a connection water has gone to the watch already, see pushWater
-  const watch = what === 'all' || (what === 'water' && !isLinked());
+  const watch = hasWatch() && (what === 'all' || (what === 'water' && !isLinked()));
   log(`Syncing by itself: ${why}${watch ? '' : ', nothing to do on the watch'}`);
   const enough = setTimeout(() => !open() && !isErrand() && !isLinked() && release(), LONGEST);
   try {
@@ -84,7 +86,8 @@ async function everything(why: string, what: What, long: boolean) {
     check();
   } finally {
     clearTimeout(enough);
-    const known = noted('watch');
+    const known = hasWatch() && noted('watch');
+    if (!hasWatch() && signedIn) await refreshIn(EVERY);
     // From the last time everything was read: opening the app often must not put it off again and again
     const ago = isFresh() ? (Date.now() - Number(noted('synced_at'))) / 1000 : 0;
     if (known && signedIn) await wakeIn(known, isLinked() ? EVERY - ago : Math.min(EVERY - ago, comeBack()));
@@ -110,6 +113,8 @@ export function syncByItself() {
       auto('opened', 'all', Date.now() - left >= AWAY);
     }
   });
+  // The phone counts on while someone looks
+  const counting = setInterval(() => open() && void readPhone(), 60_000);
   let tapping: ReturnType<typeof setTimeout> | undefined;
   const water = (why: string) => {
     pushWater();
@@ -122,7 +127,7 @@ export function syncByItself() {
   let changing: ReturnType<typeof setTimeout> | undefined;
   let tried = noted('for_watch') ?? forWatch();
   const changes = onData(() => {
-    if (!noted('watch') || forWatch() === tried) return;
+    if (!hasWatch() || !noted('watch') || forWatch() === tried) return;
     // A tap on a notification wakes the app only for a moment
     void stayAwake().catch(() => {});
     clearTimeout(changing);
@@ -162,6 +167,7 @@ export function syncByItself() {
   });
   return () => {
     signedIn = false;
+    clearInterval(counting);
     watching.remove();
     alarm.remove();
     drinks();
