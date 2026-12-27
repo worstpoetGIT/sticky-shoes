@@ -39,6 +39,20 @@ test('from Google: page and watch say the same, and rain is in its hour', () => 
   assert.equal(page.hours[0].visibility, 16);
 });
 
+/** What core/src/weather.rs refuses, and the whole sync with it */
+function fits(watch: ReturnType<typeof weatherFrom>) {
+  assert.ok(watch);
+  const whole = [watch.time, watch.code, ...watch.hours.flatMap(({ time, code }) => [time, code]), ...watch.days.flatMap(({ code, sunrise, sunset }) => [code, sunrise, sunset])];
+  assert.ok(whole.every(Number.isInteger), `${whole.filter((one) => !Number.isInteger(one))}`);
+  const all = [watch.temperature, watch.feels, watch.humidity, watch.wind_from, watch.wind, watch.uv, ...watch.hours.flatMap(({ temperature, rain, uv }) => [temperature, rain, uv]), ...watch.days.flatMap(({ high, low }) => [high, low])];
+  assert.ok(all.every(Number.isFinite));
+}
+test('the watch gets whole seconds from everyone', () => {
+  fits(weatherFrom(tableOf(google({}, ghour(0))), 'Dublin'));
+  const fine = tableOf({ ...google(), at: NOW + 0.7 }) as { hourly: { time: number[] }; daily: { sunrise: number[]; sunset: number[] } };
+  fits(weatherFrom({ ...fine, hourly: { ...fine.hourly, time: fine.hourly.time.map((time) => time + 0.25) }, daily: { ...fine.daily, sunset: fine.daily.sunset.map((time) => time + 0.602) } }, 'Dublin'));
+});
+
 test('a chance of showers is not rain yet, a new word is what the clouds say, and fog is where one cannot see far', () => {
   const code = (hour: object) => forecastFrom(tableOf(google({ 1: hour })), null, 'x', DUBLIN)!.hours[1].code;
   assert.equal(code({ weatherCondition: { type: 'CHANCE_OF_SHOWERS' }, precipitation: { probability: { percent: 20 }, qpf: { quantity: 0 } } }), 2);

@@ -91,6 +91,9 @@ export function skyDuring(hourly: unknown, index: number): number | null {
   return cover >= 75 ? 3 : cover >= 25 ? 2 : 0;
 }
 
+/** The core takes only whole seconds, and Google and Apple count finer */
+const whole = (seconds: number) => Math.round(seconds);
+
 /** Null when anything important is missing: the watch shows no weather at all when something is wrong */
 export function weatherFrom(answer: unknown, place: string): Weather | null {
   const { current, hourly, daily } = (answer ?? {}) as Record<string, Row | undefined>;
@@ -101,20 +104,20 @@ export function weatherFrom(answer: unknown, place: string): Weather | null {
   const hours = list(hourly, 'time').slice(0, 24).flatMap((at, index) => {
     const [warm, sky] = [list(hourly, 'temperature_2m')[index], skyDuring(hourly, index)];
     if (!real(at) || !real(warm) || !real(sky)) return [];
-    return { time: at, code: sky, temperature: warm, rain: or(list(hourly, 'precipitation_probability')[index + 1], 0), uv: Math.max(0, or(list(hourly, 'uv_index')[index], 0)) };
+    return { time: whole(at), code: sky, temperature: warm, rain: or(list(hourly, 'precipitation_probability')[index + 1], 0), uv: Math.max(0, or(list(hourly, 'uv_index')[index], 0)) };
   });
   const days = [];
   for (const [index, sky] of list(daily, 'weather_code').entries()) {
     const [high, low] = [list(daily, 'temperature_2m_max')[index], list(daily, 'temperature_2m_min')[index]];
     // Without one in between the days after it would move
     if (!real(sky) || !real(high) || !real(low)) break;
-    days.push({ code: sky, high, low, sunrise: or(list(daily, 'sunrise')[index], 0), sunset: or(list(daily, 'sunset')[index], 0) });
+    days.push({ code: sky, high, low, sunrise: whole(or(list(daily, 'sunrise')[index], 0)), sunset: whole(or(list(daily, 'sunset')[index], 0)) });
   }
   if (!hours.length || !days.length) return null;
   return {
     place: place.slice(0, 40),
     source: typeof (answer as Row).source === 'string' ? String((answer as Row).source) : 'Open-Meteo',
-    time,
+    time: whole(time),
     code,
     temperature,
     feels: or(now('apparent_temperature'), temperature),

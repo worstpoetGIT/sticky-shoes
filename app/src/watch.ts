@@ -229,8 +229,15 @@ async function bringWeather() {
   if (mine !== attempt) return;
   if (!weather) return weatherOver();
   weatherAt = Date.now();
-  const send = weather;
-  run(() => core({ do: 'weather', weather: send }));
+  let out: Output;
+  try {
+    out = core({ do: 'weather', weather });
+  } catch (error) {
+    // Steps, sleep and goals are worth more than the weather
+    log(`✗ Weather for the watch: ${reason(error)}`);
+    return weatherOver();
+  }
+  run(() => out);
 }
 function weatherOver() {
   if (!onlyWeather) return sendGoals();
