@@ -7,12 +7,13 @@ import {
 import { ACTIVITIES, activityFromWatch } from './activities';
 import { restOf } from './burn';
 import type { Had } from './air/past';
+import type { Coach } from './coach';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import type { phoneDay } from './phoneDay';
 import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
-import { dropHere, has, idsHere, note, noted, readAll, readOne, watchActivities, wipe, write, writeHere, type Kind } from './db';
+import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
 import { nutrientsOf, type Eaten, type Meal } from './foods';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
@@ -98,6 +99,14 @@ export type Settings = {
   water: number;
   sleep: number;
   food: number;
+  /** On gym days, when it is another one than `food` */
+  foodGym?: number;
+  /** Grams a day. Not there: by the weight. */
+  protein?: number;
+  /** How the body should be, and what Google worked out for it. Not there: nobody was asked yet. */
+  coach?: Coach;
+  /** The goals for moving were chosen, so our app does not learn them */
+  keepMove?: true;
   bottle: number;
   profile: Profile;
   target: Target;
@@ -113,7 +122,7 @@ export type Settings = {
   /** Activities that are shown although they were never done, next to the first eight */
   added?: string[];
 };
-type With<T> = T & { id: string };
+export type With<T> = T & { id: string };
 
 const NONE: RingGoals = { move: 0, exercise: 0, stand: 0, steps: 0 };
 const START: Settings = {
@@ -162,6 +171,10 @@ function load(): Data {
 
 /** Days saved by version 0.2 have no heart rate or oxygen, but their minutes do */
 function upgrade() {
+  if (!noted('routes_sent')) {
+    sendRoutes();
+    note('routes_sent', '1');
+  }
   if (noted('vitals')) return;
   for (const { kind, id, data } of readAll())
     if (kind === 'day') write('day', id, JSON.stringify({ ...JSON.parse(data!), ...vitals(minutesOf(id)) }));
@@ -222,23 +235,29 @@ export function saveMeal(meal: Omit<Meal, 'id'> & { id?: string }) {
   saveSettings({ meals: !meal.items.length ? meals.filter(({ id }) => id !== next.id) : known ? meals.map((old) => (old.id === next.id ? next : old)) : [...meals, next] });
 }
 export function remove(kind: 'water' | 'food' | 'activity', id: string) {
-  if (kind === 'activity') dropHere('route', id);
+  if (kind === 'activity' && routeOf(id).length) write('route', id, null);
   save(kind, id, null);
   if (kind === 'water') poured();
 }
 export const routeOf = (id: string): RoutePoint[] => JSON.parse(readOne('route', id) ?? '[]');
 
-/** Routes to use again: planned, or from a file. Only on this phone, like every path. The newest first. */
+/** Routes to use again: planned, or from a file. The newest first. */
 const OWN = 'own-';
 export type MyRoute = { id: string; plan: Plan };
-export const myRoutes = (): MyRoute[] => idsHere('route', OWN).reverse().map((id) => ({ id, plan: JSON.parse(readOne('route', id)!) }));
+export const myRoutes = (): MyRoute[] => idsOf('route', OWN).reverse().map((id) => ({ id, plan: JSON.parse(readOne('route', id)!) }));
 export function keepRoute(plan: Plan) {
   // The name may differ: one that is used again is called "… and back"
   const same = ({ plan: { way, km, line } }: MyRoute) =>
     way === plan.way && Math.abs(km - plan.km) < 0.05 && String(line[0]) === String(plan.line[0]) && String(line.at(-1)) === String(plan.line.at(-1));
-  if (!myRoutes().some(same)) writeHere('route', `${OWN}${Date.now()}`, JSON.stringify(plan));
+  if (!myRoutes().some(same)) {
+    write('route', `${OWN}${Date.now()}`, JSON.stringify(plan));
+    changed();
+  }
 }
-export const dropRoute = (id: string) => dropHere('route', id);
+export function dropRoute(id: string) {
+  write('route', id, null);
+  changed();
+}
 
 /** Time in every heart rate zone. Null for workouts of which the watch's own heart rates are not here: one a minute would only be a guess. */
 export function zonesIn({ beats, time, seconds, minutes }: Activity): Zones | null {
@@ -292,7 +311,8 @@ function learnGoals() {
   const found = learned(data);
   if (found.is !== 'ready') return;
   log(`New goals: ${JSON.stringify(found.goals)}, sleep ${found.sleep} h`);
-  saveSettings({ goals: found.goals, sleep: found.sleep, learn: { week } });
+  const kept = (kind: 'normal' | 'gym') => ({ ...found.goals[kind], ...(settings.keepMove && { move: settings.goals[kind].move }) });
+  saveSettings({ goals: { normal: kept('normal'), gym: kept('gym') }, sleep: found.sleep, learn: { week } });
 }
 
 export function minutesOf(day: string): Minute[] {
@@ -415,10 +435,25 @@ function saveMoments<T extends [number, ...unknown[]]>(what: 'stress' | 'moods',
   changed();
 }
 
+/** Workouts outside that have a distance, and those of them without a path */
+export function pathsOf({ activity }: Data) {
+  const all = activity.filter(({ type, km }) => ACTIVITIES[type]?.outdoor && km > 0);
+  return { all: all.length, missing: all.filter(({ id }) => routeOf(id).length < 2).sort((a, b) => b.time - a.time) };
+}
+
+const LOOKS_BACK = 30 * 86_400_000;
+const LOOKS = 5;
+/** Recorded outside with GPS, and the path is neither here nor on the account: on another phone, or in another copy of our app */
+export const withoutPath = () =>
+  data.activity.filter(({ id, type, km, time }) => id.startsWith('watch-') && ACTIVITIES[type].outdoor && km > 0 && time > Date.now() - LOOKS_BACK && routeOf(id).length < 2 && Number(noted(`looked ${id}`) ?? 0) < LOOKS);
+/** Looked for on the watch. The connection may have been lost, but after so many times it is not there any more. */
+export const lookedFor = (ids: string[]) => ids.forEach((id) => note(`looked ${id}`, String(Number(noted(`looked ${id}`) ?? 0) + 1)));
+
 /** When the workouts began that are here in full. Those from before build 21 lack the steps. */
 export function knownWorkouts() {
+  const lost = new Set(withoutPath().map(({ id }) => id));
   const partial = new Set(data.activity.filter((item) => item.partial || ((item.load === undefined || item.steps === undefined) && !item.spans)).map((item) => item.id));
-  return watchActivities().filter((id) => !partial.has(id)).map((id) => Number(id.slice('watch-'.length)));
+  return watchActivities().filter((id) => !partial.has(id) && !lost.has(id)).map((id) => Number(id.slice('watch-'.length)));
 }
 
 export const saveStress = (scores: Stress[]) => saveMoments('stress', scores);
@@ -447,12 +482,12 @@ export function saveSession(entry: Recorded | { id: string; steps: number }): st
   // The watch has brought the same one already: its numbers count, and one session must not become two
   const same = ACTIVITIES[type].outdoor && data.activity.find((item) => item.id.startsWith('watch-') && item.km > 0 && together(item, started, ended));
   if (same) {
-    if (path.length > 1 && routeOf(same.id).length < 2) writeHere('route', same.id, JSON.stringify(path));
+    if (path.length > 1 && routeOf(same.id).length < 2) write('route', same.id, JSON.stringify(path));
     changed();
     return same.id;
   }
   const id = `phone-${Math.round(started)}`;
-  if (path.length > 1) writeHere('route', id, JSON.stringify(path));
+  if (path.length > 1) write('route', id, JSON.stringify(path));
   const km = Math.round(metres / 10) / 100;
   const { weight } = data.settings.profile;
   const climb = climbOf(heights(path) ?? []);
@@ -519,6 +554,7 @@ export function saveWorkout(workout: WatchWorkout) {
   // Here already, and perhaps changed by hand: only what was missing is added
   const old = data.activity.find((item) => item.id === id);
   if (old && !old.partial) {
+    if (path.length > 1 && routeOf(id).length < 2) write('route', id, JSON.stringify(path));
     save('activity', id, { ...old, id: undefined, load, recovery, steps, ...beats });
     return changed();
   }
@@ -537,14 +573,14 @@ export function saveWorkout(workout: WatchWorkout) {
   if (both) {
     // Outside, the watch measured it with its own GPS and the phone only showed the way
     const measured = !!ACTIVITIES[both.type].outdoor && !!distance;
-    if (path.length > 1 && (measured || routeOf(both.id).length < 2)) writeHere('route', both.id, JSON.stringify(path));
+    if (path.length > 1 && (measured || routeOf(both.id).length < 2)) write('route', both.id, JSON.stringify(path));
     write('activity', id, null);
     save('activity', both.id, {
       ...both, id: undefined, ...(measured && { ...numbers, watched: true as const }), load, recovery, steps: steps ?? both.steps, ...beats,
     });
     return changed();
   }
-  if (path.length > 1) writeHere('route', id, JSON.stringify(path));
+  if (path.length > 1) write('route', id, JSON.stringify(path));
   write('activity', id, JSON.stringify({
     ...numbers,
     type: activityFromWatch(kind),

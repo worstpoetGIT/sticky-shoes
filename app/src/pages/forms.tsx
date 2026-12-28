@@ -1,12 +1,12 @@
 // The fields of Goals and Settings, which someone new also gets one after the other
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { dayStart, type Profile, type RingGoals } from '../calc';
 import { useData, type Settings } from '../data';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Card, Choice, Fact, Grid, Label, Note, NumberField, Touch } from '../ui';
-import { MONTHS, monthsOf, planOf, type Plan } from '../weight';
+import { aimAt, aimOf, MONTHS, monthsOf, planOf, type Plan } from '../weight';
 import { number } from './Today';
 
 export type Edit = { settings: Settings; change: (change: Partial<Settings>) => void };
@@ -15,6 +15,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0];
 const NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BOTTLES = ['250', '500', '750', '1000'] as const;
 const LONG = MONTHS.map(String);
+const WAYS = ['Lose', 'Gain'] as const;
 const SEXES = ['Female', 'Male'] as const;
 
 const RING_GOALS: { key: keyof RingGoals; name: string; unit: string; step: number; most: number; tint: string }[] = [
@@ -29,7 +30,7 @@ const OTHER_GOALS = [
   { key: 'food', name: 'Food', unit: 'kcal', step: 50, most: 10_000, tint: color.orange },
 ] as const;
 
-function Goal({ name, unit, step, most, tint, value, onChange }: {
+export function Goal({ name, unit, step, most, tint, value, onChange }: {
   name: string; unit: string; step: number; most: number; tint: string; value: number; onChange: (value: number) => void;
 }) {
   const press = (sign: string, next: number) => (
@@ -122,18 +123,36 @@ export function TargetWeight({ settings, change }: Edit) {
   const data = useData();
   const plan = planOf({ ...data, settings });
   const { target } = settings;
+  const { kilos, gain } = aimOf(settings);
+  // Without kilos nothing says which way
+  const [way, setWay] = useState(gain);
+  const up = kilos ? gain : way;
+  /** Of a target that is under way, what is left of it */
+  const apart = target.weight - settings.profile.weight;
+  const toGo = target.weight ? Math.max(0, Math.round((gain ? apart : -apart) * 100) / 100) : 0;
   // The months count from here on
-  const set = (weight: number, months: number) => change({ target: { weight, months, since: data.today, from: settings.profile.weight } });
+  const set = (kilos: number, months: number, gain = up) => change({ target: aimAt(settings, data.today, kilos, gain, months) });
+  if (!settings.profile.weight) return <Note>Fill in your weight in Goals, under About you, first.</Note>;
   return (
     <>
       <Grid>
         <Card>
-          <Label>Target, kg</Label>
-          <NumberField decimal value={target.weight} most={400} onDone={(weight) => set(weight, monthsOf(target))} />
+          <Choice
+            options={WAYS}
+            chosen={up ? 'Gain' : 'Lose'}
+            onChoose={(to) => {
+              setWay(to === 'Gain');
+              if (kilos && (to === 'Gain') !== up) set(kilos, monthsOf(target), to === 'Gain');
+            }}
+          />
+          <View style={styles.amount}>
+            <NumberField decimal value={kilos} most={100} onDone={(kilos) => set(kilos, monthsOf(target))} style={styles.many} />
+            <Text style={styles.unit}>kg</Text>
+          </View>
         </Card>
         <Card>
           <Label>In how many months</Label>
-          <Choice options={LONG} chosen={String(monthsOf(target))} onChoose={(months) => set(target.weight, Number(months))} />
+          <Choice options={LONG} chosen={String(monthsOf(target))} onChoose={(months) => set(toGo, Number(months))} />
         </Card>
         {plan && typeof plan !== 'string' && (
           <>
@@ -146,10 +165,11 @@ export function TargetWeight({ settings, change }: Edit) {
           </>
         )}
       </Grid>
+      {kilos > 0 && <Note>{`From ${target.from ?? settings.profile.weight} kg to ${target.weight} kg.`}</Note>}
       {plan && typeof plan !== 'string' && (
         <Note>
           At rest by the formula of Mifflin and St Jeor for your age, height and weight, and moving as your watch measured it in the last four weeks.
-          {plan.gym ? ' A watch counts moving too high, so only half of what a gym day burns more is there to be eaten.' : settings.gymDays.length ? ' Your gym days count like the others until three whole ones are measured.' : ''}
+          {plan.gym && !settings.food ? ' A watch counts moving too high, so only half of what a gym day burns more is there to be eaten, and at most 200 kcal.' : !plan.gym && settings.gymDays.length ? ' Your gym days count like the others until three whole ones are measured.' : ''}
         </Note>
       )}
       {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan)}</Note>}
@@ -184,4 +204,6 @@ const styles = StyleSheet.create({
   value: { flexDirection: 'row', alignItems: 'center' },
   number: { width: 56, fontSize: 19, fontWeight: '700', textAlign: 'center' },
   unit: { color: color.dim, fontSize: 13 },
+  amount: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  many: { minWidth: 44, fontSize: 24, fontWeight: '700', paddingVertical: 0 },
 });

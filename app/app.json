@@ -13,12 +13,13 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "24",
+      "buildNumber": "25",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "To save the pictures and videos you share to your photos. Sticky Shoes cannot see your other photos.",
         "UIBackgroundModes": [
           "fetch",
           "location",
@@ -34,7 +35,7 @@
     },
     "android": {
       "package": "com.stickyshoes.app",
-      "versionCode": 24,
+      "versionCode": 25,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",
@@ -82,9 +83,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000000",
+          "backgroundColor": "#f0f0ec",
           "image": "./assets/splash.png",
-          "imageWidth": 160
+          "imageWidth": 430,
+          "android": {
+            "imageWidth": 188
+          }
         }
       ],
       "expo-sqlite",

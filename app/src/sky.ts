@@ -91,7 +91,7 @@ export function skyDuring(hourly: unknown, index: number): number | null {
   return cover >= 75 ? 3 : cover >= 25 ? 2 : 0;
 }
 
-/** The core takes only whole seconds, and Google and Apple count finer */
+/** The core takes only whole seconds, and Google counts finer */
 const whole = (seconds: number) => Math.round(seconds);
 
 /** Null when anything important is missing: the watch shows no weather at all when something is wrong */

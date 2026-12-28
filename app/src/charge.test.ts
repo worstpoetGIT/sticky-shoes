@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chargeOf, sayCharged, type Charge } from './charge.ts';
+import { chargedAt, chargeOf, sayCharged, type Charge } from './charge.ts';
 
 const at = (hour: number, minute = 0, day = 10) => new Date(2026, 2, day, hour, minute).getTime();
 const after = (readings: [number, number][]) => readings.reduce<Charge | null>((charge, [level, time]) => chargeOf(charge, level, time), null);
@@ -35,4 +35,12 @@ test('charged away from the phone: only what is sure', () => {
 test('the next charge takes its place', () => {
   const charge = after([[20, at(8)], [22, at(8, 3)], [80, at(8, 25)], [40, at(20)], [43, at(20, 5)], [55, at(20, 20)], [54, at(21)]]);
   assert.equal(sayCharged(charge, at(22)), '55% today at 20:20');
+});
+
+test('short, for next to the battery', () => {
+  const seen = after([[31, at(8)], [33, at(8, 4)], [70, at(8, 30)], [100, at(8, 55)], [99, at(11)]]);
+  // 10 March 2026 is a Tuesday
+  assert.deepEqual([at(14), at(1, 0, 11), at(9, 0, 16), at(9, 0, 17)].map((now) => chargedAt(seen, now)), ['Charged 08:55', 'Charged Tue 08:55', 'Charged Tue 08:55', 'Charged 10 Mar 08:55']);
+  assert.equal(chargedAt(after([[20, at(8, 10)], [91, at(14, 20)]]), at(15)), 'Charged by 14:20');
+  assert.deepEqual([chargedAt(null, at(9)), chargedAt(after([[60, at(8)], [58, at(12)]]), at(13))], ['', '']);
 });

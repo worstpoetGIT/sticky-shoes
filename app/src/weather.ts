@@ -1,10 +1,11 @@
 // The weather of all places on the page. The chosen one is also that of the watch, out of the same answer.
 import * as Location from 'expo-location';
 import { useSyncExternalStore } from 'react';
-import { forecastFrom, isOld } from './air/forecast';
+import { forecastFrom } from './air/forecast';
+import { aheadOf, needsNew, shownWith } from './air/shelf';
 import type { Forecast } from './air/sky';
 import { countyOf } from './air/met';
-import type { Provider, Source } from './air/turns';
+import { PROVIDERS, type Provider, type Source } from './air/turns';
 import { note, noted } from './db';
 import { log } from './log';
 import { shortName, shortOf } from './placeName';
@@ -17,7 +18,7 @@ import { PHONE } from './words';
 export type Area = { here: true } | { name: string; lat: number; lon: number; /** Its name is a town, not a whole address */ town?: true; /** In Ireland, as the warnings call it: EI07 */ county?: string | null };
 type Spot = { lat: number; lon: number; time: number };
 /** `weather` for the watch, `forecast` for the page: out of the same answer. `why`: it is not from the source that was chosen. */
-type Held = { weather: Weather; forecast: Forecast; at: number; source?: Source; why?: string; met?: Met | null };
+type Held = { weather: Weather; forecast: Forecast; at: number; provider?: Provider; light?: true; source?: Source; why?: string; met?: Met | null };
 type State = { areas: Area[]; chosen: number; held: Record<string, Held>; loading: boolean; problem: string };
 
 export const MOST_AREAS = 3;
@@ -105,8 +106,39 @@ export async function shorten() {
   }
 }
 
-async function fetchFor(area: Area, ask: boolean): Promise<Held> {
-  let place: { name: string; lat: number; lon: number; county?: string | null };
+// MARK: The shelf: the last weather of every provider
+
+const shelfName = (provider: Provider) => `weather_shelf_${provider}`;
+const shelves: Partial<Record<Provider, Record<string, Held>>> = {};
+const shelfOf = (provider: Provider) => (shelves[provider] ??= read<Record<string, Held>>(shelfName(provider)) ?? {});
+function shelve(provider: Provider, key: string, fresh: Held) {
+  const own = new Set(state.areas.map(keyOf));
+  shelves[provider] = Object.fromEntries(Object.entries({ ...shelfOf(provider), [key]: fresh }).filter(([one]) => own.has(one)));
+  note(shelfName(provider), JSON.stringify(shelves[provider]));
+}
+
+type Place = { name: string; lat: number; lon: number; county?: string | null };
+/** What does not depend on the provider: the place, its air, and what Met Éireann says */
+type Around = { place: Place; rest: Promise<{ air: unknown; met: Met | null }> };
+const around = new Map<string, Around & { at: number }>();
+const SAME = 4 * 60_000;
+
+async function fetchFor(area: Area, ask: boolean, provider: Provider, light: boolean): Promise<Held> {
+  const key = keyOf(area);
+  const known = around.get(key);
+  const young = !ask && known && Date.now() - known.at < SAME;
+  const now: Around = young ? known : await lookAround(area, ask);
+  if (!young) around.set(key, { ...now, at: Date.now() });
+  const { place } = now;
+  const [{ table: answer, source, why }, { air, met }] = await Promise.all([askWeather(place.lat, place.lon, provider, light), now.rest]);
+  const weather = weatherFrom(answer, place.name);
+  const forecast = forecastFrom(answer, air, place.name, place);
+  if (!weather || !forecast) throw new Error('The weather service sent something unreadable.');
+  return { weather, forecast, at: Date.now(), provider, ...(light && { light }), source, why, met };
+}
+
+async function lookAround(area: Area, ask: boolean): Promise<Around> {
+  let place: Place;
   if ('here' in area) {
     if (ask) {
       const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -120,35 +152,36 @@ async function fetchFor(area: Area, ask: boolean): Promise<Held> {
     place = { ...spot, name: name ?? 'Here', county };
   } else place = area;
   // The air is an extra: without it the rest is still there
-  const [{ table: answer, source, why }, air, met] = await Promise.all([
-    askWeather(place.lat, place.lon),
+  const rest = Promise.all([
     get(airAddressFor(place.lat, place.lon)).catch(() => null),
     askMet(place.lat, place.lon, place.county ?? null).catch((error) => void log(`Met Éireann: ${error}`)),
-  ]);
-  const weather = weatherFrom(answer, place.name);
-  const forecast = forecastFrom(answer, air, place.name, place);
-  if (!weather || !forecast) throw new Error('The weather service sent something unreadable.');
-  return { weather, forecast, at: Date.now(), source, why, met: met ?? null };
+  ]).then(([air, met]) => ({ air: air as unknown, met: met ?? null }));
+  return { place, rest };
 }
 
 const running = new Map<string, Promise<Held>>();
 /** The page and the watch may want it at the same moment: one question is enough */
-function load(area: Area, ask: boolean): Promise<Held> {
+function load(area: Area, ask: boolean, provider = chosenProvider(), light = false): Promise<Held> {
   const key = keyOf(area);
-  const own = running.get(key);
+  const name = `${provider}${light ? ' light' : ''} ${key}`;
+  const own = running.get(name);
   if (own) return own;
-  const asked = fetchFor(area, ask)
+  const asked = fetchFor(area, ask, provider, light)
     .then((fresh) => {
       // Taken off the page in the meantime
       if (state.areas.some((one) => keyOf(one) === key)) {
-        const held = { ...state.held, [key]: fresh };
-        note('weather_held', JSON.stringify(held));
-        set({ held });
+        shelve(provider, key, fresh);
+        // Another one was chosen in the meantime
+        if (provider === chosenProvider() && !(light && state.held[key]?.provider === provider)) {
+          const held = { ...state.held, [key]: fresh };
+          set({ held });
+          note('weather_held', JSON.stringify(held));
+        }
       }
       return fresh;
     })
-    .finally(() => running.delete(key));
-  running.set(key, asked);
+    .finally(() => running.delete(name));
+  running.set(name, asked);
   return asked;
 }
 
@@ -157,7 +190,7 @@ export async function weatherNow(now = false): Promise<Weather | null> {
   const area = chosenArea();
   if (!area) return null;
   const held = state.held[keyOf(area)];
-  if (!now && held && !isOld(held.at, Date.now())) return held.weather;
+  if (!now && held && !needsNew(held, chosenProvider(), Date.now())) return held.weather;
   const fresh = await load(area, now);
   // Another place was chosen in the meantime
   return chosenArea() && keyOf(chosenArea()!) !== keyOf(area) ? weatherNow() : fresh.weather;
@@ -168,7 +201,7 @@ export async function refresh(ask = false): Promise<boolean> {
   const area = chosenArea();
   if (!area) return false;
   const held = state.held[keyOf(area)];
-  if (held && !ask && !isOld(held.at, Date.now())) return false;
+  if (!ask && !needsNew(held, chosenProvider(), Date.now())) return false;
   set({ loading: true, problem: '' });
   try {
     await load(area, ask);
@@ -181,13 +214,25 @@ export async function refresh(ask = false): Promise<boolean> {
   }
 }
 
-/** Another source: what is there is from the old one, so all of it is asked for again */
-export async function chooseProvider(provider: Provider) {
+/** Another source: what was kept of it is there at once, and then it is asked for what is new */
+export function chooseProvider(provider: Provider) {
   if (provider === chosenProvider()) return;
   keepProvider(provider);
-  note('weather_held', '{}');
-  set({ held: {}, problem: '' });
-  await refresh(true);
+  const held = shownWith(state.held, shelfOf(provider), Date.now());
+  set({ held, problem: '' });
+  // Writing and asking come after the picture
+  setTimeout(() => {
+    note('weather_held', JSON.stringify(held));
+    void refresh();
+  }, 50);
+}
+
+/** Keeps the other sources ready while the page is open */
+export async function readyOthers() {
+  const area = chosenArea();
+  if (!area || !heldNow()) return;
+  for (const provider of aheadOf(PROVIDERS, chosenProvider(), (one) => shelfOf(one)[keyOf(area)], Date.now()))
+    await load(area, false, provider, true).catch((error) => log(`Weather ahead, ${provider}: ${error}`));
 }
 export const heldNow = () => {
   const area = chosenArea();

@@ -32,7 +32,7 @@ type Asked = (usize, i32, i32);
 pub struct Google {
     key: Option<String>,
     server: String,
-    a_day: i64,
+    pub a_day: i64,
     a_month: i64,
     /// One at a time: two phones that ask the same at once cost one question
     had: Mutex<HashMap<Asked, (i64, String)>>,
@@ -49,9 +49,18 @@ impl Google {
     }
 }
 
-/// Counts one more question. False when there are none left. Google's day begins at midnight in California.
+/// Google's day begins at midnight in California
+fn day_of(now: i64) -> i64 {
+    (now - 8 * 60 * MINUTE) / (24 * 60 * MINUTE)
+}
+
+pub fn asked_today(db: &Connection, now: i64) -> rusqlite::Result<i64> {
+    db.query_row("SELECT COALESCE(SUM(calls), 0) FROM google_calls WHERE day = ?1", [day_of(now)], |row| row.get(0))
+}
+
+/// Counts one more question. False when there are none left.
 fn count(db: &Connection, a_day: i64, a_month: i64, now: i64) -> rusqlite::Result<bool> {
-    let day = (now - 8 * 60 * MINUTE) / (24 * 60 * MINUTE);
+    let day = day_of(now);
     let (today, month): (i64, i64) = db.query_row(
         "SELECT COALESCE(SUM(calls) FILTER (WHERE day = ?1), 0), COALESCE(SUM(calls), 0) FROM google_calls WHERE day > ?1 - 31",
         [day],

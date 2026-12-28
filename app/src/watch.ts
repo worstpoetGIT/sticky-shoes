@@ -5,7 +5,7 @@ import { countryOf } from './country';
 import { stressWord } from './training';
 import { chargeOf, type Charge } from './charge';
 import { core, keepScreenOn, maySleep, ringer, stayAwake, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
-import { completeSessions, getData, knownWorkouts, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, sleepOf, todaysGoals } from './data';
+import { completeSessions, getData, knownWorkouts, lookedFor, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, sleepOf, todaysGoals, withoutPath } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -504,10 +504,13 @@ function readBreathing() {
   run(() => core({ do: 'breathing', from: since('breathing_read'), to: seconds() }));
 }
 
+/** Workouts whose path is looked for on the watch */
+let pathless: ReturnType<typeof withoutPath> = [];
 function readWorkouts() {
   set({ message: 'Reading your workouts…' });
   // Those read before build 21 lack the steps
-  const from = noted('steps_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY;
+  pathless = withoutPath();
+  const from = Math.min(noted('steps_read') ? since('workouts_read') : seconds() - FIRST_LOOK * DAY, ...pathless.map(({ time }) => seconds(time) - 60));
   run(() => core({ do: 'workouts', from, to: seconds(), known: knownWorkouts() }));
 }
 
@@ -960,6 +963,8 @@ function handle(event: CoreEvent) {
     case 'workouts_done':
       settled();
       log('✓ Workouts read');
+      lookedFor(pathless.map(({ id }) => id));
+      pathless = [];
       completeSessions();
       note('workouts_read', String(seconds()));
       note('steps_read', '1');

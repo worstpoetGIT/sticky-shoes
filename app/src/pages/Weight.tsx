@@ -1,13 +1,14 @@
 import { StyleSheet, View } from 'react-native';
-import { burnOf, SPAN, WEIGHED, weekChange } from '../burn';
+import { burnOf, dayChange, SPAN, WEIGHED, weekChange } from '../burn';
 import { dayStart } from '../calc';
 import { balance, saveWeight, useData, type Data } from '../data';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { pathOf } from '../weight';
 import { WeightLine } from '../WeightLine';
-import { Button, Card, CardTitle, Fact, Grid, HALF, Head, Label, Note, NumberField, Section, Touch } from '../ui';
+import { Button, Card, CardTitle, Fact, Facts, Grid, HALF, Head, Label, Note, NumberField, Section, Touch } from '../ui';
 import type { Open } from '../../App';
+import { Suggested } from './Body';
 import { number } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -48,6 +49,7 @@ export function Weight({ open, close }: { open: Open; close: () => void }) {
   const days = Object.keys(weights).sort().reverse();
   const burn = burnOf(data);
   const change = weekChange(data);
+  const day = dayChange(data);
   const { aDay } = balance(data);
   return (
     <>
@@ -57,10 +59,16 @@ export function Weight({ open, close }: { open: Open; close: () => void }) {
           <Label>Today, kg</Label>
           <NumberField decimal value={weights[data.today] ?? 0} most={400} onDone={(kilos) => saveWeight(kilos)} style={styles.big} />
         </Card>
-        <Fact name="Against last week" value={change === null ? '–' : signed(change)} under={change === null ? 'after two weeks' : 'on average'} />
+        <Facts
+          sides={[
+            { name: 'Against last week', value: change === null ? '–' : signed(change), under: change === null ? 'after two weeks' : 'on average' },
+            { name: 'Against yesterday', value: day === null ? '–' : signed(day), under: day !== null ? 'mostly water' : weights[data.today] ? 'not weighed then' : 'not weighed yet' },
+          ]}
+        />
       </Grid>
       <Note>Weigh yourself in the morning, after the toilet and before you eat or drink. Every Friday is enough for the line. To measure what your body burns it takes about three times a week.</Note>
       <WeightLine weights={weights} today={data.today} path={pathOf(data)} />
+      <Suggested open={open} />
       <Section>YOUR CALORIES</Section>
       <Grid>
         {burn.is === 'measured' ? (

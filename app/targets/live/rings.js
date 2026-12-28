@@ -37,6 +37,7 @@ function part(middle, radius, line, share) {
   return `${start(middle, radius + line / 2, FROM)}${along(middle, radius + line / 2, FROM, end)}${cap(end, end)}${along(middle, radius - line / 2, end, FROM)}${cap(FROM, FROM + Math.PI)}Z`;
 }
 
+/** In the corner of the lock screen iOS may leave a symbol out that does not say how it wants to be drawn, see `properties` below. */
 /** `steps`: of each ring, from the outside, how many sixths */
 function drawing(steps, middle) {
   return steps.map((step, index) => {
@@ -86,7 +87,7 @@ function write(folder) {
     const name = `rings-${steps.join('')}`;
     fs.mkdirSync(path.join(catalog, `${name}.symbolset`));
     fs.writeFileSync(path.join(catalog, `${name}.symbolset`, `${name}.svg`), symbol(steps));
-    fs.writeFileSync(path.join(catalog, `${name}.symbolset`, 'Contents.json'), JSON.stringify({ info, symbols: [{ filename: `${name}.svg`, idiom: 'universal' }] }));
+    fs.writeFileSync(path.join(catalog, `${name}.symbolset`, 'Contents.json'), JSON.stringify({ info, properties: { 'symbol-rendering-intent': 'hierarchical' }, symbols: [{ filename: `${name}.svg`, idiom: 'universal' }] }));
   }
 }
 

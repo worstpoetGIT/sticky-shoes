@@ -4,14 +4,20 @@ import { AppState, BackHandler, Keyboard, Linking, Platform, ScrollView, StyleSh
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAdvice } from './src/advice';
 import { askOnce } from './src/asking';
 import { syncByItself } from './src/auto';
+import { useLiveCredits } from './src/credits';
 import { Footer } from './src/Footer';
 import { SkySign } from './src/air/Signs';
 import { ChartIcon, FoodIcon, GearIcon, RingsIcon, TargetIcon } from './src/icons';
 import { Layer, Pager } from './src/Pager';
 import { Activity } from './src/pages/Activity';
+import { Body } from './src/pages/Body';
 import { Correct } from './src/pages/Correct';
+import { Credits } from './src/pages/Credits';
+import { Eaten } from './src/pages/Eaten';
+import { Film } from './src/pages/Film';
 import { Food } from './src/pages/Food';
 import { Goals } from './src/pages/Goals';
 import { Gym } from './src/pages/Gym';
@@ -28,6 +34,8 @@ import { Readiness } from './src/pages/Readiness';
 import { Report } from './src/pages/Report';
 import { Reminders } from './src/pages/Reminders';
 import { notices, onNotice } from './src/core';
+import { Opening } from './src/Opening';
+import { openingReady, skipOpening, useMayWork } from './src/openingState';
 import { Running } from './src/pages/Running';
 import { Session } from './src/pages/Session';
 import { Settings } from './src/pages/Settings';
@@ -47,12 +55,13 @@ import { Weather } from './src/pages/Weather';
 import { WatchFaces } from './src/pages/WatchFaces';
 import { Wrap } from './src/pages/Wrap';
 import { YumYum } from './src/pages/YumYum';
-import { useData } from './src/data';
+import { getData, saveSettings, useData } from './src/data';
+import { useMayAsk } from './src/workOut';
 import { start, useAccount } from './src/server';
 import { color } from './src/theme';
 import { useWatch } from './src/watch';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'report';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'report' | 'credits' | 'body' | 'eaten' | 'film';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 const WeatherIcon = () => <SkySign sign="some" size={34} line={2} still />;
@@ -130,6 +139,10 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'insights') return <Insights open={open} close={close} />;
   if (name === 'weather') return <Weather close={close} />;
   if (name === 'report') return <Report close={close} />;
+  if (name === 'film') return <Film close={close} />;
+  if (name === 'eaten') return <Eaten day={detail!} close={close} />;
+  if (name === 'body') return <Body close={close} />;
+  if (name === 'credits') return <Credits close={close} />;
   if (name === 'find') return <Find close={close} />;
   if (name === 'maps') return <Maps close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
@@ -152,7 +165,17 @@ function Pages() {
   const { setUp } = useData();
 
   useEffect(() => void start(), []);
-  useEffect(() => (signedIn ? syncByItself() : setPages([])), [signedIn]);
+  const mayWork = useMayWork();
+  useEffect(() => {
+    if (!signedIn) return setPages([]);
+    if (mayWork) return syncByItself();
+  }, [signedIn, mayWork]);
+  // Two frames later all pages are drawn, behind the opening
+  useEffect(() => {
+    if (!ready) return;
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(openingReady)));
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
 
   const leave = useCallback((which: (page: OpenPage) => boolean) => {
     Keyboard.dismiss();
@@ -178,17 +201,35 @@ function Pages() {
     });
   }, [select]);
 
+  useLiveCredits(signedIn, () => open('credits'));
+  useAdvice(signedIn);
+
+  // Whoever was there before this question is asked it once, on one of their phones
+  const mayAsk = useMayAsk(signedIn);
+  const { coach } = useData().settings;
+  useEffect(() => {
+    if (!mayWork || !signedIn || !mayAsk || setUp !== 'yes' || coach) return;
+    const timer = setTimeout(() => {
+      if (getData().settings.coach) return;
+      saveSettings({ coach: { look: '' } });
+      open('body');
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [mayWork, signedIn, mayAsk, setUp, coach]);
+
   const { wanted } = useWatch();
   useEffect(() => {
-    if (wanted && signedIn) open('find');
+    if (!wanted || !signedIn) return;
+    skipOpening();
+    open('find');
   }, [wanted]);
 
   // On a new phone with an account that is set up already, once the page is there
   useEffect(() => {
-    if (!signedIn || setUp !== 'yes') return;
+    if (!mayWork || !signedIn || setUp !== 'yes') return;
     const timer = setTimeout(() => void askOnce(), 1500);
     return () => clearTimeout(timer);
-  }, [signedIn, setUp]);
+  }, [mayWork, signedIn, setUp]);
 
   // A notification was tapped, also when that started the app
   useEffect(() => {
@@ -196,6 +237,7 @@ function Pages() {
     const go = () => {
       const about = notices.tapped();
       if (!about) return;
+      skipOpening();
       if (about === 'gym') open('lifts');
       else if (about === 'weigh') open('weight');
       else if (about === 'receipt') open('insights');
@@ -211,9 +253,13 @@ function Pages() {
   // The weather widget was tapped
   useEffect(() => {
     if (!signedIn || setUp !== 'yes') return;
-    const go = (url?: string | null) => url?.includes('://weather') && select(TABS.findIndex((tab) => tab.name === 'Weather'));
-    Linking.getInitialURL().then((url) => void go(url), () => {});
-    const listening = Linking.addEventListener('url', ({ url }) => void go(url));
+    const go = (url?: string | null) => {
+      if (!url?.includes('://weather')) return;
+      skipOpening();
+      select(TABS.findIndex((tab) => tab.name === 'Weather'));
+    };
+    Linking.getInitialURL().then(go, () => {});
+    const listening = Linking.addEventListener('url', ({ url }) => go(url));
     return () => listening.remove();
   }, [signedIn, setUp]);
 
@@ -269,6 +315,7 @@ export default function App() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         <Pages />
+        <Opening />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

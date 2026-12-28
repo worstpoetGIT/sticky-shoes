@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { dayStart } from '../calc';
 import { getData, saveFood, saveSettings, useData } from '../data';
-import { proteinGoal, together, type Eaten } from '../foods';
+import { proteinOf, together, type Eaten } from '../foods';
 import { feel } from '../haptics';
 import { addTo, change, everyDay, isPlanned, itemsOf, menuOf, SLOTS, sumOf, type DayMenu, type FoodPlan, type Slot } from '../menu';
 import { Text } from '../Text';
@@ -86,13 +86,13 @@ export function AddToMenu({ day, slot, open, close }: { day: number; slot: Slot;
 export function Menu({ open }: { open: Open }) {
   const data = useData();
   const { settings, today } = data;
-  const { foodPlan = {}, profile } = settings;
+  const { foodPlan = {} } = settings;
   const [short, setShort] = useState<(typeof DAYS)[number]>(() => DAYS[(dayStart(today).getDay() + 6) % 7]);
   const day = weekday(short);
   const goal = eatGoal(data, day);
   const menu: DayMenu = foodPlan[day] ?? {};
   const sum = sumOf(menu);
-  const wanted = proteinGoal(profile.weight);
+  const wanted = proteinOf(settings);
   const take = (slot: Slot, at: number, name: string) =>
     Alert.alert(`Remove ${name}?`, undefined, [
       { text: 'Cancel', style: 'cancel' },

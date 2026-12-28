@@ -24,15 +24,19 @@ export function Goals({ open }: { open: Open }) {
       {which === 'gym' && <GymPlans open={open} />}
       <Rings {...edit} which={which} />
       <Note>
-        Your goals follow what you really do, and are new every Monday.{' '}
+        Your goals follow what you really do, and are new every Monday{settings.keepMove ? ', but Move stays as you chose it' : ''}.{' '}
         {which === 'gym' && !settings.gymDays.length
           ? 'Tap the days you go to the gym. The other days use your normal goals.'
           : watched
             ? 'Tap a number to type it. The goals of the day go to your watch at the next sync. A goal of 0 is not sent.'
             : 'Tap a number to type it. A goal of 0 is none.'}
       </Note>
-      <Section>EVERY DAY</Section>
-      <EveryDay {...edit} only={watched ? ['water', 'sleep'] : ['water']} />
+      {which === 'normal' && (
+        <>
+          <Section>EVERY DAY</Section>
+          <EveryDay {...edit} only={watched ? ['water', 'sleep'] : ['water']} />
+        </>
+      )}
       <Section>ABOUT YOU</Section>
       <AboutYou {...edit} />
       <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food.</Note>

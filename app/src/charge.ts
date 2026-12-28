@@ -40,3 +40,13 @@ export function sayCharged(charge: Charge | null, now: number): string {
   const [from, until] = [dayOf(after, now), dayOf(at, now)];
   return `${to === 100 ? '100%' : `At least ${to}%`}, ${from} ${clock(after)} to ${from === until ? '' : `${until} `}${clock(at)}`;
 }
+
+/** Only the time, for next to the battery: "Charged 08:55", "Charged Sun 22:10". "by": our app did not see it, but by then it was. Empty: not known yet. */
+export function chargedAt(charge: Charge | null, now: number): string {
+  const last = charge?.last;
+  if (!last) return '';
+  const { at, after } = last;
+  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000);
+  const day = days === 0 ? '' : `${new Date(at).toLocaleDateString('en-GB', days < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' })} `;
+  return `Charged ${at - after <= CLOSE ? '' : 'by '}${day}${clock(at)}`;
+}

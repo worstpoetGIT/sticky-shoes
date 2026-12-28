@@ -74,6 +74,16 @@ export function together(items: Omit<Eaten, 'name'>[]): Omit<Eaten, 'name'> {
 
 /** Grams a day, for someone who trains: 1.6 for every kilo, which is as much as muscles can use */
 export const proteinGoal = (kilos: number) => Math.round((kilos * 1.6) / 10) * 10;
+/** One's own, else by the weight */
+export const proteinOf = ({ protein, profile }: { protein?: number; profile: { weight: number } }) => protein || proteinGoal(profile.weight);
+
+/** By the hour it was logged. After midnight it still belongs to dinner. */
+const MEALS = [['Breakfast', 4], ['Lunch', 11], ['Dinner', 16]] as const;
+/** What was eaten on a day, as its meals: only those there were */
+export function mealsOf<T extends { time: number }>(food: T[]): { name: string; items: T[] }[] {
+  const nameAt = (time: number) => MEALS.findLast(([, from]) => new Date(time).getHours() >= from)?.[0] ?? 'Dinner';
+  return MEALS.map(([name]) => ({ name, items: food.filter(({ time }) => nameAt(time) === name) })).filter(({ items }) => items.length);
+}
 
 /** What was eaten before, each once, the newest first: to log it again with a tap */
 export function eatenBefore<T extends { name: string }>(food: T[], most = 6): T[] {

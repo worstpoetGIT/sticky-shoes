@@ -87,6 +87,9 @@ public class StickyCoreModule: Module {
     }.runOnQueue(.main)
     AsyncFunction("ring") { () -> String in Ringer.shared.ring() }.runOnQueue(.main)
     AsyncFunction("quiet") { Ringer.shared.quiet() }.runOnQueue(.main)
+    AsyncFunction("soundLoad") { (address: String) in Sounds.shared.load(address) }.runOnQueue(.main)
+    AsyncFunction("soundPlay") { Sounds.shared.play() }.runOnQueue(.main)
+    AsyncFunction("soundStop") { Sounds.shared.stop() }.runOnQueue(.main)
     AsyncFunction("noticesAllowed") { (promise: Promise) in Notices.allowed { promise.resolve($0) } }
     AsyncFunction("noticesAllow") { (promise: Promise) in Ringer.allow { promise.resolve($0) } }
     AsyncFunction("noticesPlan") { (list: [PlannedNotice]) in try await Notices.shared.plan(list) }
@@ -99,11 +102,12 @@ public class StickyCoreModule: Module {
       Events("onChoose")
       Prop("selected") { (view: DockView, index: Int) in view.choose(index) }
     }
+    View(FilmView.self) {
+      ViewName("Film")
+      AsyncFunction("record") { (view: FilmView, seconds: Double, name: String, promise: Promise) in view.record(seconds: seconds, name: name, promise: promise) }
+    }
     AsyncFunction("stepsCounted") { (from: Double, to: Double) async throws -> [String: Any] in
       try await Steps.counted(from: from, to: to)
-    }
-    AsyncFunction("appleWeather") { (lat: Double, lon: Double) async throws -> String in
-      try await AppleWeather.told(lat: lat, lon: lon)
     }
     AsyncFunction("findPlaces") { (typed: String, near: [Double]?) -> [FoundPlace] in
       try await findPlaces(typed, near: near)

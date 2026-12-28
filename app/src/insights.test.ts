@@ -68,6 +68,13 @@ test('workouts, kilos, records and rings', () => {
   assert.equal(week.headline, 'You trained more often than the week before.');
 });
 
+test('the whole week together, and each of its workouts', () => {
+  const activity = [['2026-03-03', 50], ['2026-03-05', 60], ['2026-03-06', 2], ['2026-02-24', 45]].map(([day, minutes], id) => ({ id: `${id}`, day, minutes, type: 'outdoor_walk', km: 3, time: Date.parse(`${day}T12:00`) }));
+  const week = insightOf(make('2026-03-09', 15, (day) => (day >= '2026-03-02' ? 9000 : 6000), { activity }), 'Week', rangeOf('Week', '2026-03-02'));
+  assert.deepEqual([week.total?.steps, week.total?.km.toFixed(1)], [63_000, '44.1']);
+  assert.deepEqual(week.workouts.map(({ id }) => id), ['1', '0']);
+});
+
 test('losing weight is good for someone who wants to weigh less', () => {
   const data = make('2026-03-09', 15, () => 6000);
   data.settings.weights = { '2026-02-25': 81, '2026-03-04': 80, '2026-03-06': 80.4 };

@@ -1,5 +1,7 @@
 // See android/src/main/java/com/stickyshoes/core/StickyCoreModule.kt
-import { requireNativeModule } from 'expo';
+import { requireNativeModule, requireNativeView } from 'expo';
+import type { ComponentType, Ref } from 'react';
+import type { ViewProps } from 'react-native';
 import type { StickyCore } from './core';
 
 /** What only the Android edition has, see Track.kt */
@@ -8,6 +10,8 @@ type OnAndroid = {
   trackStop(): Promise<void>;
   /** [latitude, longitude, height, accuracy, seconds since 1970] */
   trackTake(): [number, number, number | null, number, number][];
+  /** Puts a picture or a video into the photos */
+  keepFile(address: string): Promise<void>;
   batteryFree(): boolean;
   batteryAllow(): void;
   addListener(event: 'fixes', tell: () => void): { remove(): void };
@@ -26,7 +30,6 @@ const missing: Partial<Record<keyof StickyCore, unknown>> = {
   cancelWake: nothing,
   // Android does it by itself, see background.android.ts
   refreshIn: nothing,
-  appleWeather: none,
   musicNow: none,
   musicPress: none,
   musicVolume: none,
@@ -45,3 +48,6 @@ export const native = new Proxy({} as StickyCore & OnAndroid, {
 });
 /** The dock of iOS 26. Everyone else gets the bar of Footer.tsx. */
 export const NativeDock = (_: { style?: object; selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }) => null;
+/** Films what is inside of it. `record` gives the address of the video, see FilmView.swift and FilmView.kt. */
+export type Filming = { record(seconds: number, name: string): Promise<string> };
+export const NativeFilm = requireNativeView<ViewProps & { ref?: Ref<Filming> }>('StickyCore', 'Film') as ComponentType<ViewProps & { ref?: Ref<Filming> }>;

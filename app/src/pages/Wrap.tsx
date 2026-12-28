@@ -15,6 +15,7 @@ import { Icon, type Shape } from '../icons';
 import { yearOf, type Year } from '../insights';
 import { HEADING } from '../letters';
 import { setText } from '../lifts';
+import { keepFile } from '../send';
 import { sharePicture } from '../share';
 import { Text } from '../Text';
 import { color } from '../theme';
@@ -28,6 +29,8 @@ const MARATHON = 42.195;
 const date = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 const whole = (value: number) => Math.round(value).toLocaleString('en');
 const one = (value: number) => (Math.round(value * 10) / 10).toLocaleString('en');
+/** Kilos of a body, as the scales say them */
+const two = (value: number) => (Math.round(value * 100) / 100).toLocaleString('en');
 const plural = (count: number, word: string) => `${whole(count)} ${word}${Math.round(count) === 1 ? '' : 's'}`;
 
 /** From 0 to 1, again and again. `back`: and down again. */
@@ -431,8 +434,8 @@ function scenesOf(year: Year): Scene[] {
     weight && {
       id: 'weight', back: color.leaf, ink: black, art: (size) => <Jumping shape="scale" {...size} />,
       words: (
-        <Words ink={black} over={weight.last === weight.first ? 'You kept your weight' : `You went from ${weight.first} kg to`} to={weight.last} show={one} unit="kg">
-          {weight.last !== weight.first && <Line ink={black}>{one(Math.abs(weight.last - weight.first))} kg {weight.last < weight.first ? 'less' : 'more'} than at the start.</Line>}
+        <Words ink={black} over={weight.last === weight.first ? 'You kept your weight' : `You went from ${weight.first} kg to`} to={weight.last} show={two} unit="kg">
+          {weight.last !== weight.first && <Line ink={black}>{two(Math.abs(weight.last - weight.first))} kg {weight.last < weight.first ? 'less' : 'more'} than at the start.</Line>}
         </Words>
       ),
     },
@@ -552,6 +555,7 @@ export function Wrap({ year: number, close }: { year: number; close: () => void 
       {last && (
         <Animated.View entering={FadeIn.delay(500)} pointerEvents="box-none" style={[styles.share, { bottom: bottom + 24 }]}>
           <Button strong title="Share" onPress={() => void sharePicture(poster, `sticky-shoes-${number}`)} />
+          {keepFile && <Button title="Save to photos" onPress={() => void sharePicture(poster, `sticky-shoes-${number}`, true)} />}
           <Button title="Again" onPress={() => { setIndex(0); feel.tick(); }} />
         </Animated.View>
       )}

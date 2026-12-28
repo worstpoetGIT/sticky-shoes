@@ -217,7 +217,7 @@ export function Plan({ type, again, open, close }: { type: string; again?: strin
           </Card>
         ))}
       </Grid>
-      {mine.length > 0 && <Note>Routes you started or opened from a file. They stay on this phone.</Note>}
+      {mine.length > 0 && <Note>Routes you started or opened from a file. Only you see them.</Note>}
     </>
   );
 }

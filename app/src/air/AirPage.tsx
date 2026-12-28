@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { feel } from '../haptics';
+import { Icon } from '../icons';
 import { HEADING, SMALLER } from '../letters';
 import { skyWord } from '../sky';
 import { Text } from '../Text';
@@ -12,6 +13,7 @@ import { Roll, wideOf } from './Roll';
 import { signOf } from './sign';
 import { MoonSign, SIGN_OF, SkySign } from './Signs';
 import { PAGES, type Forecast, type Moment } from './sky';
+import { LINE, sizeFor } from './fit';
 import { sentences } from './moods';
 import { inWords, outside } from './outside';
 import { BEHIND, STATS } from './stats';
@@ -21,6 +23,16 @@ const dayOf = (time: number, index: number) => (index ? DAYS[new Date(time).getD
 const hourOf = (time: number) => new Date(time).getHours();
 /** What is at the bottom: now, and the six */
 const TABS = ['now', 'temp', 'rain', 'sun', 'clouds', 'air', 'moon'];
+
+/** While the page is filmed: how big it is there. Then it shows one place only, and nothing that is there to be pressed. */
+export const InFilm = createContext<{ width: number; height: number } | null>(null);
+/** The room there is: the film, or the whole screen */
+function useRoom() {
+  const film = useContext(InFilm);
+  const window = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
+  return film ? { ...film, top: 8 } : { width: window.width, height: window.height, top };
+}
 
 /** Small words next to each other, a line under the chosen one */
 function Words({ names, chosen, onChoose, spread = false }: { names: string[]; chosen: number; onChoose: (index: number) => void; spread?: boolean }) {
@@ -36,8 +48,13 @@ function Words({ names, chosen, onChoose, spread = false }: { names: string[]; c
   );
 }
 
-/** Its words come up one after the other */
-function Line({ over, strong, soft, size }: Advice & { size: number }) {
+type Room = { width: number; height: number };
+/** The small line over a sentence, and some air above it */
+const OVER = 30;
+
+/** Its words come up one after the other. `room`: with more words than fit in there, the letters get smaller. */
+function Line({ over, strong, soft, size: wanted, room }: Advice & { size: number; room?: Room }) {
+  const size = room ? sizeFor(`${strong} ${soft}`.split(' '), wanted, room.width, room.height - OVER) : wanted;
   const words = [...strong.split(' ').map((word) => ({ word, colour: INK })), ...soft.split(' ').map((word) => ({ word, colour: FAINT }))];
   const [come] = useState(() => words.map(() => new Animated.Value(0)));
   useEffect(() => {
@@ -48,7 +65,7 @@ function Line({ over, strong, soft, size }: Advice & { size: number }) {
       <Text style={styles.over}>{over}</Text>
       <View style={styles.sentence}>
         {words.map(({ word, colour }, index) => (
-          <Animated.Text key={index} style={[styles.strong, { color: colour, fontSize: size * SMALLER, lineHeight: size * 1.1, opacity: come[index], transform: [{ translateY: come[index].interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{word}{' '}</Animated.Text>
+          <Animated.Text key={index} style={[styles.strong, { color: colour, fontSize: size * SMALLER, lineHeight: size * LINE, opacity: come[index], transform: [{ translateY: come[index].interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{word}{' '}</Animated.Text>
         ))}
       </View>
     </View>
@@ -63,6 +80,7 @@ function Sentences({ forecast, on, size }: { forecast: Forecast; on: boolean; si
   const now = forecast.hours[0];
   const all = useMemo(() => sentences(forecast), [forecast.place, now.time, now.code, Math.round(now.feels ?? now.temperature)]);
   const [at, setAt] = useState(0);
+  const [room, setRoom] = useState<Room>();
   const [gone] = useState(() => new Animated.Value(1));
   const one = all[at % all.length];
   const next = () => Animated.timing(gone, { toValue: 0, duration: 170, useNativeDriver: true }).start(() => {
@@ -76,9 +94,14 @@ function Sentences({ forecast, on, size }: { forecast: Forecast; on: boolean; si
     return () => clearTimeout(timer);
   }, [one, on]);
   return (
-    <Pressable accessibilityRole="button" accessibilityHint="Shows another one" onPressIn={feel.tick} onPress={next}>
-      <Animated.View style={{ opacity: gone }}><Line key={at} {...one} size={size} /></Animated.View>
-    </Pressable>
+    <View style={styles.rest} onLayout={({ nativeEvent: { layout } }) => setRoom(layout)}>
+      <Pressable accessibilityRole="button" accessibilityHint="Shows another one" onPressIn={feel.tick} onPress={next}>
+        <Animated.View style={{ opacity: gone }}>
+          {/* Every sentence is a line of its own: new weather brings another one with more words */}
+          <Line room={room} key={`${at} ${one.over} ${one.strong} ${one.soft}`} {...one} size={size * (one.strong.length + one.soft.length > 42 ? 0.8 : 1)} />
+        </Animated.View>
+      </Pressable>
+    </View>
   );
 }
 
@@ -115,9 +138,10 @@ const Column = ({ name, moment, children }: { name: string; moment: Pick<Moment,
 
 function Now({ forecast, on, met, from }: { forecast: Forecast; on: boolean; met?: MetLine; from?: From }) {
   const [span, setSpan] = useState(1);
-  const { width, height } = useWindowDimensions();
+  const filmed = !!useContext(InFilm);
+  const { width, height } = useRoom();
   // Everything has to fit on small phones too
-  const short = height < 780;
+  const short = height < (from && met ? 900 : 780);
   return (
     <>
       <View style={[styles.block, short && { marginTop: 12, gap: 8 }]}>
@@ -155,7 +179,7 @@ function Now({ forecast, on, met, from }: { forecast: Forecast; on: boolean; met
             <Text style={[styles.rowText, { color: SOFT }]}>met éireann</Text>
             <View style={styles.warning}>
               {met.tint && <View style={[styles.dot, { backgroundColor: met.tint }]} />}
-              <Text style={[styles.rowText, styles.value, { color: INK }]} numberOfLines={1}>{met.text} ›</Text>
+              <Text style={[styles.rowText, styles.value, { color: INK }]} numberOfLines={1}>{filmed ? met.text.replace(', report', '') : `${met.text} ›`}</Text>
             </View>
           </Pressable>
         )}
@@ -169,7 +193,6 @@ function Now({ forecast, on, met, from }: { forecast: Forecast; on: boolean; met
           );
         })}
       </View>
-      <View style={styles.rest} />
       <Sentences forecast={forecast} on={on} size={Math.min(35, width / 11.6, height / 24)} />
     </>
   );
@@ -252,25 +275,39 @@ type Around = {
   place: number;
   onPlace: (index: number) => void;
   onAdd: () => void;
+  /** Something small in the upper right corner */
+  corner?: { text: string; onPress: () => void };
   below: number;
   met?: MetLine;
   from?: From;
+  /** Shares this place as a film */
+  onShare?: () => void;
+  /** Whose numbers these are */
+  source?: string;
   /** Whose weather it is, which all of them ask for */
   credit?: { text: string; onPress: () => void };
 };
 
-const Places = ({ places, place, onPlace, onAdd }: Around) => (
-  <View style={styles.places}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.placeRow}>
-      <Words names={[...places, places.length ? 'add…' : 'add a place…']} chosen={places.length ? place : -1} onChoose={(index) => (index < places.length ? onPlace(index) : onAdd())} />
-    </ScrollView>
-  </View>
-);
+function Places({ places, place, onPlace, onAdd, corner }: Around) {
+  const filmed = !!useContext(InFilm);
+  return (
+    <View style={styles.places}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.placeRow}>
+        {filmed ? <Words names={[places[place]]} chosen={0} onChoose={() => {}} /> : (
+          <Words names={[...places, places.length ? 'add…' : 'add a place…']} chosen={places.length ? place : -1} onChoose={(index) => (index < places.length ? onPlace(index) : onAdd())} />
+        )}
+      </ScrollView>
+      {corner && (
+        <Pressable accessibilityRole="button" hitSlop={12} onPressIn={feel.tick} onPress={corner.onPress} style={styles.corner}><Text style={[styles.wordText, { color: SOFT }]}>{corner.text}</Text></Pressable>
+      )}
+    </View>
+  );
+}
 
 function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on: boolean }) {
-  const { below, met, from, credit } = around;
-  const { top } = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { below, met, from, credit, onShare } = around;
+  const filmed = !!useContext(InFilm);
+  const { width, height, top } = useRoom();
   const [tab, setTab] = useState(0);
   const [week, setWeek] = useState(false);
   const [at, setAt] = useState(0);
@@ -323,11 +360,14 @@ function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on:
     <View style={[styles.page, { paddingTop: top + 8, paddingBottom: below }]} {...swipe}>
       <Places {...around} />
       <View style={[styles.head, { height: size * 0.86 }]}>
-        <View style={{ marginTop: -size * 0.07, marginLeft: -size * 0.035 }}><Roll text={figure} size={size} /></View>
+        <View style={{ marginTop: -size * 0.07, marginLeft: -size * 0.035 }}><Roll text={figure} size={size} of={around.source} /></View>
         <View style={styles.beside}>
           {tab === 6 ? <MoonSign {...moment.moon} size={46} /> : <SkySign key={tab ? PAGES[tab - 1] : signOf(moment)} sign={tab ? SIGN_OF[PAGES[tab - 1]] : signOf(moment)} size={50} still={!on} />}
           {tab > 0 && !degree && unit !== '' && <Text style={styles.unit}>{unit.toLowerCase().replace('/', '/\u200b')}</Text>}
         </View>
+        {onShare && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Share as a video" hitSlop={14} onPressIn={feel.tick} onPress={onShare} style={styles.share}><Icon shape="share" tint={SOFT} size={21} /></Pressable>
+        )}
       </View>
       <Animated.View style={[styles.below, { opacity: slide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [-1, 1], outputRange: [-70, 70] }) }] }]}>
         <Text style={styles.line}>{under}</Text>
@@ -338,7 +378,7 @@ function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on:
           <Now forecast={forecast} on={on} met={met} from={from} />
         )}
       </Animated.View>
-      <View style={styles.tabs}><Words names={TABS} chosen={tab} onChoose={go} spread /></View>
+      {!filmed && <View style={styles.tabs}><Words names={TABS} chosen={tab} onChoose={go} spread /></View>}
       {credit && <Text style={styles.credit} onPress={credit.onPress} suppressHighlighting>{credit.text}</Text>}
     </View>
   );
@@ -347,6 +387,7 @@ function Weather({ forecast, on, ...around }: Around & { forecast: Forecast; on:
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#000000', paddingHorizontal: 28 },
   places: { height: 30, marginBottom: 26 },
+  corner: { position: 'absolute', top: 4, right: 0, paddingLeft: 12, backgroundColor: '#000000' },
   placeRow: { paddingRight: 20, paddingTop: 4 },
   words: { flexDirection: 'row', gap: 20 },
   spread: { justifyContent: 'space-between', gap: 0 },
@@ -354,6 +395,7 @@ const styles = StyleSheet.create({
   under: { height: 1.5, marginTop: 4 },
   head: { flexDirection: 'row', alignItems: 'flex-start' },
   beside: { marginLeft: 8, marginTop: 0, gap: 3, flexShrink: 1 },
+  share: { position: 'absolute', top: 0, right: 0 },
   unit: { color: INK, marginLeft: 5, fontSize: 15, fontWeight: '600' },
   below: { flex: 1 },
   line: { color: INK, fontSize: 18, lineHeight: 24, fontWeight: '600' },
@@ -369,7 +411,8 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 40 },
   bar: { width: 7, borderRadius: 3.5 },
   ways: { marginTop: 14 },
-  rest: { flex: 1 },
+  /** What is left of the page, and the sentence stands at its end */
+  rest: { flex: 1, justifyContent: 'flex-end' },
   over: { color: SOFT, fontSize: 12.5, fontWeight: '500', marginBottom: 5 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap' },
   strong: { fontFamily: HEADING, letterSpacing: -0.4 },

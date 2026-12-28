@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allFoods, eatenBefore, FOODS, inside, nutrientsOf, proteinGoal, together } from './foods.ts';
+import { allFoods, eatenBefore, FOODS, inside, mealsOf, nutrientsOf, proteinGoal, together } from './foods.ts';
 
 test('the list has every food once, with numbers that can be', () => {
   assert.equal(new Set(FOODS.map(({ name }) => name)).size, FOODS.length);
@@ -36,4 +36,12 @@ test('of a meal, and for a day', () => {
 
 test('only what is known is kept with an entry', () => {
   assert.deepEqual(nutrientsOf({ protein: 0, fat: undefined, carbs: 4 }), { protein: 0, carbs: 4 });
+});
+
+test('a day of food as breakfast, lunch and dinner', () => {
+  const at = (hour: number) => ({ time: new Date(2026, 11, 21, hour, 30).getTime(), hour });
+  const found = mealsOf([at(8), at(10), at(13), at(19), at(1), at(3)]).map(({ name, items }) => [name, items.map(({ hour }) => hour)]);
+  assert.deepEqual(found, [['Breakfast', [8, 10]], ['Lunch', [13]], ['Dinner', [19, 1, 3]]]);
+  assert.deepEqual(mealsOf([at(13)]).map(({ name }) => name), ['Lunch']);
+  assert.deepEqual(mealsOf([]), []);
 });

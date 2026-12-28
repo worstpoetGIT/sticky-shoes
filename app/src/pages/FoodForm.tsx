@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
 import { inside, type Dish, type Eaten } from '../foods';
-import { inWords, mealOf, partsOf, type Part } from '../sentence';
+import { feel } from '../haptics';
+import { PlateIcon } from '../icons';
+import { inWords, mealOf, needsNobody, partsOf, type Part } from '../sentence';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Button, Card, Field, Grid, Label, Section, Tile } from '../ui';
+import { Button, Card, Field, Grid, Label, Note, Section, Status, Tile, Touch } from '../ui';
+import { useMayAsk, workOut, type WorkedOut } from '../workOut';
 
 const digits = (text: string) => text.replace(/\D/g, '');
 const NUMBERS = [['calories', 'Calories', 5], ['protein', 'Protein, g', 4], ['fat', 'Fat, g', 4], ['carbs', 'Carbs, g', 4]] as const;
@@ -27,6 +30,14 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
   const [changes, setChanges] = useState<Record<string, Change>>({});
   const [own, setOwn] = useState<Partial<Record<Name, string>>>(() => (old ? Object.fromEntries(NUMBERS.flatMap(([name]) => (old[name] === undefined ? [] : [[name, String(old[name])]]))) : {}));
   const [asking, setAsking] = useState<string>();
+  /** From Google, for exactly these words */
+  const [told, setTold] = useState<WorkedOut>();
+  /** The weight in that answer, when it was corrected */
+  const [weighed, setWeighed] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState('');
+  const latest = useRef(text);
+  latest.current = text;
 
   const read = useMemo(() => (reading ? partsOf(text, typing) : []), [text, typing, reading]);
   const parts = read.map((part) => changedPart(part, changes[part.text]));
@@ -36,6 +47,8 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
 
   const write = (next: string) => {
     if (known || !reading) setOwn({});
+    setTold(undefined);
+    setWhy('');
     setReading(true);
     setText(next);
   };
@@ -43,6 +56,34 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
     setOwn({});
     setChanges({ ...changes, [part.text]: { ...changes[part.text], ...more } });
   };
+  const take = (answer: WorkedOut, times: number) => setOwn(Object.fromEntries(NUMBERS.map(([name]) => [name, String(Math.round(times * (name === 'calories' ? answer.likely : answer[name])))])));
+  /** Another weight of the same food needs no new question */
+  const times = told && told.grams > 0 && Number(weighed) > 0 ? Number(weighed) / told.grams : 1;
+  const weigh = (answer: WorkedOut, typed: string) => {
+    setWeighed(typed);
+    take(answer, answer.grams > 0 && Number(typed) > 0 ? Number(typed) / answer.grams : 1);
+  };
+  const askGoogle = async () => {
+    Keyboard.dismiss();
+    setBusy(true);
+    setWhy('');
+    try {
+      const answer = await workOut(text.trim());
+      // Something else was typed in the meantime
+      if (latest.current === text) {
+        setTold(answer);
+        setWeighed(String(Math.round(answer.grams)));
+        setReading(false);
+        take(answer, 1);
+        feel.done();
+      }
+    } catch (error) {
+      feel.failed();
+      setWhy(`${error instanceof Error ? error.message : error} ${known ? 'Below is what this phone works out by itself.' : 'You can type the numbers yourself.'}`);
+    }
+    setBusy(false);
+  };
+  const mayAsk = useMayAsk();
   const save = () => {
     const words = text.trim().replace(/\s+/g, ' ');
     const numbers = Object.fromEntries(NUMBERS.flatMap(([name]) => (valueOf(name) === '' ? [] : [[name, Number(valueOf(name))]])));
@@ -51,6 +92,9 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
     setOwn({});
     setChanges({});
     setAsking(undefined);
+    setTold(undefined);
+    setWhy('');
+    setReading(true);
   };
 
   return (
@@ -70,6 +114,28 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
           submitBehavior="blurAndSubmit"
         />
       </Card>
+      {busy && <ActivityIndicator color={color.dim} />}
+      {mayAsk && !busy && !told && text.trim().length > 1 && !needsNobody(text, parts) && (
+        <Touch name="Ask" onPress={() => void askGoogle()} radius={24} style={styles.plate}>
+          <PlateIcon />
+        </Touch>
+      )}
+      {why !== '' && <Status failed>{why}</Status>}
+      {told && (
+        <Grid>
+          <Card style={styles.wide}>
+            <Label>{told.known ? 'From Google, asked before' : 'From Google'}</Label>
+            <Text style={styles.likely}>≈ {Math.round(times * told.likely)} kcal</Text>
+            <Text style={styles.dim}>between {Math.round(times * told.low)} and {Math.round(times * told.high)}</Text>
+            <View style={styles.weight}>
+              <Field value={weighed} onChangeText={(typed) => weigh(told, digits(typed))} keyboardType="number-pad" maxLength={4} selectTextOnFocus style={styles.grams} />
+              <Text style={styles.dim}>g</Text>
+            </View>
+            <Text style={styles.dim}>{told.left === 0 ? 'That was your last new meal for today' : `${told.left} more to ask today`}</Text>
+          </Card>
+        </Grid>
+      )}
+      {told && <Note>Is the weight wrong? Change it here, and all numbers follow. That does not cost a question.</Note>}
       <Grid>
         {parts.map((part, index) => {
           const { dish, grams, about, missed, others } = part;
@@ -131,9 +197,11 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
 
 const styles = StyleSheet.create({
   wide: { width: '100%' },
+  plate: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8 },
   weight: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   grams: { minWidth: 30, fontSize: 24, fontWeight: '700', paddingVertical: 0 },
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
+  likely: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unsure: { color: color.orange, fontSize: 13 },
   other: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   choices: { gap: 10 },

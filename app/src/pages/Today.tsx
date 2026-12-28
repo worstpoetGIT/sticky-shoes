@@ -4,7 +4,8 @@ import { ACTIVITIES, span } from '../activities';
 import { isGymDay, average, dayId } from '../calc';
 import { turnCounting, useCounting } from '../counting';
 import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData, watchless } from '../data';
-import { proteinGoal, together } from '../foods';
+import { chargedAt, sayCharged } from '../charge';
+import { proteinOf, together } from '../foods';
 import { Battery } from '../icons';
 import { wrapNow } from '../insights';
 import { Rings } from '../Rings';
@@ -36,30 +37,34 @@ export const fraction = (value: number | null | undefined, goal: number) => (val
 const RINGS = 284;
 
 function SyncChip({ open }: { open: Open }) {
-  const { phase, silent, message, syncedAt, battery } = useWatch();
+  const { phase, silent, message, syncedAt, battery, charge } = useWatch();
   const busy = phase !== 'off' && !silent;
   const failed = phase === 'off' && !['Synced', 'Not connected'].includes(message);
   const synced = syncedAt && syncedAt.toDateString() === new Date().toDateString() ? `Synced ${clock(syncedAt)}` : 'Sync watch';
+  const charged = busy ? '' : chargedAt(charge, Date.now());
   return (
     <Touch name="Sync the watch" onPress={() => (busy ? open('watch') : syncWatch())} radius={16} style={styles.chip}>
-      <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.orange : syncedAt ? color.green : color.off }]} />
-      <Text numberOfLines={1} style={[styles.chipText, busy && styles.long]}>{busy ? message : failed ? 'Not synced' : synced}</Text>
-      {battery !== null && (
-        <View style={styles.battery} accessible accessibilityLabel={`Watch battery ${battery}%`}>
-          <Battery level={battery} tint={battery <= 20 ? color.red : '#fff'} />
-          <Text style={[styles.chipText, { color: battery <= 20 ? color.red : color.green }]}>{battery}%</Text>
-        </View>
-      )}
+      <View style={styles.chipRow}>
+        <View style={[styles.dot, { backgroundColor: failed ? color.red : busy ? color.orange : syncedAt ? color.green : color.off }]} />
+        <Text numberOfLines={1} style={[styles.chipText, busy && styles.long]}>{busy ? message : failed ? 'Not synced' : synced}</Text>
+        {battery !== null && (
+          <View style={styles.battery} accessible accessibilityLabel={`Watch battery ${battery}%. Last charged: ${sayCharged(charge, Date.now())}`}>
+            <Battery level={battery} tint={battery <= 20 ? color.red : '#fff'} />
+            <Text style={[styles.chipText, { color: battery <= 20 ? color.red : color.green }]}>{battery}%</Text>
+          </View>
+        )}
+      </View>
+      {charged !== '' && <Text numberOfLines={1} style={styles.charged}>{charged}</Text>}
     </Touch>
   );
 }
 
-/** What you burned, and the balance once there is food to weigh against it. How it is worked out is on the page of food. */
+/** What you burned, and the balance once there is food to weigh against it. */
 function CaloriesCard({ open }: { open: Open }) {
   const data = useData();
   const { eaten, burned, resting, moving, measured } = balance(data);
   const { protein } = together(data.food.filter((item) => item.day === data.today));
-  const wanted = proteinGoal(data.settings.profile.weight);
+  const wanted = proteinOf(data.settings);
   const left = burned === null ? null : eaten - burned;
   const line = (name: string, value: string, tint: string = color.dim) => (
     <View style={styles.between}>
@@ -356,10 +361,12 @@ export function Today({ open }: { open: Open }) {
 }
 
 const styles = StyleSheet.create({
-  right: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingHorizontal: 10, flexShrink: 1, marginLeft: 8 },
+  right: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  chip: { alignItems: 'flex-end', justifyContent: 'center', minHeight: 32, paddingHorizontal: 10, flexShrink: 1, marginLeft: 8 },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 7, maxWidth: '100%' },
   battery: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 3 },
   chipText: { color: color.text, fontSize: 13, fontWeight: '600', flexShrink: 0 },
+  charged: { color: color.dim, fontSize: 11, fontWeight: '500', fontVariant: ['tabular-nums'] },
   /** Only this one may be cut off */
   long: { flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },

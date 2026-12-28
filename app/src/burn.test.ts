@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { burnOf, restOf, weekChange } from './burn.ts';
+import { burnOf, dayChange, restOf, weekChange } from './burn.ts';
 import { moveDay, restingCalories } from './calc.ts';
 import type { Data } from './data';
 
@@ -72,4 +72,11 @@ test('this week against the last', () => {
   const change = weekChange(person({ noise: 0 }))!;
   assert.ok(change < -0.3 && change > -0.6, `${change}`);
   assert.equal(weekChange(person({ days: 3 })), null);
+});
+
+test('today against yesterday, as the scales say it', () => {
+  const at = (weights: Record<string, number>) => dayChange({ ...person({}), settings: { ...person({}).settings, weights } });
+  assert.equal(at({ [TODAY]: 80.65, [moveDay(TODAY, -1)]: 81.3 }), -0.65);
+  assert.equal(at({ [TODAY]: 80, [moveDay(TODAY, -1)]: 80 }), 0);
+  assert.deepEqual([at({ [TODAY]: 80 }), at({ [moveDay(TODAY, -1)]: 80 }), at({ [TODAY]: 80, [moveDay(TODAY, -2)]: 81 })], [null, null, null]);
 });

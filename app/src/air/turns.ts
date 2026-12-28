@@ -1,11 +1,11 @@
 // Who is asked for the weather, and how old an answer may be. Sums only, so that it can be tested without a phone.
 
-export type Provider = 'apple' | 'google' | 'meteo';
+export type Provider = 'google' | 'meteo';
 export type Source = Provider | 'met';
 
-/** The first choice of a phone comes first. On Android there is no Apple. */
-export const providersOn = (system: string): Provider[] => (system === 'ios' ? ['apple', 'google', 'meteo'] : ['google', 'meteo']);
-export const NAMES: Record<Provider, string> = { apple: 'Apple Weather', google: 'Google', meteo: 'Open-Meteo' };
+/** The first one is the choice of a phone where nobody chose */
+export const PROVIDERS: Provider[] = ['google', 'meteo'];
+export const NAMES: Record<Provider, string> = { google: 'Google', meteo: 'Open-Meteo' };
 
 /** The chosen one, then Open-Meteo, and in Ireland Met Éireann when that does not answer either */
 export function turnsOf(chosen: Provider, ireland: boolean): Source[] {

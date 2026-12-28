@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FOODS } from './foods.ts';
-import { inWords, mealOf, partsOf } from './sentence.ts';
+import { inWords, mealOf, needsNobody, partsOf } from './sentence.ts';
 
 /** "~" in front of grams that were not said */
 const read = (text: string, typing = false) => partsOf(text, typing).map(({ dish, grams, about }) => `${dish?.name ?? '?'} ${about ? '~' : ''}${grams}`);
@@ -79,4 +79,17 @@ test('what was changed by hand is written so that it reads the same again', () =
   const parts = partsOf('1/3 potato boiled, 150 g tofu');
   assert.equal(inWords(parts), '57 g potato boiled, 150 g tofu');
   assert.deepEqual(partsOf(inWords(parts)).map(({ dish, grams }) => [dish, grams]), parts.map(({ dish, grams }) => [dish, grams]));
+});
+
+test('where it is from is not a food', () => {
+  all({
+    'chicken biryani from a takeaway, 400 g': ['Chicken biryani 400'],
+    'a pizza from the takeaway': ['Pizza ~350'],
+  });
+});
+
+test('nobody is asked about what the phone knows', () => {
+  const free = (text: string) => needsNobody(text, partsOf(text));
+  for (const text of ['200 g rice', '2 eggs', '2 bananas and 150 g paneer']) assert.ok(free(text), text);
+  for (const text of ['rice', 'a bowl of dal', '200 g dal makhani special', '2 eggs and something else', 'chicken biryani from a takeaway, 400 g', '']) assert.ok(!free(text), text);
 });

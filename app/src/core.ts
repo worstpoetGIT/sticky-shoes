@@ -1,5 +1,4 @@
 // The Rust core, see core/src/ffi.rs
-import type { AppleTold } from './air/apple';
 import type { Walked } from './phoneDay';
 import type { Lead } from './lead';
 import type { NativeModule } from 'expo';
@@ -202,7 +201,6 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   widgetSky(shown: string | null): void;
   widgetDrawn(): number | null;
   widgetTaps(): { key: string; id: string; ml: number; time: number; gone: boolean }[];
-  appleWeather(lat: number, lon: number): Promise<string>;
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
   musicNow(): Promise<Playing>;
   musicPress(button: string): Promise<string>;
@@ -211,6 +209,9 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   musicAllow(): Promise<boolean>;
   ring(): Promise<string>;
   quiet(): Promise<void>;
+  soundLoad(address: string): Promise<void>;
+  soundPlay(): Promise<void>;
+  soundStop(): Promise<void>;
   noticesAllowed(): Promise<'yes' | 'ask' | 'no'>;
   noticesAllow(): Promise<boolean>;
   noticesPlan(list: PlannedNotice[]): Promise<void>;
@@ -272,8 +273,6 @@ export const widgets = {
 };
 export const onWidgetDrink = (tell: () => void) => native.addListener('drink', tell);
 
-/** See AppleWeather.swift and air/apple.ts. Fails when the signature of the app does not allow it. */
-export const appleWeather = async (lat: number, lon: number): Promise<AppleTold> => JSON.parse(await native.appleWeather(lat, lon));
 export const findAddresses = (typed: string, near: [number, number] | null) => native.findPlaces(typed, near);
 
 /** What plays on the iPhone, see Music.swift */
@@ -291,6 +290,13 @@ export const ringer = {
   /** Answers with what happened, for the log */
   ring: () => native.ring(),
   quiet: () => native.quiet(),
+};
+const silently = (work: Promise<void>) => void work.catch(() => {});
+/** The sound of the opening. Not in silent mode, and other music plays on. See Sounds.swift and Sounds.kt. */
+export const sound = {
+  load: (address: string) => silently(native.soundLoad(address)),
+  play: () => silently(native.soundPlay()),
+  stop: () => silently(native.soundStop()),
 };
 export const onMusic = (tell: () => void) => native.addListener('music', tell);
 

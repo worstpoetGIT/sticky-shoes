@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { forgetEverything, onChange, reload } from './data';
 import { note, noted, settle, unsent, type Stored } from './db';
 import { log } from './log';
+import { whenOpen } from './openingState';
 import { keep } from './store';
 import { leaveYumYum } from './yumyum';
 
@@ -28,7 +29,7 @@ export const useAccount = () => useSyncExternalStore(subscribe, () => state);
 
 let token: string | null = null;
 
-class Refused extends Error {
+export class Refused extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }
@@ -125,7 +126,7 @@ let running: Promise<void> | null = null;
 export function soon(wait: number) {
   if (!token) return;
   clearTimeout(timer);
-  timer = setTimeout(() => void sync(), wait);
+  timer = setTimeout(() => whenOpen(() => void sync()), wait);
 }
 
 /** One at a time: a second call waits for the first, then looks again */

@@ -18,7 +18,7 @@ const CODE_LIFE: i64 = 10 * MINUTE;
 const TRIES: i64 = 5;
 const SESSION_LIFE: i64 = 180 * DAY;
 
-fn hex(bytes: impl AsRef<[u8]>) -> String {
+pub fn hex(bytes: impl AsRef<[u8]>) -> String {
     bytes.as_ref().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

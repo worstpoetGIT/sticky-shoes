@@ -1,5 +1,6 @@
 import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { inShort, openCredits, useCredits } from './credits';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { Icon, type Shape } from './icons';
@@ -34,15 +35,25 @@ export const Status = ({ failed = false, children }: { failed?: boolean } & Insi
 export const Section = ({ children }: Inside) => <Text style={styles.section}>{children}</Text>;
 
 /** `fit`: a title that may be long gets smaller, not wider */
-export const Head = ({ over, title, fit = false, children }: { over?: string; title: string; fit?: boolean; children?: ReactNode }) => (
-  <View style={styles.head}>
+export const Head = ({ over, title, fit = false, children }: { over?: string; title: string; fit?: boolean; children?: ReactNode }) => {
+  const credits = useCredits();
+  const photo = useContext(InPhoto);
+  const seen = credits && !photo;
+  return (
+  <View style={[styles.head, seen && !over && styles.lower]}>
     <View style={fit && styles.headline}>
-      {over && <Text style={styles.over}>{over.toUpperCase()}</Text>}
+      {over && <View style={styles.above}><Text style={styles.over}>{over.toUpperCase()}</Text></View>}
       <Text style={styles.title} adjustsFontSizeToFit={fit} numberOfLines={fit ? 1 : undefined}>{title}</Text>
     </View>
     {children}
+    {seen && (
+      <Pressable accessibilityLabel={`Credits left: ${inShort(credits)}`} hitSlop={12} onPressIn={feel.tick} onPress={openCredits} style={styles.credits}>
+        <Text style={styles.creditsText}>{inShort(credits)}</Text>
+      </Pressable>
+    )}
   </View>
-);
+  );
+};
 
 /** The square with the arrow, as everywhere on an iPhone. Not on the picture itself. */
 export const ShareButton = ({ onPress }: { onPress: () => void }) =>
@@ -57,29 +68,47 @@ export const CardTitle = ({ shape, tint, children }: { shape: Shape; tint: strin
   </View>
 );
 
+type Said = { name: string; value: string; unit?: string; under?: string; tint?: string; underTint?: string };
+const Told = ({ name, value, unit = '', under = '', tint = color.soft, underTint }: Said) => (
+  <>
+    <Text style={[styles.label, { color: tint }]}>{name}</Text>
+    <View>
+      <Text style={styles.fact} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={1}>{value}<Text style={styles.unit}>{unit && ` ${unit}`}</Text></Text>
+      {under !== '' && <Text style={[styles.unit, underTint !== undefined && { color: underTint }]}>{under}</Text>}
+    </View>
+  </>
+);
+
 /** One number with its name, as a card */
-export function Fact({ name, value, unit = '', under = '', tint = color.soft, underTint, onPress }: {
-  name: string;
-  value: string;
-  unit?: string;
-  under?: string;
-  tint?: string;
-  underTint?: string;
-  onPress?: () => void;
-}) {
-  const content = (
-    <>
-      <Text style={[styles.label, { color: tint }]}>{name}</Text>
-      <View>
-        <Text style={styles.fact} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={1}>{value}<Text style={styles.unit}>{unit && ` ${unit}`}</Text></Text>
-        {under !== '' && <Text style={[styles.unit, underTint !== undefined && { color: underTint }]}>{under}</Text>}
-      </View>
-    </>
-  );
+export function Fact({ onPress, ...said }: Said & { onPress?: () => void }) {
+  const content = <Told {...said} />;
   return onPress ? (
     <Touch onPress={onPress} radius={22} style={[styles.card, styles.spread]}>{content}</Touch>
   ) : (
     <View style={[styles.card, styles.spread]} accessible>{content}</View>
+  );
+}
+
+/** Several numbers in one card: slide sideways for the next one */
+export function Facts({ sides }: { sides: Said[] }) {
+  const [wide, setWide] = useState(0);
+  const [at, setAt] = useState(0);
+  const land = (x: number) => {
+    const next = Math.min(sides.length - 1, Math.max(0, Math.round(x / wide)));
+    if (next !== at) feel.tick();
+    setAt(next);
+  };
+  return (
+    <View style={[styles.card, styles.sides]} onLayout={({ nativeEvent }) => setWide(nativeEvent.layout.width)}>
+      <ScrollView horizontal pagingEnabled nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={({ nativeEvent }) => land(nativeEvent.contentOffset.x)}>
+        {(wide ? sides : sides.slice(0, 1)).map((said) => (
+          <View key={said.name} style={[styles.side, styles.spread, { width: wide || undefined }]} accessible><Told {...said} /></View>
+        ))}
+      </ScrollView>
+      <View style={styles.dots} pointerEvents="none">
+        {sides.map(({ name }, index) => <View key={name} style={[styles.dot, index === at && styles.dotOn]} />)}
+      </View>
+    </View>
   );
 }
 
@@ -214,7 +243,7 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, decim
   most?: number;
   /** Without a thousands separator, for years */
   plain?: boolean;
-  /** One digit behind the point, for kilos */
+  /** Two digits behind the point, for kilos: kept as the scales say it */
   decimal?: boolean;
   style?: TextInputProps['style'];
 }) {
@@ -225,7 +254,7 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, decim
       onFocus={() => setTyped(value ? String(value) : '')}
       onChangeText={(text) => setTyped(decimal ? text.replace(',', '.').replace(/[^\d.]/g, '') : text.replace(/\D/g, ''))}
       onBlur={() => {
-        const number = Math.min(most, Math.round((Number(typed ?? value) || 0) * 10) / 10);
+        const number = Math.min(most, Math.round((Number(typed ?? value) || 0) * 100) / 100);
         setTyped(null);
         if (number !== value) onDone(number);
       }}
@@ -240,6 +269,11 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, decim
 const styles = StyleSheet.create({
   card: { ...HALF, backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   spread: { justifyContent: 'space-between' },
+  sides: { padding: 0, overflow: 'hidden' },
+  side: { padding: 14, gap: 8 },
+  dots: { position: 'absolute', right: 14, bottom: 14, flexDirection: 'row', gap: 5 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: color.off },
+  dotOn: { backgroundColor: color.text },
   fact: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unit: { color: color.dim, fontSize: 13, fontWeight: '400' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
@@ -247,7 +281,13 @@ const styles = StyleSheet.create({
   headline: { flexShrink: 1 },
   share: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 2 },
-  over: { color: color.dim, fontSize: 12, fontWeight: '600' },
+  /** Room for the credits, where nothing stands above the title */
+  lower: { paddingTop: 16 },
+  credits: { position: 'absolute', top: 0, right: 2 },
+  creditsText: { color: color.dim, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  /** It may be longer than the title, and then runs above what stands next to that */
+  above: { height: 15 },
+  over: { position: 'absolute', left: 0, top: 0, width: 250, color: color.dim, fontSize: 12, lineHeight: 15, fontWeight: '600' },
   title: { color: color.text, fontFamily: HEADING, fontSize: 34, letterSpacing: -0.5 },
   section: { color: color.dim, fontFamily: HEADING, fontSize: 12, marginTop: 8, marginLeft: 4 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },

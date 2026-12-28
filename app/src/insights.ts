@@ -1,7 +1,7 @@
 // What a week, a month and a year were like. Sums only, so that it can be tested without a phone.
 import { ACTIVITIES } from './activities.ts';
 import { average, dayId, dayStart, moveDay, sum } from './calc.ts';
-import type { Data } from './data';
+import type { Activity, Data, With } from './data';
 import { records, volumeOf, type LiftSet } from './lifts.ts';
 import { apart } from './naps.ts';
 import { color } from './theme.ts';
@@ -111,6 +111,10 @@ export type Insight = {
   /** Days of the week, 0 for Sunday, with the steps on them. Only for a month with at least three of each. */
   weekdays: { most: [number, number]; least: [number, number] } | null;
   records: LiftSet[];
+  /** All steps and kilometres together, on the days that are over */
+  total: { steps: number; km: number } | null;
+  /** The newest first */
+  workouts: With<Activity>[];
 };
 
 const workoutsIn = ({ activity }: Data, { from, to }: Range) => activity.filter(({ day, minutes }) => day >= from && day <= to && minutes >= LEAST_MINUTES);
@@ -180,6 +184,8 @@ export function insightOf(data: Data, part: Part, range: Range): Insight {
     nights: slept.length > 1 && slept[0].asleep > slept[slept.length - 1].asleep ? { longest: slept[0], shortest: slept[slept.length - 1] } : null,
     weekdays: part === 'Month' && byWeekday.every((steps) => steps.length >= 3) ? { most: week[0], least: week[6] } : null,
     records: records(data.lifts, range.from, range.to),
+    total: stepsOn.length > 1 ? { steps: stepsOn.reduce((all, { steps }) => all + steps, 0), km: own.reduce((all, day) => all + (data.days[day]?.distance ?? 0), 0) / 1000 } : null,
+    workouts: [...did].sort((a, b) => b.time - a.time),
   };
 }
 

@@ -69,6 +69,10 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry StickyShoes-unsigned.ipa Payload
+          # The symbols of the control in the corner of the lock screen, as iOS will find them
+          xcrun assetutil --info "$APP/PlugIns/StickyShoesLive.appex/Assets.car" > "$RUNNER_TEMP/assets.json"
+          grep -c '"Name" : "rings-' "$RUNNER_TEMP/assets.json" || true
+          grep -B12 -A12 -m1 '"Name" : "rings-303"' "$RUNNER_TEMP/assets.json" || true
           # The same app without the card on the lock screen and the widgets, for a signature that does not cover them
           test -d "$APP/PlugIns/StickyShoesLive.appex"
           rm -rf Payload/StickyShoes.app/PlugIns

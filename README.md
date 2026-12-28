@@ -34,6 +34,8 @@ The *Android app* workflow builds an APK with a test signature and tries it on a
 
 You sign in with a code sent by email. Health data, food, water, activities, strength sets and goals are stored on the Sticky Shoes
 server, with a copy on the phone; you can export it, or delete the account with everything in it from Settings.
+When you ask about a meal, the server passes only its words to Google and remembers the answer under a fingerprint of them.
+When you say how you want your body to be, Google gets that together with your age, sex, height, weight, target weight and how much you move, to work out goals for food and moving. It never gets a name or an email, and the server keeps nothing of it.
 Weather services learn the place to about five kilometres. Google is asked by the server, which has the key (`GOOGLE_WEATHER_KEY`) and keeps
 no list of who asked or where.
 The Huawei account ID and the pairing key stay in the iPhone's Keychain and never go to the server.
@@ -54,7 +56,7 @@ The core can also send routes and street maps to the watch (`course.rs`, `street
 format of the routes is from Gadgetbridge, that of the maps was worked out by Me7c7 in
 [HDataResearch](https://codeberg.org/Me7c7/HDataResearch) (MIT).
 
-The way you took stays on your phone. Your start and destination go to the server to find a route and are not kept.
+The way you took is saved with your account, like your other data, so that it is there on your next phone. Nobody else gets to see it. Your start and destination go to the server to find a route and are not kept.
 
 ## Credits and licence
 
@@ -70,11 +72,13 @@ it is not covered by the AGPL licence of the code.
 
 The project is built with AI assistance.
 
+The people of the icon walk in the opening (`app/src/walk.ts`), and the same rights apply to them. Its steps are made from recordings by mikeask, TinyWorlds and Fantozzi at [OpenGameArt](https://opengameart.org) (all CC0); the gum and the zoom are made for this app.
+
 Fonts: [Peace Sans](https://www.fontsquirrel.com/fonts/peace-sans) by Sergey Ryadovoy and Jovanny Lemonad for titles, [Open Sauce One](https://github.com/marcologous/Open-Sauce-Fonts) for everything else (its empty signs, such as ½ and ≈, are taken out, so that the phone draws its own), both SIL Open Font License.
 
 Food: [McCance and Widdowson's Composition of Foods Integrated Dataset 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), contains public sector information licensed under the Open Government Licence v3.0, and [USDA FoodData Central](https://fdc.nal.usda.gov) (public domain). What you type is read on the phone: "half a potato with 150 g of tofu" goes to no server and to no AI. `scripts/foods.py` makes the table.
 
-Weather: you choose in Settings. [Apple Weather](https://weatherkit.apple.com/legal-attribution.html), when the signature of the app allows it; Google (Google Maps Platform), with your own key, which only stays in the Keychain of your phone; or [Open-Meteo](https://open-meteo.com) (CC BY 4.0), a mix of five weather services (Met Office, DWD, ECMWF, Météo-France and the Canadian one). When the chosen one does not answer, it is Open-Meteo, and in Ireland [Met Éireann](https://www.met.ie) after that. Its warnings and its report are shown in Ireland word for word: copyright Met Éireann, source met.ie, under its [open data licence](https://data.gov.ie/dataset/met-eireann-forecast-api). Whether it rains right now is what the radar sees: weather data by [RainViewer](https://www.rainviewer.com). Air quality and pollen are from the Copernicus Atmosphere Monitoring Service, by Open-Meteo. The services learn the place only to about five kilometres. The mix of five was tested on 5,230 hours at the airports of Dublin and Shannon in autumn 2026: when it says 40 %, it rained in 39 of 100 hours. The sun and the moon are worked out on the phone.
+Weather: you choose on the Weather page: Google (Google Maps Platform), asked by our server, which has the key; or [Open-Meteo](https://open-meteo.com) (CC BY 4.0), a mix of five weather services (Met Office, DWD, ECMWF, Météo-France and the Canadian one). When the chosen one does not answer, it is Open-Meteo, and in Ireland [Met Éireann](https://www.met.ie) after that. Its warnings and its report are shown in Ireland word for word: copyright Met Éireann, source met.ie, under its [open data licence](https://data.gov.ie/dataset/met-eireann-forecast-api). Whether it rains right now is what the radar sees: weather data by [RainViewer](https://www.rainviewer.com). Air quality and pollen are from the Copernicus Atmosphere Monitoring Service, by Open-Meteo. The services learn the place only to about five kilometres. The mix of five was tested on 5,230 hours at the airports of Dublin and Shannon in autumn 2026: when it says 40 %, it rained in 39 of 100 hours. The sun and the moon are worked out on the phone.
 
 Maps: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles. Map data, routes and places:
 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the ODbL.

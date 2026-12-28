@@ -13,6 +13,22 @@ fn app() -> App {
         secret: Arc::from(&b"0123456789abcdef0123456789abcdef"[..]),
         closed: false,
         google: Arc::new(google::Google::new(None, "", 0, 0)),
+        kitchen: Arc::new(kitchen("", 0)),
+        admin: None,
+    }
+}
+
+/// `patience` in thousandths of a second
+fn kitchen(server: &str, patience: u64) -> food::Kitchen {
+    let model = |name: &str, cost| food::Model { name: name.into(), cost };
+    food::Kitchen {
+        key: Some("secret".into()),
+        server: server.into(),
+        models: [model("slow", (1.5, 7.5)), model("quick", (0.3, 2.5))],
+        patience: std::time::Duration::from_millis(patience),
+        each: 3,
+        all: 5,
+        everyone: true,
     }
 }
 
@@ -102,6 +118,14 @@ async fn people_only_see_their_own_data() {
     call(&app, "POST", "/v1/sync", &one, json!({ "since": 0, "records": [water("w", json!(750), 5)] })).await;
     let (_, answer) = call(&app, "POST", "/v1/sync", &two, json!({ "since": 0, "records": [] })).await;
     assert_eq!(answer["records"], json!([]));
+    // The way of a workout comes along to one's next phone, and to nobody else
+    let way = json!({ "kind": "route", "id": "watch-1", "data": [[1.5, 2.5, null, 7]], "updated": 6 });
+    assert_eq!(call(&app, "POST", "/v1/sync", &one, json!({ "since": 0, "records": [way.clone()] })).await.0, 200);
+    let next = sign_in(&app, "one@example.com").await;
+    let (_, answer) = call(&app, "POST", "/v1/sync", &next, json!({ "since": 0, "records": [] })).await;
+    assert_eq!(answer["records"][1], way);
+    let (_, answer) = call(&app, "POST", "/v1/sync", &two, json!({ "since": 0, "records": [] })).await;
+    assert_eq!(answer["records"], json!([]));
     assert_eq!(call(&app, "POST", "/v1/sync", "nonsense", json!({ "since": 0, "records": [] })).await.0, 401);
 }
 
@@ -183,4 +207,118 @@ async fn google_is_asked_once_for_everyone_nearby() {
     assert_eq!(asked.lock().unwrap().len(), 2);
     assert_eq!(call(&app, "GET", "/v1/google/secrets?lat=1&lon=1", &token, json!({})).await.0, 404);
     assert_eq!(call(&app, "GET", "/v1/google/now?lat=95&lon=1", &token, json!({})).await.0, 400);
+}
+
+/// Stands in for Google. "slow" takes a while over soup, and fails over pie. Nobody knows cake.
+async fn cook() -> (String, Arc<Mutex<Vec<String>>>) {
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let heard = asked.clone();
+    let answer = move |Json(request): Json<Value>| async move {
+        if request["input"].as_str().unwrap().contains("dietitian") {
+            let wish = request["input"].as_str().unwrap().rsplit("Wish: ").next().unwrap().to_string();
+            heard.lock().unwrap().push(format!("wish: {wish}"));
+            let text = json!({ "eat": if wish.contains("odd") { 90 } else { 2100 }, "eat_gym": 2200, "protein": 145, "moving": 550, "moving_gym": 700, "why": " Slow and steady. " }).to_string();
+            return Ok(Json(json!({ "steps": [{ "content": [{ "type": "text", "text": text }] }], "usage": { "total_input_tokens": 600, "total_output_tokens": 200 } })));
+        }
+        let (model, words) = (request["model"].as_str().unwrap().to_string(), request["input"].as_str().unwrap().rsplit("Eaten: ").next().unwrap().to_string());
+        heard.lock().unwrap().push(format!("{model}: {words}"));
+        if words == "cake" || (model == "slow" && words == "pie") {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        if model == "slow" && words == "soup" {
+            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        }
+        let likely = if words == "stone" { 0 } else if model == "slow" { 500 } else { 400 };
+        let text = json!({ "grams": 300, "low": 450, "likely": likely, "high": 450, "protein": 20, "fat": 10, "carbs": 60 }).to_string();
+        Ok(Json(json!({
+            "steps": [{ "type": "thought", "text": "hm" }, { "type": "model_output", "content": [{ "type": "text", "text": text }] }],
+            "usage": { "total_input_tokens": 400, "total_output_tokens": 80, "total_thought_tokens": 20 },
+        })))
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, Router::new().route("/interactions", post(answer))).await });
+    (address, asked)
+}
+
+#[tokio::test]
+async fn a_meal_is_worked_out_once_and_three_times_a_day() {
+    let (address, asked) = cook().await;
+    let app = App { kitchen: Arc::new(kitchen(&address, 500)), admin: Some(1), ..app() };
+    let eat = |token: String, words: &'static str| {
+        let app = app.clone();
+        async move { call(&app, "POST", "/v1/food", &token, json!({ "text": words })).await }
+    };
+    assert_eq!(eat(String::new(), "dal").await.0, 401);
+    let one = sign_in(&app, "one@example.com").await;
+    let two = sign_in(&app, "two@example.com").await;
+    let (status, dal) = eat(one.clone(), "Dal  and rice ").await;
+    // The range always goes around the likely value
+    assert_eq!((status, &dal["likely"], &dal["low"], &dal["high"], &dal["left"], &dal["known"]), (200, &json!(500.0), &json!(450.0), &json!(500.0), &json!(2), &json!(false)));
+    let (_, again) = eat(two.clone(), "dal and RICE").await;
+    assert_eq!((&again["likely"], &again["left"], &again["known"]), (&json!(500.0), &json!(3), &json!(true)), "remembered for everyone, and free");
+    assert_eq!(eat(one.clone(), "soup").await.1["likely"], json!(400.0), "the quick one answers when the first takes too long");
+    assert_eq!(eat(one.clone(), "pie").await.1["likely"], json!(400.0), "and when it fails");
+    assert_eq!(eat(one.clone(), "bread").await.0, 429, "three a day");
+    assert_eq!(eat(one.clone(), "pie").await.0, 200, "what is known still comes");
+    assert_eq!(eat(two.clone(), "cake").await.0, 502);
+    assert_eq!(eat(two.clone(), "rice").await.1["left"], json!(2), "a question without an answer is not counted");
+    assert_eq!(eat(two.clone(), "x").await.0, 400);
+    assert!(asked.lock().unwrap().contains(&"slow: dal and rice".to_string()));
+
+    let mut mine = kitchen(&address, 500);
+    mine.everyone = false;
+    let alone = App { kitchen: Arc::new(mine), ..app.clone() };
+    assert_eq!([call(&alone, "GET", "/v1/food", &one, json!({})).await.0, call(&alone, "GET", "/v1/food", &two, json!({})).await.0], [204, 403]);
+    assert_eq!(call(&alone, "POST", "/v1/food", &two, json!({ "text": "tea" })).await.0, 403, "with a free key only whoever builds it");
+
+    // Also what came too late has to be paid, so it is kept for the next time
+    tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+    let (_, soup) = eat(two.clone(), "Soup!").await;
+    assert_eq!((&soup["likely"], &soup["known"]), (&json!(500.0), &json!(true)));
+    let (status, credits) = call(&app, "GET", "/v1/credits", &one, json!({})).await;
+    let (slow, quick) = (400.0 * 1.5 + 100.0 * 7.5, 400.0 * 0.3 + 100.0 * 2.5);
+    assert_eq!(status, 200);
+    assert!((credits["spent"].as_f64().unwrap() - (3.0 * slow + 2.0 * quick)).abs() < 0.01, "{credits}");
+    assert_eq!((&credits["models"][0]["name"], &credits["models"][0]["late"]), (&json!("slow"), &json!(1)));
+    assert_eq!(call(&app, "GET", "/v1/credits", &two, json!({})).await.0, 404, "only for whoever pays");
+    assert_eq!(call(&app, "POST", "/v1/credits", &two, json!({ "dollars": 5 })).await.0, 404);
+    assert_eq!(call(&app, "POST", "/v1/credits", &one, json!({ "dollars": 5 })).await.0, 204);
+    let (_, credits) = call(&app, "GET", "/v1/credits", &one, json!({})).await;
+    assert!((credits["paid"].as_f64().unwrap() - credits["spent"].as_f64().unwrap() - 5e6).abs() < 0.01, "{credits}");
+
+    // What is no food is not paid for again either
+    assert_eq!(eat(two.clone(), "stone").await.1["known"], json!(false));
+    let (_, stone) = eat(two.clone(), "stone").await;
+    assert_eq!((&stone["likely"], &stone["known"]), (&json!(0.0), &json!(true)));
+}
+
+#[tokio::test]
+async fn goals_come_four_times_a_day_and_only_for_a_real_body() {
+    let (address, asked) = cook().await;
+    let app = App { kitchen: Arc::new(kitchen(&address, 500)), admin: Some(1), ..app() };
+    let one = sign_in(&app, "one@example.com").await;
+    let body = |change: Value| {
+        let mut body = json!({
+            "male": true, "age": 30, "height": 180, "weight": 85.2, "average": 85.0, "target": 80, "months": 6, "rest": 1850, "measured": false, "moving": 450,
+            "moving_gym": 700, "gym_days": 3, "least": 1950, "most": 2300, "look": "Lean and muscular", "words": "",
+        });
+        body.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+        body
+    };
+    assert_eq!(call(&app, "POST", "/v1/goals", "", body(json!({}))).await.0, 401);
+    for wrong in [json!({ "age": 15 }), json!({ "least": 800 }), json!({ "most": 1900 }), json!({ "words": "x".repeat(601) })] {
+        assert_eq!(call(&app, "POST", "/v1/goals", &one, body(wrong.clone())).await.0, 400, "{wrong}");
+    }
+    let (status, goals) = call(&app, "POST", "/v1/goals", &one, body(json!({ "words": "no gym on Sundays" }))).await;
+    assert_eq!((status, &goals["eat"], &goals["protein"], &goals["why"]), (200, &json!(2100.0), &json!(145.0), &json!("Slow and steady.")));
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "wish: Lean and muscular. no gym on Sundays");
+    assert_eq!(call(&app, "POST", "/v1/goals", &one, body(json!({ "words": "odd" }))).await.0, 502, "an answer that cannot be is none");
+    assert_eq!(call(&app, "POST", "/v1/goals", &one, body(json!({}))).await.0, 200);
+    assert_eq!(call(&app, "POST", "/v1/goals", &one, body(json!({ "look": "", "words": "no more belly" }))).await.0, 200);
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "wish: no more belly");
+    assert_eq!(call(&app, "POST", "/v1/goals", &one, body(json!({ "look": "" }))).await.0, 400, "without a wish there is nothing to work out");
+    assert_eq!(call(&app, "POST", "/v1/goals", &one, body(json!({}))).await.0, 429);
+    let (_, credits) = call(&app, "GET", "/v1/credits", &one, json!({})).await;
+    assert!((credits["spent"].as_f64().unwrap() - 4.0 * (600.0 * 1.5 + 200.0 * 7.5)).abs() < 0.01, "{credits}");
 }

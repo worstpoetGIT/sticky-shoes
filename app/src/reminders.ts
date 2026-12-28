@@ -6,6 +6,8 @@ import { aimOn, planOn, progress } from './gym.ts';
 import { menuOf, type Slot } from './menu.ts';
 import { howItIs } from './air/advice.ts';
 import { judge } from './air/outside.ts';
+import { span } from './activities.ts';
+import { insightOf, rangeOf } from './insights.ts';
 import type { Forecast } from './air/sky.ts';
 
 /** When they come, in minutes after midnight */
@@ -64,6 +66,18 @@ function goodHours({ settings, activity }: Data, now: number, { hours, shift = 0
   });
 }
 
+/** What the last week was, once it is over. No weight: others may see the lock screen. */
+export function weekInShort(data: Data): string {
+  const { total, workouts, numbers, headline } = insightOf(data, 'Week', rangeOf('Week', data.today, -1));
+  const asleep = numbers.find(({ id }) => id === 'sleep');
+  const facts = [
+    total && `${total.steps.toLocaleString('en-GB')} steps`,
+    total && workouts.length > 0 && `${workouts.length} ${workouts.length === 1 ? 'workout' : 'workouts'}`,
+    asleep && `${span(asleep.value)} of sleep a night`,
+  ].filter(Boolean);
+  return facts.length ? `${facts.join(', ')}.${headline ? ` ${headline}` : ''}` : '';
+}
+
 export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: string): Notice[] {
   const { settings, today, food, lifts, water, activity } = data;
   const { reminders } = settings;
@@ -80,7 +94,8 @@ export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: s
       if (time.getTime() > now) found.push({ id: `${kind}-${day}`, kind, title, body: cut(body), time: time.getTime() / 1000 });
     };
 
-    if (week === 1) say('receipt', 'Your Workout Receipt', 'See how your last week went.');
+    // Until Monday nobody knows the numbers. The app is woken in time to put them in.
+    if (week === 1) say('receipt', 'Your Workout Receipt', (!ahead && weekInShort(data)) || 'See how your last week went.');
     if (ahead >= DAYS) continue;
     if (isGymDay(day, settings)) {
       const plan = progress(planOn(day, settings), lifts.find((one) => one.day === day)?.sets ?? []);

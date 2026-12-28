@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { weatherFrom } from '../sky.ts';
-import { fromApple, type AppleHour, type AppleTold } from './apple.ts';
 import { forecastFrom } from './forecast.ts';
 import { fromGoogle } from './google.ts';
 import { countyOf, dublinAhead, fromMet, inIreland, reportFrom, warningsFrom } from './met.ts';
 import { sunAt } from './moon.ts';
 import { ACROSS, AROUND, isRain, newest, spotOn } from './radar.ts';
 import { codeNow, tableOf, withRadar, type Spell } from './spells.ts';
-import { isOver, isStale, partsNeeded, providersOn, turnsOf } from './turns.ts';
+import { isOver, isStale, partsNeeded, turnsOf } from './turns.ts';
 
 const HOUR = 3600;
 /** 14:20 in Greenwich */
@@ -88,22 +86,6 @@ test('the next hour in quarters, from pieces of two minutes', () => {
   assert.deepEqual(soon.map((value) => Math.round(value * 10) / 10), [3, 3, 3, 0, 0]);
 });
 
-const ahour = (index: number, more: Partial<AppleHour> = {}): AppleHour => {
-  const { sky: _, ...rest } = spell({ time: START + index * HOUR, temperature: 11 + index });
-  return { ...rest, word: 'mostlyCloudy', ...more };
-};
-test('from Apple, with the names it uses', () => {
-  const told: AppleTold = {
-    offset: 3600, now: ahour(0, { word: 'drizzle', mm: 0.4, chance: 100 }), hours: Array.from({ length: 25 }, (_, index) => ahour(index, index === 3 ? { word: 'heavyRain', chance: 90, mm: 5 } : {})), pieces: [], legal: '',
-    days: [4, 5].map((day) => ({ time: Date.UTC(2026, 4, day) / 1000 - 3600, word: 'thunderstorms', high: 17, low: 8, feels: null, sunrise: NOW, sunset: NOW, humidity: null, mm: 6, chance: 80, cover: null, wind: 20, gust: null, from: 200, uv: 4 })),
-  };
-  const page = forecastFrom(tableOf(fromApple(told, NOW)), null, 'x', DUBLIN)!;
-  assert.deepEqual([page.hours[0].code, page.hours[1].code, page.hours[3].code, page.days[0].code, page.days[1].high], [51, 3, 65, 95, 17]);
-  // Every field that Swift writes is one that is read here
-  const swift = readFileSync(new URL('../../modules/sticky-core/ios/AppleWeather.swift', import.meta.url), 'utf8');
-  for (const name of [...Object.keys(ahour(0)), ...Object.keys(told.days[0]), 'offset', 'now', 'hours', 'days', 'pieces', 'legal']) assert.ok(swift.includes(`"${name}"`), name);
-});
-
 const met = (from: number) => {
   const point = (at: number, degrees: number) => `<time datatype="forecast" from="${iso(at)}" to="${iso(at)}"><location altitude="30"><temperature id="TTT" unit="celsius" value="${degrees}"/><windDirection id="dd" deg="255.0" name="W"/><windSpeed id="ff" mps="5.0" beaufort="3" name="x"/><windGust id="ff_gust" mps="10.0"/><humidity value="80.0" unit="percent"/><pressure id="pr" unit="hPa" value="1013.5"/><cloudiness id="NN" percent="20.0"/><dewpointTemperature id="TD" unit="celsius" value="2.3"/></location></time>`;
   const fall = (at: number, long: number, mm: number, chance: number, symbol: string) => `<time datatype="forecast" from="${iso(at)}" to="${iso(at + long * HOUR)}"><location altitude="30"><precipitation unit="mm" value="${mm}" minvalue="0.0" maxvalue="0.3" probability="${chance}"/><symbol id="${symbol}" number="2"/></location></time>`;
@@ -154,8 +136,7 @@ test('the radar looks at the right place', () => {
 });
 
 test('who is asked, one after the other', () => {
-  assert.deepEqual([providersOn('ios'), providersOn('android')], [['apple', 'google', 'meteo'], ['google', 'meteo']]);
-  assert.deepEqual([turnsOf('apple', true), turnsOf('google', false), turnsOf('meteo', true)], [['apple', 'meteo', 'met'], ['google', 'meteo'], ['meteo', 'met']]);
+  assert.deepEqual([turnsOf('google', true), turnsOf('google', false), turnsOf('meteo', true)], [['google', 'meteo', 'met'], ['google', 'meteo'], ['meteo', 'met']]);
 });
 
 test('nothing is asked again before it is old', () => {

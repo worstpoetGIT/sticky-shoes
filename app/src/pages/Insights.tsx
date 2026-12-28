@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { span } from '../activities';
+import { ACTIVITIES, span } from '../activities';
 import { dayStart } from '../calc';
 import { useData, type Data, hasWatch } from '../data';
 import { insightOf, newestOf, rangeOf, WRAP_FROM, WRAP_UNTIL, wrapNow, yearsOf, type Part, type Range, type Shown } from '../insights';
 import { HEADING } from '../letters';
 import { setText } from '../lifts';
+import { duration } from '../route';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, CardTitle, Choice, Fact, Grid, HALF, Head, Note, Section, Status, Tile, Touch } from '../ui';
@@ -43,14 +44,14 @@ export function Insights({ open, close }: { open: Open; close: () => void }) {
     <>
       <Head title="Workout Receipt"><Button small title="Done" onPress={close} /></Head>
       <Choice options={VIEWS} chosen={view} onChoose={choose} />
-      {view === 'Records' ? <Records open={open} /> : view === 'Year' ? <Years data={data} open={open} /> : <Period data={data} part={view} range={moved ?? newestOf(data, view)} onMove={setMoved} />}
+      {view === 'Records' ? <Records open={open} /> : view === 'Year' ? <Years data={data} open={open} /> : <Period data={data} open={open} part={view} range={moved ?? newestOf(data, view)} onMove={setMoved} />}
     </>
   );
 }
 
-function Period({ data, part, range, onMove }: { data: Data; part: Part; range: Range; onMove: (range: Range) => void }) {
+function Period({ data, open, part, range, onMove }: { data: Data; open: Open; part: Part; range: Range; onMove: (range: Range) => void }) {
   const found = useMemo(() => insightOf(data, part, range), [data, part, range.from]);
-  const { headline, numbers, best, rings, nights, weekdays, records, over } = found;
+  const { headline, numbers, best, rings, nights, weekdays, records, over, total, workouts } = found;
   const first = useMemo(() => Object.keys(data.days).reduce((a, b) => (b < a ? b : a), data.today), [data]);
   const step = (sign: string, name: string, by: number, disabled: boolean) => (
     <Touch name={name} disabled={disabled} onPress={() => onMove(rangeOf(part, range.from, by))} style={styles.arrow}>
@@ -77,8 +78,27 @@ function Period({ data, part, range, onMove }: { data: Data; part: Part; range: 
           ))}
         </Grid>
       )}
-      {(best || rings || nights || records.length > 0) && <Section>WORTH KNOWING</Section>}
+      {part === 'Week' && workouts.length > 0 && (
+        <>
+          <Section>WORKOUTS</Section>
+          <Grid>
+            {workouts.map(({ id, type, day, km, seconds, minutes }) => (
+              <Fact
+                key={id}
+                name={ACTIVITIES[type].name}
+                tint={ACTIVITIES[type].tint}
+                value={km > 0 ? km.toFixed(2) : duration(seconds ?? minutes * 60)}
+                unit={km > 0 ? 'km' : ''}
+                under={`${dayStart(day).toLocaleDateString('en-GB', { weekday: 'long' })}${km > 0 ? `, ${duration(seconds ?? minutes * 60)}` : ''}`}
+                onPress={() => open('session', id)}
+              />
+            ))}
+          </Grid>
+        </>
+      )}
+      {(total || best || rings || nights || records.length > 0) && <Section>WORTH KNOWING</Section>}
       <Grid>
+        {total && <Fact name="Steps together" tint={color.green} value={number(total.steps)} under={`${total.km.toFixed(1)} km`} />}
         {best && <Fact name="Most steps" tint={color.green} value={number(best.steps)} under={date(best.day)} />}
         {rings && <Fact name="All rings closed" tint={color.red} value={String(rings.closed)} unit={`of ${rings.of} days`} />}
         {nights && <Fact name="Longest night" tint={color.purple} value={span(nights.longest.asleep)} under={`to ${date(nights.longest.day)}`} />}

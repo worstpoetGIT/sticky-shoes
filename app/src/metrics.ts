@@ -14,6 +14,8 @@ export const METRICS = {
   Water: { unit: ' ml', goal: 'water', tint: color.blue, dim: '#124a86' },
   Sleep: { unit: '', goal: 'sleep', tint: color.purple, dim: '#3b3480' },
   Heart: { unit: ' bpm', goal: null, tint: color.red, dim: color.red },
+  /** What was eaten. `Calories` are those that were burned. */
+  Food: { unit: ' kcal', goal: null, tint: color.orange, dim: color.orange },
   Stand: { unit: ' h', goal: 'stand', tint: color.blue, dim: '#124a86' },
 } as const;
 export type Metric = keyof typeof METRICS;
@@ -28,6 +30,7 @@ export type Bar = { label: string; name: string; value: number | null; goal: num
 export function valueOf(data: Data, day: string, metric: Metric): number | null {
   if (metric === 'Water') return sum(data.water.filter((glass) => glass.day === day).map((glass) => glass.ml));
   if (metric === 'Sleep') return sum(sleepOf(data, day).map((night) => night.asleep));
+  if (metric === 'Food') return sum(data.food.filter((item) => item.day === day).map((item) => item.calories));
   const field = ({ Steps: 'steps', Calories: 'calories', Distance: 'distance', Heart: 'heart', Stand: 'stand' } as const)[metric];
   return data.days[day]?.[field] ?? null;
 }
@@ -45,6 +48,10 @@ function hoursOf(data: Data, day: string, metric: Metric): (number | null)[] {
   if (metric === 'Water') {
     const drunk = data.water.filter((glass) => glass.day === day);
     return Array.from({ length: 24 }, (_, hour) => sum(drunk.filter((glass) => new Date(glass.time).getHours() === hour).map((glass) => glass.ml)));
+  }
+  if (metric === 'Food') {
+    const eaten = data.food.filter((item) => item.day === day);
+    return Array.from({ length: 24 }, (_, hour) => sum(eaten.filter((item) => new Date(item.time).getHours() === hour).map((item) => item.calories)));
   }
   const column = { Steps: 1, Calories: 2, Distance: 3, Heart: 4, Sleep: 0 }[metric];
   if (!column) return Array(24).fill(null);

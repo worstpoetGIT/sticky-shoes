@@ -10,6 +10,8 @@ export type Part = {
   grams: number;
   /** The grams were not said, they are what one of it or a portion weighs */
   about: boolean;
+  /** Said so exactly that nobody has to be asked: this very food, weighed or counted */
+  sure: boolean;
   /** Words that are not in the name of the dish: it may be something else */
   missed: string[];
   /** What else could have been meant */
@@ -156,12 +158,15 @@ const ENOUGH = 0.56;
 
 // MARK: The sentence
 
+/** Where it is from is not a food */
+const OUT = /\b(from|at|in) (a |an |the |my |our )?(local |indian |chinese |italian )?(take-?away|restaurant|canteen|caf[eé]|shop|deli)(?![\w-])/g;
 type Piece = { /** Its amount stood behind it, so that nothing more belongs to it */ closed?: boolean; text: string[]; times: number | null; unit?: string; weight: number | null; size: number; words: string[] };
 const fresh = (): Piece => ({ text: [], times: null, weight: null, size: 1, words: [] });
 
 function pieces(typed: string): Piece[] {
   const { joined } = read();
   let text = ` ${typed.toLowerCase()} `
+    .replace(OUT, ' ')
     .replace(/[¼½¾⅓⅔⅛]/g, (sign) => ` ${{ '¼': '1/4', '½': '1/2', '¾': '3/4', '⅓': '1/3', '⅔': '2/3', '⅛': '1/8' }[sign]} `)
     .replace(/(\d)\s*\/\s*(\d+)(st|nd|rd|ths|th|s)?\b/g, '$1/$2')
     .replace(/(\d),(\d{3})\b/g, '$1$2')
@@ -250,6 +255,7 @@ export function partsOf(typed: string, typing = false): Part[] {
     const found = find(wordsOf(words.join(' ')), last);
     const best = found[0]?.score >= ENOUGH ? found[0] : undefined;
     const two = !best || best.missed.length ? twoOf(words, last) : null;
+    const counted = times !== null && (!unit || unit === 'piece') && size === 1;
     return (two ?? [found]).map((found, _, { length }): Part => {
       const good = two || best;
       const dish = good ? found[0].dish : null;
@@ -261,6 +267,7 @@ export function partsOf(typed: string, typing = false): Part[] {
         dish,
         grams: Math.max(1, Math.round((grams ?? guess) / (times === null && !unit ? 1 : length))),
         about: grams === null || length > 1,
+        sure: !two && !!best && best.score > 0.9 && !best.missed.length && !best.dish.estimate && (grams !== null || (counted && !!best.dish.each)),
         missed: dish ? found[0].missed : [],
         others: found.filter((one) => one.dish !== dish && one.score > 0.4).slice(0, 6).map((one) => one.dish),
       };
@@ -284,3 +291,6 @@ export const inWords = (parts: Part[]) => {
   const text = parts.map(({ dish, grams, text }) => (dish ? `${grams} g ${dish.name.toLowerCase().replace(/,/g, '')}` : text)).join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+/** The phone knows this as well as anyone: no question has to be paid for it */
+export const needsNobody = (typed: string, parts: Part[]) => parts.length > 0 && parts.every(({ sure }) => sure) && typed.search(OUT) < 0;

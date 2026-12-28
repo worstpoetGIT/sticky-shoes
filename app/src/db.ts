@@ -1,7 +1,7 @@
 // The copy on the phone. The server has the main one; `dirty` marks what it has not got yet.
 import { openDatabaseSync } from 'expo-sqlite';
 
-/** A route shows where someone lives, so it stays on this phone and never goes to the server */
+/** `route`: the way of a workout, or one to use again. Like everything else it belongs to the account, so that it is on the next phone too. */
 export type Kind = 'route' | 'day' | 'minutes' | 'sleep' | 'water' | 'food' | 'activity' | 'settings';
 export type Stored = { kind: Kind; id: string; data: string | null; updated: number };
 
@@ -34,13 +34,11 @@ export const write = (kind: Kind, id: string, data: string | null) =>
     [kind, id, data, Date.now()],
   );
 
-/** Only for this phone */
-export const writeHere = (kind: 'route', id: string, data: string) =>
-  db.runSync('INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, 0)', [kind, id, data, Date.now()]);
-export const dropHere = (kind: 'route', id: string) => db.runSync('DELETE FROM records WHERE kind = ? AND id = ?', [kind, id]);
+/** Up to build 24 routes stayed on the phone that recorded them */
+export const sendRoutes = () => db.runSync("UPDATE records SET dirty = 1 WHERE kind = 'route'");
 
-export const idsHere = (kind: 'route', start: string) =>
-  db.getAllSync<{ id: string }>('SELECT id FROM records WHERE kind = ? AND id LIKE ? ORDER BY id', [kind, `${start}%`]).map(({ id }) => id);
+export const idsOf = (kind: Kind, start: string) =>
+  db.getAllSync<{ id: string }>('SELECT id FROM records WHERE kind = ? AND id LIKE ? AND data IS NOT NULL ORDER BY id', [kind, `${start}%`]).map(({ id }) => id);
 
 /** Workouts of the watch, deleted ones too: those must not come back */
 export const watchActivities = () =>

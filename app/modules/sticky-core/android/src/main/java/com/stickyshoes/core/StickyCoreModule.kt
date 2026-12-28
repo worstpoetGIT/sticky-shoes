@@ -116,6 +116,14 @@ class StickyCoreModule : Module() {
         permissions.askForPermissions({ answer -> promise.resolve(answer.values.all { it.status == PermissionsStatus.GRANTED }) }, Manifest.permission.POST_NOTIFICATIONS)
       }
     }
+    AsyncFunction("soundLoad") { address: String -> Sounds.load(context, address) }
+    AsyncFunction("soundPlay") { Sounds.play() }
+    AsyncFunction("soundStop") { Sounds.stop() }
+    AsyncFunction("keepFile") Coroutine { address: String -> withContext(Dispatchers.IO) { Photos.keep(context, address) } }
+    View(FilmView::class) {
+      Name("Film")
+      AsyncFunction("record") { view: FilmView, seconds: Double, name: String, promise: Promise -> view.record(seconds, name, promise) }
+    }
     AsyncFunction("noticesPlan") { list: List<PlannedNotice> -> Notices.plan(context, list) }
     Function("noticeTapped") { (opened ?: page(appContext.currentActivity?.intent)).also { opened = null } }
     Function("noticesSkipped") { Notices.skipped(context) }

@@ -16,15 +16,16 @@ import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
+import { EatenDays } from './Eaten';
 import { InsightsCard } from './Insights';
 import { bpm, clock, fraction, longDate } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 const FIRST_ROW = ['Sleep', 'Steps', 'Calories'] as const;
-const SECOND_ROW = ['Distance', 'Water', 'Heart'] as const;
+const SECOND_ROW = ['Distance', 'Water', 'Heart', 'Food'] as const;
 /** What a phone can count */
-const WITHOUT_WATCH = [['Steps', 'Calories'], ['Distance', 'Water']] as const;
+const WITHOUT_WATCH = [['Steps', 'Calories'], ['Distance', 'Water', 'Food']] as const;
 const DAYS: Record<Period, number> = { Day: 1, Week: 7, Month: 30, Year: 365 };
 
 /** One number over the period, with a bar for every part of it, and the others to choose below. Slide over the bars to read them. */
@@ -136,6 +137,7 @@ export function History({ open }: { open: Open }) {
             <>
               <Chart key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} onChoose={setMetric} open={open} />
               {metric === 'Sleep' && <SleepReview days={lastDays(last, DAYS[period])} />}
+              {metric === 'Food' && <EatenDays open={open} />}
             </>
           ),
           insights: <InsightsCard open={open} />,

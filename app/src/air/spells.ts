@@ -1,4 +1,4 @@
-// Apple and Google describe the weather in their own way. Here both become the one table that the page, the widgets and the
+// Google and Met Éireann describe the weather in their own way. Here both become the one table that the page, the widgets and the
 // watch have always been made of (see ../sky.ts), so that nobody else has to know where it comes from.
 import { LIKELY } from './sky.ts';
 

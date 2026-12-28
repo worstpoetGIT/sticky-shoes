@@ -13,13 +13,15 @@ final class Ringer {
   private var before: Float?
   private var end: DispatchWorkItem?
 
+  var rings: Bool { player?.isPlaying == true }
+
   static func allow(_ done: @escaping (Bool) -> Void) {
     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { yes, _ in done(yes) }
   }
 
   /// Answers with what happened, for the log
   func ring() -> String {
-    if player?.isPlaying == true { return "rings already" }
+    if rings { return "rings already" }
     let content = UNMutableNotificationContent()
     content.title = "Your watch is looking for this phone"
     content.body = "Open Sticky Shoes and tap Found."

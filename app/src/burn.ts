@@ -106,6 +106,12 @@ export function restOf(data: Data): { kcal: number; measured: boolean } | null {
   return kcal === null ? null : { kcal, measured: false };
 }
 
+/** Today against yesterday. Null when one of the two was not weighed. */
+export function dayChange({ today, settings: { weights = {} } }: Data): number | null {
+  const [now, before] = [weights[today], weights[moveDay(today, -1)]];
+  return now && before ? Math.round((now - before) * 100) / 100 : null;
+}
+
 /** The average of this week's weights against that of the week before, or null */
 export function weekChange({ today, settings: { weights = {} } }: Data): number | null {
   const of = (end: string) => lastDays(end, 7).map((day) => weights[day]).filter((value) => value > 0);

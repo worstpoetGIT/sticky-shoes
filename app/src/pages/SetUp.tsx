@@ -10,6 +10,7 @@ import { sync } from '../server';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, CardTitle, Grid, Head, Label, Note, Section } from '../ui';
+import { Looks } from './Body';
 import { AboutYou, BottleSize, EveryDay, GymDays, Rings, TargetWeight, type Edit } from './forms';
 
 const SIGNS: Record<(typeof PERMISSIONS)[number]['id'], { shape: Shape; tint: string }> = {
@@ -49,7 +50,8 @@ function Permissions() {
 const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
   { title: 'Permissions', about: 'What Sticky Shoes may use on your phone. You can say no, and change it later.', Fields: Permissions },
   { title: 'About you', about: 'To work out what your body burns.', Fields: AboutYou },
-  { title: 'Target weight', about: 'Your weight goal, and in how many months. It gives the calories to eat each day. Leave it at 0 for none.', Fields: TargetWeight },
+  { title: 'Target weight', about: 'How much you want to lose or gain, and in how many months. It gives the calories to eat each day. Leave it at 0 for none.', Fields: TargetWeight },
+  { title: 'Your body', about: 'How do you want your body to be? You are only asked once.', Fields: Looks },
   { title: 'Daily goals', about: 'What your rings and steps count towards on a normal day.', Fields: (edit) => <Rings {...edit} which="normal" /> },
   {
     title: 'Gym days',
@@ -112,7 +114,7 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
     // What was not tapped is asked now, so that nobody goes on without having seen the questions
     if (Fields === Permissions) return void askAll(watchless(latest.current)).finally(() => setStep(step + 1));
     if (!last) return setStep(step + 1);
-    saveSettings(latest.current);
+    saveSettings({ coach: { look: '' }, ...latest.current });
     void readPhone('now');
     feel.done();
   };

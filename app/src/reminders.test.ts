@@ -92,3 +92,15 @@ test('a good time for a run: half an hour before, once a day, and never uninvite
   assert.equal(runs({}, {}, sky, undefined, at(15, 36))[0]?.title, 'Good for a run at 17:00');
   assert.equal(runs({ reminders: { ...only('outside'), at: { outside: 16 * 60 } } })[0]?.title, 'Good for a run at 17:00', 'not before');
 });
+
+test('on Monday the receipt says what the week was, before that nobody knows', () => {
+  const days = Object.fromEntries(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'].map((day) => [day, { steps: 9000, distance: 6000, calories: 400, exercise: 30, stand: 12, goals }])) as unknown as Data['days'];
+  const activity = [{ id: 'a', day: '2026-12-22', type: 'outdoor_walk', minutes: 40, km: 3, time: 1 }] as Data['activity'];
+  const sleep = ['2026-12-22', '2026-12-23'].map((day) => ({ day, asleep: 432 })) as Data['sleep'];
+  const receipts = (today: string, rest: Partial<Data>) => noticesOf(data({ reminders: only('receipt') }, { ...rest, today }), new Date(`${today}T07:00`).getTime()).map(({ body }) => body);
+  const monday = receipts('2026-12-28', { days, activity, sleep });
+  assert.equal(monday[0], '36,000 steps, 1 workout, 7 h 12 min of sleep a night.');
+  assert.equal(monday[1], 'See how your last week went.');
+  assert.equal(receipts('2026-12-27', { days, activity, sleep })[0], 'See how your last week went.');
+  assert.equal(receipts('2026-12-28', {})[0], 'See how your last week went.');
+});

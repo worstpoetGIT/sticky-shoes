@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { exportText, saveSettings, useData, watchless } from '../data';
+import { ACTIVITIES } from '../activities';
+import { dayStart } from '../calc';
+import { exportText, pathsOf, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
 import { useGps } from '../asking';
-import { sayCharged } from '../charge';
 import { turnCounting, useCounting } from '../counting';
 import { sendFile } from '../send';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
-import { Grid, Head, Section, Status, Tile, Toggle } from '../ui';
+import { Grid, Head, Note, Section, Status, Tile, Toggle } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
 import { useYumYum } from '../yumyum';
 import { useNoticesAllowed } from './Reminders';
@@ -22,6 +23,8 @@ const fail = (error: unknown) => {
   Alert.alert('That did not work', error instanceof Error ? error.message : String(error));
 };
 
+/** So many workouts without a map are named */
+const MOST = 6;
 /** What the phone calls it in its own settings */
 const ALLOW = Platform.OS === 'ios' ? 'Motion & Fitness' : 'Physical activity, under Permissions';
 
@@ -35,7 +38,9 @@ export function Settings({ open }: { open: Open }) {
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
   const [hears, setHears] = useState(music.allowed);
-  const watched = !watchless(useData().settings);
+  const data = useData();
+  const watched = !watchless(data.settings);
+  const paths = useMemo(() => pathsOf(data), [data]);
   const counting = useCounting();
   const gps = useGps();
 
@@ -98,8 +103,6 @@ export function Settings({ open }: { open: Open }) {
       <>
       <Grid>
         <Tile title="Sync now" value={watch.phase === 'off' ? '' : watch.message} onPress={syncWatch} />
-        <Tile title="Watch battery" value={watch.battery === null ? 'after the next sync' : `${watch.battery}%`} />
-        <Tile title="Watch last charged to" value={sayCharged(watch.charge, Date.now())} />
         <Tile title="Find watch or phone" onPress={() => open('find')} />
         <Tile title="Watch faces" value={watch.faces.list?.find((face) => face.current)?.name ?? ''} onPress={() => open('faces')} />
         <Tile title="Watch apps" value={watch.apps.going ? watch.message : ''} onPress={() => open('apps')} />
@@ -134,7 +137,14 @@ export function Settings({ open }: { open: Open }) {
       <Section>MAPS</Section>
       <Grid>
         <Tile title="Offline maps" value="Any place in the world" onPress={() => open('maps')} />
+        {paths.all > 0 && <Tile title="Maps of your workouts" value={paths.missing.length ? `${paths.all - paths.missing.length} of ${paths.all} found` : `All ${paths.all} are there`} />}
       </Grid>
+      {paths.missing.length > 0 && (
+        <Note>
+          Without a map: {paths.missing.slice(0, MOST).map(({ type, day }) => `${ACTIVITIES[type].name} on ${dayStart(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`).join(', ')}
+          {paths.missing.length > MOST && ` and ${paths.missing.length - MOST} more`}.{watched && ' Every sync looks for them on your watch, up to five times.'}
+        </Note>
+      )}
       <Section>APP</Section>
       <Grid>
         <Tile title="Notifications" value={notified === undefined ? '' : notified === 'yes' ? 'On' : 'Off'} onPress={() => open('reminders')} />
