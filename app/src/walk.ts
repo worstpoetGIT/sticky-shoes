@@ -558,18 +558,6 @@ export const drawnAt = (t: number) => {
   // The bang is a drawing of its own
   return t < BANG ? BANG - Math.ceil((BANG - t) / DRAWN - 1e-6) * DRAWN : BANG + Math.floor((t - BANG) / DRAWN + 1e-6) * DRAWN;
 };
-/** Where the points are in the drawing of a moment */
-export function filmAt(t: number): Point[] {
-  'worklet';
-  const at = Math.max(START, drawnAt(t));
-  const drawing = Math.round((at - START) / DRAWN);
-  const much = LIVES;
-  return meshAt(at).map(({ x, y }, index) => ({
-    x: x + Math.sin(index * 12.9898 + (drawing % 4) * 78.233) * much,
-    y: y + Math.sin(index * 39.425 + (drawing % 4) * 11.135) * much,
-  }));
-}
-
 /** Where the points are at a moment, in the lengths of the icon */
 export function meshAt(t: number): Point[] {
   'worklet';
@@ -640,4 +628,16 @@ export function meshAt(t: number): Point[] {
     }
   }
   return out;
+}
+
+/** Where the points are in the drawing of a moment. Below what it uses: see worklets.test.ts. */
+export function filmAt(t: number): Point[] {
+  'worklet';
+  const at = Math.max(START, drawnAt(t));
+  const drawing = Math.round((at - START) / DRAWN);
+  const much = LIVES;
+  return meshAt(at).map(({ x, y }, index) => ({
+    x: x + Math.sin(index * 12.9898 + (drawing % 4) * 78.233) * much,
+    y: y + Math.sin(index * 39.425 + (drawing % 4) * 11.135) * much,
+  }));
 }

@@ -9,7 +9,9 @@ check() { if eval "$2"; then echo "ok: $1"; else echo "NOT OK: $1"; bad=1; fi | 
 adb install -r "$1"
 adb logcat -c
 adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 25
+# The opening: a picture as often as the emulator can
+for shot in $(seq -w 1 16); do adb exec-out screencap -p > "tried/0-opening-$shot.png"; done
+sleep 15
 adb exec-out screencap -p > tried/1-opened.png
 check "the app runs" 'adb shell pidof $app >/dev/null'
 check "it did not crash" '! adb logcat -d | grep -qE "FATAL EXCEPTION|Fatal signal|ReactNativeJS.*(Error|TypeError)"'

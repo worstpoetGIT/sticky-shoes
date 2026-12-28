@@ -95,7 +95,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          disable-animations: true
+          # With them turned off a phone wants no opening either
+          disable-animations: false
           script: scripts/try-android.sh StickyShoes-x86_64.apk
       - if: always()
         uses: actions/upload-artifact@v7
