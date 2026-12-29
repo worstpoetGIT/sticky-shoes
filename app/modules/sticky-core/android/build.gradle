@@ -16,9 +16,13 @@ android {
   sourceSets { main { assets.srcDirs += ["../../../assets/widgets"] } }
 }
 
+def splashFolder = file("../../../node_modules/expo-splash-screen")
+def splash = new groovy.json.JsonSlurper().parse(new File(splashFolder, "package.json"))
+repositories { maven { url = uri("${splashFolder}/local-maven-repo") } }
+
 dependencies {
-  // Its picture of the start makes room for the film of the opening
-  implementation project(":expo-splash-screen")
+  // Its picture of the start makes room for the film of the opening. Expo brings it ready-made, and puts it into the app itself.
+  compileOnly "host.exp.exponent:expo.modules.splashscreen:${splash.version}"
   implementation "androidx.core:core-ktx:1.16.0"
   // Counts the steps of the day by itself, also while the app is closed
   implementation "com.google.android.gms:play-services-fitness:21.2.0"
