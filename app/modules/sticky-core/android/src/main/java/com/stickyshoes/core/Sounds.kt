@@ -6,7 +6,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 
-/** The sound of the opening: nothing when the phone is silent, and whatever else plays goes on */
+/** The sound of the opening, played like the sounds of Android itself and not like music: nothing when the phone is silent, and whatever else plays goes on */
 object Sounds {
   private var player: MediaPlayer? = null
 
@@ -24,7 +24,7 @@ object Sounds {
     }
     val next = MediaPlayer()
     try {
-      next.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+      next.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
       next.setDataSource(context, from)
       next.prepare()
       player = next

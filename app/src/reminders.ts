@@ -3,7 +3,7 @@ import { dayId, dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data } from './data';
 import { together } from './foods.ts';
 import { aimOn, planOn, progress } from './gym.ts';
-import { menuOf, type Slot } from './menu.ts';
+import { menuOf, SLOTS, type Slot } from './menu.ts';
 import { howItIs } from './air/advice.ts';
 import { judge } from './air/outside.ts';
 import { span } from './activities.ts';
@@ -15,7 +15,7 @@ const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19
 export type Reminder = keyof typeof TIMES;
 /** What can be turned on and off. The three meals are one. */
 export const SWITCHES = [
-  { id: 'meals', name: 'Breakfast, lunch and dinner', about: 'what you planned, until you ate it', first: true, times: ['breakfast', 'lunch', 'dinner'] },
+  { id: 'meals', name: 'Breakfast, lunch and dinner', about: 'every day, until you wrote down what you ate', first: true, times: ['breakfast', 'lunch', 'dinner'] },
   { id: 'gym', name: 'Gym day', about: 'your goal and your exercises, on gym days', first: true, times: ['gym'] },
   { id: 'receipt', name: 'Workout Receipt', about: 'every Monday, for the week before', first: true, times: ['receipt'] },
   { id: 'outside', name: 'Good time for a run', about: 'half an hour before the best hour, once a day, not on gym days and not before', first: false, times: ['outside'] },
@@ -39,6 +39,8 @@ const DAYS = 7;
 const MOST = 60;
 /** The receipt comes every week, also when the app was not opened in between */
 const WEEKS = 8;
+/** What was written down so long before a meal was that meal */
+const AROUND = 2.5 * 3_600_000;
 const LONG = 160;
 const cut = (text: string) => (text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text);
 
@@ -103,7 +105,15 @@ export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: s
       const open = plan.each.filter((one) => !one.done).map(({ name }) => name);
       if (!been && (!plan.each.length || open.length)) say('gym', 'Gym day', [aimOn(day, settings), open.join(', ')].filter(Boolean).join('. ') || 'Your gym day goals count today.');
     }
-    for (const { id, name, words, items, open, done } of menuOf(settings.foodPlan?.[week], food.filter((item) => item.day === day))) {
+    const eaten = food.filter((item) => item.day === day);
+    const menu = menuOf(settings.foodPlan?.[week], eaten);
+    for (const { id, name } of SLOTS) {
+      if (menu.some((meal) => meal.id === id)) continue;
+      const due = dayStart(day).getTime() + timeOf(reminders, id) * 60_000;
+      // Written down already, a little earlier
+      if (!eaten.some(({ time }) => time > due - AROUND)) say(id, name, 'What are you having? Tap to write it down.');
+    }
+    for (const { id, name, words, items, open, done } of menu) {
       if (done) continue;
       const kcal = items.length ? `${together(open).calories} kcal` : '';
       say(id satisfies Slot, name, [words, open.map((item) => item.name).join(', '), kcal].filter(Boolean).join(' · '));
@@ -113,4 +123,12 @@ export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: s
     if (week === 5 && !settings.weights?.[day]) say('weigh', 'Weigh yourself', 'After the toilet, before you eat or drink. Only the average counts.');
   }
   return found.sort((a, b) => a.time - b.time).slice(0, MOST);
+}
+
+/** "Today 13:45", "Tomorrow 08:00", "Fri 07:30". `time` in seconds since 1970. */
+export function whenOf(time: number, now: number): string {
+  const [at, today] = [new Date(time * 1000), dayId(new Date(now))];
+  const day = dayId(at);
+  const name = day === today ? 'Today' : day === moveDay(today, 1) ? 'Tomorrow' : at.toLocaleDateString('en-GB', { weekday: 'short' });
+  return `${name} ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 }

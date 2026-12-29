@@ -5,7 +5,7 @@ import { countryOf } from './country';
 import { stressWord } from './training';
 import { chargeOf, type Charge } from './charge';
 import { core, keepScreenOn, maySleep, ringer, stayAwake, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
-import { completeSessions, getData, knownWorkouts, lookedFor, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, sleepOf, todaysGoals, withoutPath } from './data';
+import { completeSessions, getData, knownWorkouts, lookedFor, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveSettings, saveStress, saveWorkout, sleepOf, todaysGoals, withoutPath } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
 import { log } from './log';
@@ -838,7 +838,13 @@ function write(frame: string) {
 /** Kept, so that it is still there when the app opens again */
 function setBattery(battery: number) {
   note('battery', String(battery));
-  const charge = chargeOf(state.charge, battery, Date.now());
+  const kept = getData().settings.charged;
+  // On a new phone the account knows the last charge
+  const old = state.charge && !state.charge.last && kept ? { ...state.charge, last: kept } : state.charge;
+  let charge = chargeOf(old, battery, Date.now());
+  if (!charge.last && kept) charge = { ...charge, last: kept };
+  // Once for every charge, not for every percent
+  if (charge.last && (!charge.up || charge.last.to === 100) && charge.last.at !== kept?.at) saveSettings({ charged: charge.last });
   note('charge', JSON.stringify(charge));
   set({ battery, charge });
 }

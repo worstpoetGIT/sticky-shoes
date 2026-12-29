@@ -16,6 +16,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
   static let shared = Notices()
   static let tapped = Notification.Name("notice.tapped")
   private static let mark = "plan."
+  private static let trial = "plan.test"
   private static let gym = "gym"
   private static let skip = "skip"
   private static let skippedKey = "notices.skipped"
@@ -45,7 +46,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
   func plan(_ list: [PlannedNotice]) async throws {
     let center = UNUserNotificationCenter.current()
     let ids = Set(list.map { Notices.mark + $0.id })
-    let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Notices.mark) && !ids.contains($0) }
+    let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Notices.mark) && $0 != Notices.trial && !ids.contains($0) }
     center.removePendingNotificationRequests(withIdentifiers: old)
     guard await center.notificationSettings().authorizationStatus == .authorized else { return }
     for one in list {
@@ -60,6 +61,27 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
       let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
       try await center.add(UNNotificationRequest(identifier: Notices.mark + one.id, content: content, trigger: trigger))
     }
+  }
+
+  /// What iOS really has planned, and whether it would show them on the lock screen and at the top
+  func waiting() async -> [String: Any] {
+    let center = UNUserNotificationCenter.current()
+    let settings = await center.notificationSettings()
+    let list = await center.pendingNotificationRequests().compactMap { request -> [String: Any]? in
+      guard request.identifier.hasPrefix(Notices.mark), let next = (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() else { return nil }
+      return ["title": request.content.title, "time": next.timeIntervalSince1970]
+    }
+    return ["list": list, "quiet": settings.alertSetting == .disabled || settings.lockScreenSetting == .disabled]
+  }
+
+  /// One right now, to see whether they come. With the mark, so that it is shown while the app is open too.
+  func test(title: String, body: String, seconds: Double) async throws {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = .default
+    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
+    try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Notices.trial, content: content, trigger: trigger))
   }
 
   static func allowed(_ done: @escaping (String) -> Void) {

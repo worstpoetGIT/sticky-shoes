@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.records.Field
@@ -63,8 +65,26 @@ object Notices {
     }
   }
 
-  fun show(context: Context, id: String) {
-    val one = planned(context).find { it.getString("id") == id } ?: return
+  /** What is still to come, and whether the phone would show it only silently */
+  fun waiting(context: Context): Map<String, Any> {
+    val now = System.currentTimeMillis() / 1000.0
+    val importance = if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL)?.importance else null
+    return mapOf(
+      "list" to planned(context).filter { it.getDouble("time") > now }.map { mapOf("title" to it.getString("title"), "time" to it.getDouble("time")) },
+      "quiet" to (importance != null && importance < NotificationManager.IMPORTANCE_DEFAULT),
+    )
+  }
+
+  /** One right now, to see whether they come */
+  fun test(context: Context, title: String, body: String, seconds: Double) {
+    val one = JSONObject().put("id", "test").put("page", "test").put("title", title).put("body", body)
+    Handler(Looper.getMainLooper()).postDelayed({ show(context, one) }, (seconds * 1000).toLong())
+  }
+
+  fun show(context: Context, id: String) = planned(context).find { it.getString("id") == id }?.let { show(context, it) } ?: Unit
+
+  private fun show(context: Context, one: JSONObject) {
+    val id = one.getString("id")
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
     val manager = context.getSystemService(NotificationManager::class.java)
     if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))

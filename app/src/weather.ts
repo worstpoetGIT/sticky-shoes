@@ -7,6 +7,7 @@ import type { Forecast } from './air/sky';
 import { countyOf } from './air/met';
 import { PROVIDERS, type Provider, type Source } from './air/turns';
 import { note, noted } from './db';
+import { mayLocate, whyNoGps } from './gps';
 import { log } from './log';
 import { shortName, shortOf } from './placeName';
 import { get } from './ask';
@@ -72,10 +73,9 @@ export function removeArea(index: number) {
 /** Where the phone was last, without asking for anything and without turning GPS on. A closed app may not know: then the last one. */
 export async function lastSpot(): Promise<Spot | null> {
   try {
-    if ((await Location.getForegroundPermissionsAsync()).granted) {
-      const found = await Location.getLastKnownPositionAsync({ maxAge: NEAR });
-      if (found) note('last_spot', JSON.stringify({ lat: found.coords.latitude, lon: found.coords.longitude, time: found.timestamp } satisfies Spot));
-    }
+    if (!(await mayLocate(false))) return null;
+    const found = await Location.getLastKnownPositionAsync({ maxAge: NEAR });
+    if (found) note('last_spot', JSON.stringify({ lat: found.coords.latitude, lon: found.coords.longitude, time: found.timestamp } satisfies Spot));
   } catch (error) {
     log(`Position: ${error}`);
   }
@@ -141,8 +141,7 @@ async function lookAround(area: Area, ask: boolean): Promise<Around> {
   let place: Place;
   if ('here' in area) {
     if (ask) {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error(`Location is off for Sticky Shoes. Turn it on in the settings of your ${PHONE}, or add a place by its name.`);
+      if (!(await mayLocate(true))) throw new Error(whyNoGps(', or add a place by its name'));
       const { coords, timestamp } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
       note('last_spot', JSON.stringify({ lat: coords.latitude, lon: coords.longitude, time: timestamp } satisfies Spot));
     }

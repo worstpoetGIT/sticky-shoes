@@ -92,6 +92,8 @@ public class StickyCoreModule: Module {
     AsyncFunction("soundStop") { Sounds.shared.stop() }.runOnQueue(.main)
     AsyncFunction("noticesAllowed") { (promise: Promise) in Notices.allowed { promise.resolve($0) } }
     AsyncFunction("noticesAllow") { (promise: Promise) in Ringer.allow { promise.resolve($0) } }
+    AsyncFunction("noticesWaiting") { () async -> [String: Any] in await Notices.shared.waiting() }
+    AsyncFunction("noticeTest") { (title: String, body: String, seconds: Double) in try await Notices.shared.test(title: title, body: body, seconds: seconds) }
     AsyncFunction("noticesPlan") { (list: [PlannedNotice]) in try await Notices.shared.plan(list) }
     /// The page of the notification that was tapped, once
     /// Gym days with a tap on "Not today" that the app has not saved yet

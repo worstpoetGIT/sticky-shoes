@@ -3,6 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { average, dayStart, lastDays, moveDay } from '../calc';
 import { Bars } from '../Bars';
+import { useGps } from '../gps';
+import { Icon } from '../icons';
+import { useSession } from '../session';
 import { Cards, cardsOf, HISTORY, KINDS } from '../cards';
 import { napsOf, sleepOf, useData, watchless } from '../data';
 import { PERIODS, barsOf, show, valueOf, type Metric, type Period } from '../metrics';
@@ -147,6 +150,7 @@ export function History({ open }: { open: Open }) {
                 <Section>ACTIVITIES</Section>
                 <Button small title="Edit cards" onPress={() => open('arrange', 'history')} />
               </View>
+              <Outside open={open} />
               <Cards order={types} of={KINDS}>
                 {Object.fromEntries(types.map((type) => {
                   const { name, shape, tint, km, tempo } = ACTIVITIES[type];
@@ -182,7 +186,31 @@ export function History({ open }: { open: Open }) {
   );
 }
 
+/** What workouts outside need: a location pin that turns GPS on and off, and the maps for where there is no internet */
+function Outside({ open }: { open: Open }) {
+  const { on, known, turn } = useGps(useSession() !== null);
+  return (
+    <View style={styles.outside}>
+      <Touch name={`GPS, ${on ? 'on' : 'off'}`} radius={22} onPress={() => void turn()} style={styles.tool}>
+        <Icon shape="distance" tint={on ? color.green : color.off} size={28} />
+        <View style={styles.shrink}>
+          <Text style={styles.toolName}>GPS</Text>
+          <Text style={[styles.dim, on && { color: color.green }]}>{known ? (on ? 'On' : 'Off') : ' '}</Text>
+        </View>
+      </Touch>
+      <Touch name="Offline maps" radius={22} onPress={() => open('maps')} style={styles.tool}>
+        <Icon shape="map" tint={color.cyan} size={28} />
+        <Text style={[styles.toolName, styles.shrink]}>Offline maps</Text>
+      </Touch>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  outside: { flexDirection: 'row', justifyContent: 'space-between' },
+  tool: { ...HALF, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 64, backgroundColor: color.card, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 11 },
+  toolName: { color: color.text, fontSize: 15, fontWeight: '600' },
+  shrink: { flexShrink: 1 },
   week: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { alignItems: 'center', gap: 2, width: 46, paddingTop: 2, paddingBottom: 4 },
   dayName: { color: color.dim, fontSize: 11, fontWeight: '600' },

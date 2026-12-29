@@ -13,7 +13,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "25",
+      "buildNumber": "26",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -35,7 +35,7 @@
     },
     "android": {
       "package": "com.stickyshoes.app",
-      "versionCode": 25,
+      "versionCode": 26,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",

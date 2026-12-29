@@ -8,6 +8,7 @@ import { live, onLiveTap, stepsCounted, trip, tripLead, tripPath, tripSaved, typ
 import { saveSession } from './data';
 import { note, noted } from './db';
 import { feel } from './haptics';
+import { mayLocate, whyNoGps } from './gps';
 import { log } from './log';
 import type { RoutePoint } from './route';
 import { AppState, Platform } from 'react-native';
@@ -15,7 +16,6 @@ import { say, tapper, type Lead, type Sign } from './lead';
 import { countsOn } from './phone';
 import type { Plan } from './places';
 import { missedWay, onWay, startWay, stopWay } from './way';
-import { PHONE } from './words';
 
 const KEPT = 'session';
 /** Seconds between writing it down, in case the app is closed, and between changes of the card */
@@ -121,8 +121,7 @@ onWay((fixes) => {
 const pathNow = () => tripPath().parts.map((part) => part.map(([lat, lon]) => [lon, lat] as [number, number]));
 
 async function follow() {
-  const { granted } = await Location.requestForegroundPermissionsAsync();
-  if (!granted) throw new Error(`Location is off for Sticky Shoes. Turn it on in the settings of your ${PHONE}.`);
+  if (!(await mayLocate(true))) throw new Error(whyNoGps());
   await startWay();
 }
 

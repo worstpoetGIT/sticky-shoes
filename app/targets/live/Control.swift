@@ -6,13 +6,16 @@ import WidgetKit
 /// iOS shows only symbols there, see rings.js. A ring is closed when its goal is reached and never before.
 @available(iOS 18.0, *)
 struct RingsNow: ControlValueProvider {
-  private static let steps = 6.0
+  /// Of each ring, from the outside, as in rings.js
+  private static let steps = [10.0, 10.0, 6.0]
 
   /// The name of the symbol
   static func symbol(_ rings: [Double]) -> String {
     let parts = (0..<3).map { index -> String in
       let part = index < rings.count ? rings[index] : 0
-      return String(Int((min(max(part, 0), 1) * steps).rounded(.down)))
+      // Nothing, a dot from the first bit on, and then step by step
+      let state = part > 0 ? 1 + Int((min(part, 1) * steps[index] + 1e-9).rounded(.down)) : 0
+      return String(UnicodeScalar(UInt8(97 + state)))
     }
     return "rings-" + parts.joined()
   }

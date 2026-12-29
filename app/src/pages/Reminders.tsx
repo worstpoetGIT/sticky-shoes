@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import { notices } from '../core';
-import { getData, saveSettings, useData } from '../data';
+import { notices, type Waiting } from '../core';
+import { feel } from '../haptics';
+import { getData, hasWatch, saveSettings, useData } from '../data';
 import { planNotices } from '../notices';
 import { openPhoneSettings, type Allowed } from '../permissions';
-import { isOn, SWITCHES, timeOf, type Reminder, type Switch } from '../reminders';
+import { isOn, SWITCHES, timeOf, whenOf, type Reminder, type Switch } from '../reminders';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Button, Card, Grid, Head, Note, Touch } from '../ui';
+import { Button, Card, Grid, Head, Label, Note, Touch } from '../ui';
 import { PHONE } from '../words';
 
 const STEP = 15;
+/** Seconds, long enough to lock the phone */
+const TEST = 5;
 const DAY = 24 * 60;
 const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
@@ -26,9 +29,47 @@ export function useNoticesAllowed() {
   return { allowed, look };
 }
 
+/** What the phone has planned, as the phone itself says it */
+function Next({ changed }: { changed: unknown }) {
+  const [waiting, setWaiting] = useState<Waiting>();
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    // A moment after a change they are planned anew
+    const look = () => void notices.waiting().then(setWaiting, () => {});
+    look();
+    const timer = setTimeout(look, 1200);
+    return () => clearTimeout(timer);
+  }, [changed]);
+  const test = async () => {
+    await notices.test('Sticky Shoes', 'Your notifications work.', TEST).then(feel.done, feel.failed);
+    setSent(true);
+  };
+  if (!waiting) return null;
+  const list = [...waiting.list].sort((a, b) => a.time - b.time).slice(0, 4);
+  return (
+    <>
+      <Card style={styles.wide}>
+        <Label>Coming next</Label>
+        {!list.length && <Text style={styles.dim}>Nothing is planned. Turn something on below.</Text>}
+        {list.map(({ title, time }) => (
+          <View key={`${title}${time}`} style={styles.between}>
+            <Text style={styles.meal}>{title}</Text>
+            <Text style={styles.soon}>{whenOf(time, Date.now())}</Text>
+          </View>
+        ))}
+      </Card>
+      {waiting.quiet && <Note>{`Your ${PHONE} takes them, but shows them only silently. Turn on Lock Screen and Banners for Sticky Shoes in its settings.`}</Note>}
+      <Button title="Send me one now" onPress={() => void test()} />
+      {sent && <Note>{`It comes in ${TEST} seconds. Nothing there? Then your ${PHONE} holds it back: look at Focus, and at Notifications for Sticky Shoes in its settings.`}</Note>}
+      {hasWatch() && <Note>They come to your watch too: in Huawei Health, under Notifications of your watch, turn on Other. And in the iPhone settings, under Bluetooth and the i next to your watch, Share System Notifications.</Note>}
+    </>
+  );
+}
+
 /** Which notifications come, and when */
 export function Reminders({ close }: { close: () => void }) {
-  const { reminders } = useData().settings;
+  const data = useData();
+  const { reminders } = data.settings;
   const { allowed, look } = useNoticesAllowed();
   const allow = async () => {
     await notices.allow().catch(() => false);
@@ -53,6 +94,7 @@ export function Reminders({ close }: { close: () => void }) {
           <Button strong title="Open settings" onPress={openPhoneSettings} />
         </>
       )}
+      {allowed === 'yes' && <Next changed={data} />}
       <Grid>
         {SWITCHES.map(({ id, name, about, times }) => {
           const on = isOn(reminders, id);
@@ -88,7 +130,7 @@ export function Reminders({ close }: { close: () => void }) {
           );
         })}
       </Grid>
-      <Note>Tap a card to turn it on or off. The meals and the gym come from what you planned: without a plan for that meal there is no notification, and once it is done it stays quiet.</Note>
+      <Note>Tap a card to turn it on or off. Meals come every day and tell you what you planned, if you did. The gym comes on your gym days. What is done stays quiet.</Note>
       <Note>{`Your ${PHONE} makes them itself. They do not go over any server.`}</Note>
     </>
   );
@@ -106,6 +148,7 @@ const styles = StyleSheet.create({
   state: { color: color.off, fontSize: 15, fontWeight: '700' },
   on: { color: color.green },
   dim: { color: color.dim, fontSize: 13 },
+  soon: { color: color.dim, fontSize: 15, fontVariant: ['tabular-nums'] },
   time: { color: color.text, fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   step: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   sign: { color: color.text, fontSize: 24, lineHeight: 28, fontWeight: '600' },

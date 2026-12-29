@@ -183,6 +183,9 @@ type Address = { name: string; area: string; lat: number; lon: number };
 /** `page`: what it is about. `time` in seconds since 1970. */
 type PlannedNotice = { id: string; page: string; title: string; body: string; time: number };
 
+/** What the phone itself has planned, and whether it would show them only silently */
+export type Waiting = { list: { title: string; time: number }[]; quiet: boolean };
+
 export declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void; notice: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
@@ -215,6 +218,8 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   noticesAllowed(): Promise<'yes' | 'ask' | 'no'>;
   noticesAllow(): Promise<boolean>;
   noticesPlan(list: PlannedNotice[]): Promise<void>;
+  noticesWaiting(): Promise<Waiting>;
+  noticeTest(title: string, body: string, seconds: number): Promise<void>;
   noticeTapped(): string | null;
   noticesSkipped(): string[];
   noticesSaved(days: string[]): void;
@@ -292,7 +297,7 @@ export const ringer = {
   quiet: () => native.quiet(),
 };
 const silently = (work: Promise<void>) => void work.catch(() => {});
-/** The sound of the opening. Not in silent mode, and other music plays on. See Sounds.swift and Sounds.kt. */
+/** The sound of the opening, as a sound of the phone and not as music. See Sounds.swift and Sounds.kt. */
 export const sound = {
   load: (address: string) => silently(native.soundLoad(address)),
   play: () => silently(native.soundPlay()),
@@ -306,6 +311,8 @@ export const notices = {
   allow: () => native.noticesAllow(),
   /** Takes the place of all that were planned before */
   plan: (list: PlannedNotice[]) => native.noticesPlan(list),
+  waiting: () => native.noticesWaiting(),
+  test: (title: string, body: string, seconds: number) => native.noticeTest(title, body, seconds),
   /** Gym days with a tap on "Not today". Off the list only once they are saved. */
   skipped: () => native.noticesSkipped(),
   saved: (days: string[]) => native.noticesSaved(days),

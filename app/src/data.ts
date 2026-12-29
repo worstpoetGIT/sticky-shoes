@@ -11,6 +11,7 @@ import type { Coach } from './coach';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import type { phoneDay } from './phoneDay';
+import type { Charged } from './charge';
 import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
@@ -105,6 +106,8 @@ export type Settings = {
   protein?: number;
   /** How the body should be, and what Google worked out for it. Not there: nobody was asked yet. */
   coach?: Coach;
+  /** When the watch was last charged, so that a new phone knows it too. See charge.ts. */
+  charged?: Charged;
   /** The goals for moving were chosen, so our app does not learn them */
   keepMove?: true;
   bottle: number;
@@ -433,12 +436,6 @@ function saveMoments<T extends [number, ...unknown[]]>(what: 'stress' | 'moods',
   }
   reload();
   changed();
-}
-
-/** Workouts outside that have a distance, and those of them without a path */
-export function pathsOf({ activity }: Data) {
-  const all = activity.filter(({ type, km }) => ACTIVITIES[type]?.outdoor && km > 0);
-  return { all: all.length, missing: all.filter(({ id }) => routeOf(id).length < 2).sort((a, b) => b.time - a.time) };
 }
 
 const LOOKS_BACK = 30 * 86_400_000;

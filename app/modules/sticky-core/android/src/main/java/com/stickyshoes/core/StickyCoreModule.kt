@@ -124,6 +124,8 @@ class StickyCoreModule : Module() {
       Name("Film")
       AsyncFunction("record") { view: FilmView, seconds: Double, name: String, promise: Promise -> view.record(seconds, name, promise) }
     }
+    AsyncFunction("noticesWaiting") { Notices.waiting(context) }
+    AsyncFunction("noticeTest") { title: String, body: String, seconds: Double -> Notices.test(context, title, body, seconds) }
     AsyncFunction("noticesPlan") { list: List<PlannedNotice> -> Notices.plan(context, list) }
     Function("noticeTapped") { (opened ?: page(appContext.currentActivity?.intent)).also { opened = null } }
     Function("noticesSkipped") { Notices.skipped(context) }

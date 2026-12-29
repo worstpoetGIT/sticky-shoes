@@ -7,9 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Easing, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { sound } from './core';
 import { feel } from './haptics';
-import { openingOver, useOpening } from './openingState';
+import { log } from './log';
+import { openingMoves, openingOver, useOpening } from './openingState';
+import { soundFile } from './soundFile';
 import { BANG, cameraAt, DARK, diveAt, DIVES, DONE, drawnAt, filmAt, letterAt, START, STUCK, TEXTURE, TRIANGLES } from './walk';
 
 const PAPER = '#f0f0ec';
@@ -39,7 +42,8 @@ export function Scene({ clock, image, icon: drawn, font, width, height }: { cloc
   });
   const moving = at((t) => {
     'worklet';
-    return drawnAt(t) <= START ? 0 : 1;
+    // Not quite 0: what cannot be seen at all is not drawn, and then the large picture would only be unpacked when they begin to walk
+    return drawnAt(t) <= START ? 0.01 : 1;
   });
   // The shoe and the gum come to stand here, and out of the gum comes the name: in the middle of the screen
   const ground = height * 0.6;
@@ -115,24 +119,23 @@ function Letter({ letter, row, own, x, half, at, font, foot, size }: { letter: s
   return <Group transform={transform}><Text font={font} text={letter} x={-half} y={0} color={DARKEST} /></Group>;
 }
 
-/** The app behind it may take so long at most: then it begins even so */
-const PATIENCE = 1200;
-/** And if the picture or the letters never come, the app opens without */
+/** If the picture or the letters never come, the app opens without */
 const GIVE_UP = 3000;
+/** Of the screen, until the canvas has surely drawn once */
+const FRAMES = 3;
 
 /** Over everything. Drawn only while somebody looks: until then the picture of the start stays. */
 export const Opening = () => (useOpening().stage === 'on' ? <Film /> : null);
 
 function Film() {
-  const { ready, skip } = useOpening();
+  const { skip } = useOpening();
   const { width, height } = useSafeAreaFrame();
-  const image = useImage(require('../assets/opening.png'));
+  const image = useImage(require('../assets/opening.webp'));
   const icon = useImage(require('../assets/splash.png'));
   const font = useFont(require('../assets/fonts/PeaceSans.otf'), sizeFor(width));
   const clock = useSharedValue(START);
   const calm = useReducedMotion();
-  const [late, setLate] = useState(false);
-  const [shown, setShown] = useState(false);
+  const [drawn, setDrawn] = useState(false);
   /** Below the canvas lies the picture of the start, for as long as the canvas needs for its first picture */
   const [under, setUnder] = useState(true);
   /** The signs of the phone at the top are dark on the paper, and light on the app */
@@ -153,6 +156,8 @@ function Film() {
     const from = part === 'walk' ? START : DARK;
     clock.value = from;
     clock.value = withTiming(DONE, { duration: DONE - from, easing: Easing.linear });
+    // Reading the rest of the app keeps this thread busy, but not the one that moves the picture
+    later(30, openingMoves);
     later(DONE - from + 60, openingOver);
     if (part === 'end') {
       setUnder(false);
@@ -163,32 +168,38 @@ function Film() {
     later(STUCK - START, feel.press);
     later(BANG - START, feel.press);
     later(DARK - START, () => setDark(true));
+    log(`Opening: began ${Math.round(performance.now())} ms after our code did`);
   };
 
   useEffect(() => {
-    if (!calm) sound.load(Image.resolveAssetSource(require('../assets/opening.m4a'))?.uri ?? '');
-    const patience = setTimeout(() => setLate(true), PATIENCE);
+    if (!calm) sound.load(Image.resolveAssetSource(soundFile)?.uri ?? '');
     const end = setTimeout(() => playing.current || openingOver(), GIVE_UP);
     return () => {
-      clearTimeout(patience);
       clearTimeout(end);
       stop();
     };
   }, []);
   useEffect(() => {
     if (!loaded) return;
-    // Two frames later it is on the screen
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        hide();
-        setShown(true);
-      });
+    // Android draws nothing below its picture of the start
+    if (Platform.OS === 'android') hide();
+    const ready = () => setDrawn(true);
+    // Asked on the thread that draws: the first time takes longest, because the picture is unpacked for it
+    scheduleOnUI(() => {
+      'worklet';
+      const wait = (left: number) => {
+        'worklet';
+        if (left) requestAnimationFrame(() => wait(left - 1));
+        else scheduleOnRN(ready);
+      };
+      wait(FRAMES);
     });
-    return () => cancelAnimationFrame(frame);
   }, [loaded]);
   useEffect(() => {
-    if (shown && (ready || late || skip)) play(skip || calm ? 'end' : 'walk');
-  }, [shown, ready, late, skip]);
+    if (!drawn) return;
+    hide();
+    play(skip || calm ? 'end' : 'walk');
+  }, [drawn, skip]);
 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Sticky Shoes" accessibilityHint="Goes on to the app" accessibilityViewIsModal style={StyleSheet.absoluteFill} onPress={() => !dark && playing.current && play('end')}>

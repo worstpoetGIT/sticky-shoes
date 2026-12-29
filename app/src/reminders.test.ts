@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Forecast, Moment } from './air/sky';
 import type { Data, Settings } from './data';
-import { noticesOf, SWITCHES, type Reminders, type Switch } from './reminders.ts';
+import { noticesOf, SWITCHES, whenOf, type Reminders, type Switch } from './reminders.ts';
 
 const goals = { move: 0, exercise: 0, stand: 0, steps: 0 };
 /** Only these */
@@ -25,7 +25,8 @@ const oats = { name: 'Oats', calories: 380 };
 
 test('the usual ones, and nothing that was turned off', () => {
   const kinds = (reminders?: Reminders) => [...new Set(noticesOf(data({ reminders }), at(6)).map(({ kind }) => kind))];
-  assert.deepEqual([kinds(), kinds({ on: { gym: false } }), kinds(only())], [['weigh', 'gym', 'receipt'], ['weigh', 'receipt'], []]);
+  const meals = ['breakfast', 'lunch', 'dinner'];
+  assert.deepEqual([kinds(), kinds({ on: { gym: false, meals: false } }), kinds(only())].map((found) => found.sort()), [[...meals, 'gym', 'receipt', 'weigh'].sort(), ['receipt', 'weigh'], []]);
   assert.deepEqual([...new Set(noticesOf(data({ reminders: only('water') }), at(6)).map(({ kind }) => kind))], ['water']);
 });
 
@@ -42,22 +43,35 @@ test('the gym tells what is still to do, and is quiet once it is done', () => {
 
 test('meals as they were planned, until they are eaten', () => {
   const plan = { foodPlan: { 5: { breakfast: { items: [oats] }, lunch: { words: 'Rice and dal' } } }, reminders: only('meals') };
-  assert.deepEqual(noticesOf(data(plan), at(6)).map(({ title, body }) => [title, body]), [['Breakfast', 'Oats · 380 kcal'], ['Lunch', 'Rice and dal']]);
+  assert.deepEqual(today(noticesOf(data(plan), at(6))).map(({ title, body }) => [title, body]), [['Breakfast', 'Oats · 380 kcal'], ['Lunch', 'Rice and dal'], ['Dinner', 'What are you having? Tap to write it down.']]);
   // One switch for all three, and a time for each
   assert.deepEqual(noticesOf(data({ ...plan, reminders: only('gym', 'water') }), at(6)).filter(({ title }) => title === 'Breakfast' || title === 'Lunch'), []);
-  assert.deepEqual(noticesOf(data({ ...plan, reminders: { ...only('meals'), at: { lunch: 750 } } }), at(6)).map(({ time }) => time * 1000), [at(8), at(12, 30)]);
+  assert.deepEqual(today(noticesOf(data({ ...plan, reminders: { ...only('meals'), at: { lunch: 750 } } }), at(6))).map(({ time }) => time * 1000), [at(8), at(12, 30), at(19)]);
   const eaten = { food: [{ ...oats, id: '1', day: '2026-12-25', time: 1 }] };
-  assert.deepEqual(noticesOf(data(plan, eaten), at(6)).map(({ title }) => title), ['Lunch']);
+  assert.deepEqual(today(noticesOf(data(plan, eaten), at(6))).map(({ title }) => title), ['Lunch', 'Dinner']);
+});
+
+test('meals without a plan come too, every day, until something is written down around that time', () => {
+  const meals = { reminders: only('meals') };
+  assert.equal(noticesOf(data(meals), at(6)).length, 3 * 7);
+  const ate = (hour: number, minute = 0) => ({ food: [{ ...oats, id: '1', day: '2026-12-25', time: at(hour, minute) }] });
+  const left = (hour: number, minute = 0) => today(noticesOf(data(meals, ate(hour, minute)), at(6))).map(({ title }) => title);
+  // A late breakfast is not lunch, but whatever was written down shortly before a meal was that meal
+  assert.deepEqual([left(7, 30), left(9), left(12, 30), left(18)], [['Lunch', 'Dinner'], ['Lunch', 'Dinner'], ['Dinner'], []]);
+});
+
+test('when the next one comes, in words', () => {
+  assert.deepEqual([at(13, 45), at(8) + 86_400_000, at(7, 30) + 7 * 86_400_000].map((time) => whenOf(time / 1000, at(10))), ['Today 13:45', 'Tomorrow 08:00', 'Fri 07:30']);
 });
 
 test('water, weighing and the receipt', () => {
   const found = noticesOf(data({}), at(6));
-  assert.deepEqual(today(found).map(({ kind }) => kind), ['weigh', 'gym', 'water']);
+  assert.deepEqual(today(found).map(({ kind }) => kind), ['weigh', 'breakfast', 'lunch', 'gym', 'water', 'dinner']);
   assert.deepEqual(found.filter(({ kind }) => kind === 'receipt').map(({ id }) => id).slice(0, 3), ['receipt-2026-12-28', 'receipt-2027-01-04', 'receipt-2027-01-11']);
   assert.equal(noticesOf(data({ reminders: only('receipt') }), at(6)).length, 8);
   assert.deepEqual(found.filter(({ kind }) => kind === 'weigh').map(({ id }) => id), ['weigh-2026-12-25'], 'only on Friday');
   const done = data({ weights: { '2026-12-25': 80 } }, { water: [{ id: 'x', day: '2026-12-25', time: 1, ml: 3000 }], activity: [{ id: 'y', day: '2026-12-25', time: 1, type: 'strength', minutes: 40, km: 0, calories: 0 }] });
-  assert.deepEqual(today(noticesOf(done, at(6))), []);
+  assert.deepEqual(today(noticesOf(done, at(6))).map(({ kind }) => kind), ['breakfast', 'lunch', 'dinner']);
 });
 
 test('never more than iOS keeps, each once and in order', () => {

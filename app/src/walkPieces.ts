@@ -1,5 +1,5 @@
 // Made by a script that cuts the icon into pieces. `x`, `y`, `wide`, `high`: where a piece is in the icon. `left`, `top`: where it is
-// in assets/opening.png.
+// in assets/opening.webp.
 export type Piece = { x: number; y: number; wide: number; high: number; left: number; top: number; /** How much larger it is there */ fine: number };
 export const PIECES = {
   aShoeFront: { x: 174, y: 763, wide: 153, high: 117, left: 1578, top: 2956, fine: 1 },

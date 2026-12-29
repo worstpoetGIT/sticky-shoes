@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 /** `asleep`: iOS or Android started the app without anybody looking. The opening comes when somebody does. */
-type State = { stage: 'asleep' | 'on' | 'over'; ready: boolean; skip: boolean };
-let state: State = { stage: AppState.currentState === 'background' ? 'asleep' : 'on', ready: false, skip: false };
+type State = { stage: 'asleep' | 'on' | 'over'; /** They walk */ moving: boolean; skip: boolean };
+let state: State = { stage: AppState.currentState === 'background' ? 'asleep' : 'on', moving: false, skip: false };
 /** Whether syncing, asking and the like may begin. Once they have, they go on. */
 let working = false;
 /** Android says "background" for a moment too when somebody opens the app */
@@ -58,7 +58,9 @@ export function whenOpen(work: () => void) {
   });
 }
 
-/** The app behind it stands */
-export const openingReady = () => !state.ready && set({ ready: true });
+/** Now the rest of the app may be read and drawn, behind it */
+export const openingMoves = () => !state.moving && set({ moving: true });
+/** Woken without anybody looking, there is nothing to wait for */
+export const useMayLoad = () => useSyncExternalStore(subscribe, () => working || state.moving);
 /** Whoever tapped a notification or the weather widget wants to see that */
 export const skipOpening = () => state.stage !== 'over' && !state.skip && set({ skip: true });

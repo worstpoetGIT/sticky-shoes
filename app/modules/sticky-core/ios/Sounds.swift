@@ -1,27 +1,28 @@
-import AVFoundation
+import AudioToolbox
+import Foundation
 
-/// The sound of the opening: nothing in silent mode, and whatever else plays goes on
+/// The sound of the opening, played like the sounds of iOS itself and not like music: with their volume, never in silent mode, with
+/// nothing about it in the Control Center, and whatever else plays goes on.
 final class Sounds {
   static let shared = Sounds()
-  private var player: AVAudioPlayer?
+  private var sound: SystemSoundID = 0
 
   func load(_ address: String) {
-    guard !Ringer.shared.rings, let url = URL(string: address) else { return }
-    // Before the player, which wakes the sound of the phone
-    try? AVAudioSession.sharedInstance().setCategory(.ambient)
-    player = try? AVAudioPlayer(contentsOf: url)
-    player?.prepareToPlay()
+    stop()
+    var made: SystemSoundID = 0
+    guard let url = URL(string: address), AudioServicesCreateSystemSoundID(url as CFURL, &made) == kAudioServicesNoError else { return }
+    sound = made
   }
 
   func play() {
-    guard !Ringer.shared.rings else { return }
-    player?.play()
+    guard sound != 0, !Ringer.shared.rings else { return }
+    AudioServicesPlaySystemSound(sound)
   }
 
+  /// At once, also in the middle of it
   func stop() {
-    guard let ending = player else { return }
-    player = nil
-    ending.setVolume(0, fadeDuration: 0.12)
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { ending.stop() }
+    guard sound != 0 else { return }
+    AudioServicesDisposeSystemSoundID(sound)
+    sound = 0
   }
 }

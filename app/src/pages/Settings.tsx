@@ -1,18 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { ACTIVITIES } from '../activities';
-import { dayStart } from '../calc';
-import { exportText, pathsOf, saveSettings, useData, watchless } from '../data';
+import { exportText, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
-import { useGps } from '../asking';
 import { turnCounting, useCounting } from '../counting';
 import { sendFile } from '../send';
 import { deleteAccount, signOut, useAccount } from '../server';
 import { accountId } from '../store';
 import { color } from '../theme';
-import { Grid, Head, Note, Section, Status, Tile, Toggle } from '../ui';
+import { Grid, Head, Section, Status, Tile, Toggle } from '../ui';
 import { setAlert, syncWatch, useWatch } from '../watch';
 import { useYumYum } from '../yumyum';
 import { useNoticesAllowed } from './Reminders';
@@ -23,8 +20,6 @@ const fail = (error: unknown) => {
   Alert.alert('That did not work', error instanceof Error ? error.message : String(error));
 };
 
-/** So many workouts without a map are named */
-const MOST = 6;
 /** What the phone calls it in its own settings */
 const ALLOW = Platform.OS === 'ios' ? 'Motion & Fitness' : 'Physical activity, under Permissions';
 
@@ -38,11 +33,8 @@ export function Settings({ open }: { open: Open }) {
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
   const [hears, setHears] = useState(music.allowed);
-  const data = useData();
-  const watched = !watchless(data.settings);
-  const paths = useMemo(() => pathsOf(data), [data]);
+  const watched = !watchless(useData().settings);
   const counting = useCounting();
-  const gps = useGps();
 
   // iOS asks only once
   const allowMusic = (yes: boolean) => {
@@ -120,30 +112,6 @@ export function Settings({ open }: { open: Open }) {
         />
       </Grid>
       </>
-      )}
-      <Section>LOCATION</Section>
-      <Grid>
-        <Toggle
-          title="GPS"
-          about={
-            gps.allowed === 'yes' ? 'Measures your walks and runs, shows you on the map, and gets the weather where you are.'
-            : gps.allowed === 'no' ? `Your phone does not allow it. Tap the switch, then turn on Location${Platform.OS === 'ios' ? '' : ', under Permissions'}.`
-            : 'Off: no walks on the map, and no weather where you are.'
-          }
-          on={gps.allowed === 'yes'}
-          onChange={(on) => void gps.turn(on).catch(fail)}
-        />
-      </Grid>
-      <Section>MAPS</Section>
-      <Grid>
-        <Tile title="Offline maps" value="Any place in the world" onPress={() => open('maps')} />
-        {paths.all > 0 && <Tile title="Maps of your workouts" value={paths.missing.length ? `${paths.all - paths.missing.length} of ${paths.all} found` : `All ${paths.all} are there`} />}
-      </Grid>
-      {paths.missing.length > 0 && (
-        <Note>
-          Without a map: {paths.missing.slice(0, MOST).map(({ type, day }) => `${ACTIVITIES[type].name} on ${dayStart(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`).join(', ')}
-          {paths.missing.length > MOST && ` and ${paths.missing.length - MOST} more`}.{watched && ' Every sync looks for them on your watch, up to five times.'}
-        </Note>
       )}
       <Section>APP</Section>
       <Grid>
