@@ -72,6 +72,20 @@ function Log({ open }: { open: Open }) {
 
   return (
     <>
+      <Section>{editing ? 'EDIT' : 'ADD'}</Section>
+      <FoodForm
+        key={editing?.id ?? 'new'}
+        old={editing}
+        button={editing ? 'Save' : 'Add'}
+        onSave={(item) => {
+          saveFood(item, editing);
+          setEditing(undefined);
+        }}
+        onCancel={editing && (() => setEditing(undefined))}
+      />
+      {!editing && (
+        <Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
+      )}
       {!editing && today.length > 0 && (
         <>
           <Section>TODAY</Section>
@@ -100,20 +114,6 @@ function Log({ open }: { open: Open }) {
         </>
       )}
       {!editing && <MenuToday />}
-      <Section>{editing ? 'EDIT' : 'ADD'}</Section>
-      <FoodForm
-        key={editing?.id ?? 'new'}
-        old={editing}
-        button={editing ? 'Save' : 'Add'}
-        onSave={(item) => {
-          saveFood(item, editing);
-          setEditing(undefined);
-        }}
-        onCancel={editing && (() => setEditing(undefined))}
-      />
-      {!editing && (
-        <Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
-      )}
       {!editing && meals.length > 0 && (
         <>
           <Section>YOUR MEALS</Section>

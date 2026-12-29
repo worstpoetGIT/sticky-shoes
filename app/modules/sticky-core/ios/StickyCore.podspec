@@ -11,9 +11,11 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'ActivityKit', 'AudioToolbox', 'AVFoundation', 'BackgroundTasks', 'CoreBluetooth', 'CoreLocation', 'MapKit', 'MediaPlayer', 'UserNotifications', 'WidgetKit'
+  s.frameworks = 'ActivityKit', 'AVFoundation', 'BackgroundTasks', 'CoreBluetooth', 'CoreLocation', 'MapKit', 'MediaPlayer', 'UserNotifications', 'WidgetKit'
 
   s.source_files = '*.{h,swift}'
+  # The film of the opening, and its sound
+  s.resources = 'opening.{mp4,m4a}'
   # Built from /core by scripts/build-core-ios.sh
   s.vendored_libraries = 'libstickyshoes_core.a'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }

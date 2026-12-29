@@ -1,66 +1,47 @@
-// Whether the opening is on the screen. While it is, everything that can wait does, so that nothing disturbs the picture.
-import { hide, preventAutoHideAsync, setOptions } from 'expo-splash-screen';
+// Whether the film of the opening is still on the screen. It plays by itself, see Opening.swift and Opening.kt: the app only says when it is
+// ready behind it. Questions of the phone, syncing and the like wait until it is over.
 import { useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { opening } from './core';
+import { log } from './log';
 
-/** `asleep`: iOS or Android started the app without anybody looking. The opening comes when somebody does. */
-type State = { stage: 'asleep' | 'on' | 'over'; /** They walk */ moving: boolean; skip: boolean };
-let state: State = { stage: AppState.currentState === 'background' ? 'asleep' : 'on', moving: false, skip: false };
-/** Whether syncing, asking and the like may begin. Once they have, they go on. */
+/** Once work has begun it goes on */
 let working = false;
-/** Android says "background" for a moment too when somebody opens the app */
+/** So long after the start it is certain whether somebody looks: iOS and Android also start the app by themselves, without an opening */
 const MOMENT = 700;
-/** Whatever goes wrong: the app opens */
-const LONGEST = 12_000;
+/** Whatever goes wrong: the app works */
+const LONGEST = 13_000;
 
 const listeners = new Set<() => void>();
-const set = (change: Partial<State>, work = working) => {
-  state = { ...state, ...change };
-  working = work;
+const work = () => {
+  if (working) return;
+  working = true;
   [...listeners].forEach((tell) => tell());
 };
 const subscribe = (tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);
 };
+opening.onOver(work);
+setTimeout(() => void opening.on().then((on) => on || work(), work), MOMENT);
+setTimeout(work, LONGEST);
 
-// The picture of the start stays until the opening is on the screen in its place, and goes without fading: they look the same
-setOptions({ duration: 0, fade: false });
-void preventAutoHideAsync().catch(() => {});
-
-export const openingOver = () => {
-  hide();
-  if (state.stage !== 'over') set({ stage: 'over' }, true);
-};
-const begin = () => {
-  if (state.stage === 'asleep') set({ stage: 'on' });
-  setTimeout(openingOver, LONGEST);
-};
-if (state.stage === 'on') begin();
-else {
-  const waking = AppState.addEventListener('change', (now) => {
-    if (now !== 'active') return;
-    waking.remove();
-    begin();
-  });
-  setTimeout(() => state.stage === 'asleep' && set({}, true), MOMENT);
-}
-
-export const useOpening = () => useSyncExternalStore(subscribe, () => state);
 export const useMayWork = () => useSyncExternalStore(subscribe, () => working);
 /** At once, or when the opening is over */
-export function whenOpen(work: () => void) {
-  if (working) return work();
+export function whenOpen(then: () => void) {
+  if (working) return then();
   const stop = subscribe(() => {
-    if (!working) return;
     stop();
-    work();
+    then();
   });
 }
 
-/** Now the rest of the app may be read and drawn, behind it */
-export const openingMoves = () => !state.moving && set({ moving: true });
-/** Woken without anybody looking, there is nothing to wait for */
-export const useMayLoad = () => useSyncExternalStore(subscribe, () => working || state.moving);
+let told = false;
+/** The pages stand behind it */
+export function openingReady() {
+  if (told) return;
+  told = true;
+  log(`The pages stood ${Math.round(performance.now())} ms after our code began`);
+  void opening.ready().catch(() => {});
+}
 /** Whoever tapped a notification or the weather widget wants to see that */
-export const skipOpening = () => state.stage !== 'over' && !state.skip && set({ skip: true });
+export const skipOpening = () => void (working || opening.skip().catch(() => {}));

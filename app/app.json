@@ -13,7 +13,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "26",
+      "buildNumber": "27",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -35,7 +35,7 @@
     },
     "android": {
       "package": "com.stickyshoes.app",
-      "versionCode": 26,
+      "versionCode": 27,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",
@@ -51,7 +51,6 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
@@ -75,11 +74,17 @@
         "expo-image-picker",
         {
           "photosPermission": false,
-          "cameraPermission": false,
+          "cameraPermission": "Take a photo of your meal, and Sticky Shoes estimates its calories. The photo is not kept.",
           "microphonePermission": false
         }
       ],
-      "expo-status-bar",
+      [
+        "expo-status-bar",
+        {
+          "hidden": true,
+          "style": "light"
+        }
+      ],
       [
         "expo-splash-screen",
         {

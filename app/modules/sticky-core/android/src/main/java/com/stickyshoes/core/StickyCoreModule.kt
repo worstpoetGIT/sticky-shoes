@@ -40,7 +40,7 @@ class StickyCoreModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("StickyCore")
-    Events("live", "drink", "notice", "fixes", "wake", "music")
+    Events("live", "drink", "notice", "fixes", "wake", "music", "opening")
 
     OnCreate { running = WeakReference(this@StickyCoreModule) }
     OnDestroy { if (running.get() === this@StickyCoreModule) running.clear() }
@@ -116,9 +116,9 @@ class StickyCoreModule : Module() {
         permissions.askForPermissions({ answer -> promise.resolve(answer.values.all { it.status == PermissionsStatus.GRANTED }) }, Manifest.permission.POST_NOTIFICATIONS)
       }
     }
-    AsyncFunction("soundLoad") { address: String -> Sounds.load(context, address) }
-    AsyncFunction("soundPlay") { Sounds.play() }
-    AsyncFunction("soundStop") { Sounds.stop() }
+    AsyncFunction("openingOn") { Opening.isOn }
+    AsyncFunction("openingReady") { Opening.appReady(); Unit }
+    AsyncFunction("openingSkip") { Opening.skip() }
     AsyncFunction("keepFile") Coroutine { address: String -> withContext(Dispatchers.IO) { Photos.keep(context, address) } }
     View(FilmView::class) {
       Name("Film")

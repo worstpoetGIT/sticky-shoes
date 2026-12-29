@@ -116,6 +116,8 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         NotificationCenter.default.post(name: Notices.tapped, object: nil)
       } else if let page, action == UNNotificationDefaultActionIdentifier {
         self.opened = page
+        // Whoever tapped it wants to see that, and not the opening
+        Opening.shared.skip()
         NotificationCenter.default.post(name: Notices.tapped, object: nil)
       }
       completionHandler()

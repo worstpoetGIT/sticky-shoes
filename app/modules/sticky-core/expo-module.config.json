@@ -1,5 +1,5 @@
 {
   "platforms": ["apple", "android"],
-  "apple": { "modules": ["StickyCoreModule"], "appDelegateSubscribers": ["AlarmSubscriber", "NoticesAtStart"] },
+  "apple": { "modules": ["StickyCoreModule"], "appDelegateSubscribers": ["OpeningAtStart", "AlarmSubscriber", "NoticesAtStart"] },
   "android": { "modules": ["com.stickyshoes.core.StickyCoreModule"] }
 }

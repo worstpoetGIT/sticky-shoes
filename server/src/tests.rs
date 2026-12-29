@@ -28,6 +28,7 @@ fn kitchen(server: &str, patience: u64) -> food::Kitchen {
         patience: std::time::Duration::from_millis(patience),
         each: 3,
         all: 5,
+        photos: 1,
         everyone: true,
     }
 }
@@ -214,6 +215,16 @@ async fn cook() -> (String, Arc<Mutex<Vec<String>>>) {
     let asked: Arc<Mutex<Vec<String>>> = Arc::default();
     let heard = asked.clone();
     let answer = move |Json(request): Json<Value>| async move {
+        // With a photo the words come first and the photo after them
+        if let Some(parts) = request["input"].as_array() {
+            let (model, note) = (request["model"].as_str().unwrap(), parts[0]["text"].as_str().unwrap().rsplit("Note: ").next().unwrap().to_string());
+            heard.lock().unwrap().push(format!("{model} sees {} {}: {note}", parts[1]["mime_type"].as_str().unwrap(), parts[1]["data"].as_str().unwrap()));
+            if note == "blurred" {
+                return Err(StatusCode::SERVICE_UNAVAILABLE);
+            }
+            let text = json!({ "name": "  Dal with rice ", "grams": 350, "low": 400, "likely": 520, "high": 640, "protein": 18, "fat": 14, "carbs": 80 }).to_string();
+            return Ok(Json(json!({ "steps": [{ "content": [{ "type": "text", "text": text }] }], "usage": { "total_input_tokens": 1500, "total_output_tokens": 100, "total_thought_tokens": 100 } })));
+        }
         if request["input"].as_str().unwrap().contains("dietitian") {
             let wish = request["input"].as_str().unwrap().rsplit("Wish: ").next().unwrap().to_string();
             heard.lock().unwrap().push(format!("wish: {wish}"));
@@ -291,6 +302,30 @@ async fn a_meal_is_worked_out_once_and_three_times_a_day() {
     assert_eq!(eat(two.clone(), "stone").await.1["known"], json!(false));
     let (_, stone) = eat(two.clone(), "stone").await;
     assert_eq!((&stone["likely"], &stone["known"]), (&json!(0.0), &json!(true)));
+}
+
+#[tokio::test]
+async fn a_photo_of_a_meal_is_passed_on_and_not_kept() {
+    let (address, asked) = cook().await;
+    let app = App { kitchen: Arc::new(kitchen(&address, 500)), admin: Some(1), ..app() };
+    let one = sign_in(&app, "one@example.com").await;
+    let show = |body: Value| call(&app, "POST", "/v1/food", &one, body);
+    for wrong in [json!({ "photo": "iVBORw0KGgo=" }), json!({ "photo": "/9j/\" }" }), json!({ "photo": format!("/9j/{}", "A".repeat(2_000_000)) }), json!({})] {
+        assert_eq!(show(wrong).await.0, 400);
+    }
+    assert_eq!(show(json!({ "photo": "/9j/AAAA", "text": "blurred" })).await.0, 502, "an answer that did not come is not counted");
+    let (status, dal) = show(json!({ "photo": "/9j/BBBB", "text": " 350 g " })).await;
+    assert_eq!((status, &dal["name"], &dal["likely"], &dal["left"], &dal["photos_left"]), (200, &json!("Dal with rice"), &json!(520.0), &json!(2), &json!(0)));
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "slow sees image/jpeg /9j/BBBB: 350 g");
+    assert_eq!(show(json!({ "photo": "/9j/BBBB", "text": "350 g" })).await.1["known"], json!(true), "the same photo is not paid for twice");
+    let (status, answer) = show(json!({ "photo": "/9j/CCCC" })).await;
+    assert_eq!((status, answer.to_string().contains("last photo")), (429, true));
+    let (_, words) = show(json!({ "text": "tea" })).await;
+    assert_eq!((&words["left"], &words["photos_left"], words.get("name")), (&json!(1), &json!(0), None), "words still work");
+    let kept: String = app.db().query_row("SELECT group_concat(mark || meal) FROM food_known", [], |row| row.get(0)).unwrap();
+    assert!(!kept.contains("BBBB") && kept.contains("Dal with rice"));
+    let (_, credits) = call(&app, "GET", "/v1/credits", &one, json!({})).await;
+    assert!((credits["spent"].as_f64().unwrap() - (1500.0 * 1.5 + 200.0 * 7.5 + 400.0 * 1.5 + 100.0 * 7.5)).abs() < 0.01, "{credits}");
 }
 
 #[tokio::test]

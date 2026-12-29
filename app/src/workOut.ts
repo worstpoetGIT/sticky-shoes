@@ -1,11 +1,11 @@
-// Asks our server what is in a meal, see server/src/food.rs. Only the words go there.
+// Asks our server what is in a meal, see server/src/food.rs. Only the words go there, or a photo with them.
 import { lookAtCredits } from './credits';
 import { note, noted } from './db';
 import { useEffect, useSyncExternalStore } from 'react';
 import { log } from './log';
 import { askServer, Refused } from './server';
 
-export type WorkedOut = { grams: number; low: number; likely: number; high: number; protein: number; fat: number; carbs: number; left: number; known: boolean };
+export type WorkedOut = { grams: number; low: number; likely: number; high: number; protein: number; fat: number; carbs: number; left: number; photos_left: number; known: boolean; /** What is on the photo */ name?: string };
 
 const OPEN = 'food_open';
 let looked = false;
@@ -32,9 +32,8 @@ export function useMayAsk(signedIn = true) {
   return useSyncExternalStore(subscribe, () => noted(OPEN) === 'yes');
 }
 
-export async function workOut(text: string): Promise<WorkedOut> {
-  const answer = await askServer<WorkedOut>('/food', { text });
-  void lookAtCredits();
+export async function workOut(text: string, photo?: string): Promise<WorkedOut> {
+  const answer = await askServer<WorkedOut>('/food', photo ? { text, photo } : { text }).finally(() => void lookAtCredits());
   if (!(answer.likely > 0)) throw new Error('Google sees no food in that.');
   return answer;
 }

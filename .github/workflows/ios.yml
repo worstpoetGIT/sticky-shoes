@@ -68,6 +68,12 @@ jobs:
           test -s "$APP/main.jsbundle"
           # With another name a phone takes it for another app, next to the old one and without its data
           test "$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")" = com.stickyshoes.watch
+          # The film of the opening, wherever CocoaPods put it
+          find "$APP" -name "opening.m*" | tee /dev/stderr | wc -l | grep -qx "[[:space:]]*2"
+          # Names of our own functions, which only somebody looking for mistakes needs: a third of the program
+          ls -l "$APP/StickyShoes"
+          xcrun strip -x -S "$APP/StickyShoes"
+          ls -l "$APP/StickyShoes"
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry StickyShoes-unsigned.ipa Payload

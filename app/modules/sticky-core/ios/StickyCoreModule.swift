@@ -22,14 +22,14 @@ public class StickyCoreModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("StickyCore")
-    Events("wake", "live", "drink", "music", "notice")
+    Events("wake", "live", "drink", "music", "notice", "opening")
 
     OnCreate {
       DispatchQueue.main.async { [weak self] in
         Alarm.shared.onWake = { why in self?.sendEvent("wake", ["why": why]) }
         Music.shared.onChange = { self?.sendEvent("music") }
       }
-      self.taps = [(LiveCommand.posted, "live"), (Drinks.heard, "drink"), (Notices.tapped, "notice")].map { name, event in
+      self.taps = [(LiveCommand.posted, "live"), (Drinks.heard, "drink"), (Notices.tapped, "notice"), (Opening.over, "opening")].map { name, event in
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sendEvent(event) }
       }
       Drinks.listen()
@@ -87,9 +87,9 @@ public class StickyCoreModule: Module {
     }.runOnQueue(.main)
     AsyncFunction("ring") { () -> String in Ringer.shared.ring() }.runOnQueue(.main)
     AsyncFunction("quiet") { Ringer.shared.quiet() }.runOnQueue(.main)
-    AsyncFunction("soundLoad") { (address: String) in Sounds.shared.load(address) }.runOnQueue(.main)
-    AsyncFunction("soundPlay") { Sounds.shared.play() }.runOnQueue(.main)
-    AsyncFunction("soundStop") { Sounds.shared.stop() }.runOnQueue(.main)
+    AsyncFunction("openingOn") { () -> Bool in Opening.shared.isOn }.runOnQueue(.main)
+    AsyncFunction("openingReady") { Opening.shared.appReady() }.runOnQueue(.main)
+    AsyncFunction("openingSkip") { Opening.shared.skip() }.runOnQueue(.main)
     AsyncFunction("noticesAllowed") { (promise: Promise) in Notices.allowed { promise.resolve($0) } }
     AsyncFunction("noticesAllow") { (promise: Promise) in Ringer.allow { promise.resolve($0) } }
     AsyncFunction("noticesWaiting") { () async -> [String: Any] in await Notices.shared.waiting() }

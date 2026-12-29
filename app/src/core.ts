@@ -186,7 +186,7 @@ type PlannedNotice = { id: string; page: string; title: string; body: string; ti
 /** What the phone itself has planned, and whether it would show them only silently */
 export type Waiting = { list: { title: string; time: number }[]; quiet: boolean };
 
-export declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void; notice: () => void }> {
+export declare class StickyCore extends NativeModule<{ wake: (event: { why: string }) => void; live: () => void; drink: () => void; music: () => void; notice: () => void; opening: () => void }> {
   call(request: string): string;
   stayAwake(): Promise<void>;
   maySleep(): Promise<void>;
@@ -212,9 +212,9 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   musicAllow(): Promise<boolean>;
   ring(): Promise<string>;
   quiet(): Promise<void>;
-  soundLoad(address: string): Promise<void>;
-  soundPlay(): Promise<void>;
-  soundStop(): Promise<void>;
+  openingOn(): Promise<boolean>;
+  openingReady(): Promise<void>;
+  openingSkip(): Promise<void>;
   noticesAllowed(): Promise<'yes' | 'ask' | 'no'>;
   noticesAllow(): Promise<boolean>;
   noticesPlan(list: PlannedNotice[]): Promise<void>;
@@ -296,12 +296,12 @@ export const ringer = {
   ring: () => native.ring(),
   quiet: () => native.quiet(),
 };
-const silently = (work: Promise<void>) => void work.catch(() => {});
-/** The sound of the opening, as a sound of the phone and not as music. See Sounds.swift and Sounds.kt. */
-export const sound = {
-  load: (address: string) => silently(native.soundLoad(address)),
-  play: () => silently(native.soundPlay()),
-  stop: () => silently(native.soundStop()),
+/** The film while the app starts, see Opening.swift and Opening.kt. It goes once it has ended and the app behind it is ready. */
+export const opening = {
+  on: () => native.openingOn(),
+  ready: () => native.openingReady(),
+  skip: () => native.openingSkip(),
+  onOver: (tell: () => void) => native.addListener('opening', tell),
 };
 export const onMusic = (tell: () => void) => native.addListener('music', tell);
 

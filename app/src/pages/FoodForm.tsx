@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, StyleSheet, View } from 'react-native';
 import { inside, type Dish, type Eaten } from '../foods';
 import { feel } from '../haptics';
-import { PlateIcon } from '../icons';
+import { Icon, PlateIcon } from '../icons';
 import { inWords, mealOf, needsNobody, partsOf, type Part } from '../sentence';
+import { snap, type Snap } from '../snap';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, Label, Note, Section, Status, Tile, Touch } from '../ui';
@@ -36,6 +37,9 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
   const [weighed, setWeighed] = useState('');
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState('');
+  const [photo, setPhoto] = useState<Snap>();
+  /** Google did not help with these words: then the numbers of this phone count */
+  const [alone, setAlone] = useState(false);
   const latest = useRef(text);
   latest.current = text;
 
@@ -47,9 +51,11 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
 
   const write = (next: string) => {
     if (known || !reading) setOwn({});
-    setTold(undefined);
+    // Words next to a photo tell more about it, and do not change what was found on it
+    if (!photo) setTold(undefined);
     setWhy('');
-    setReading(true);
+    setAlone(false);
+    if (!photo) setReading(true);
     setText(next);
   };
   const change = (part: Part, more: Change) => {
@@ -63,12 +69,12 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
     setWeighed(typed);
     take(answer, answer.grams > 0 && Number(typed) > 0 ? Number(typed) / answer.grams : 1);
   };
-  const askGoogle = async () => {
+  const askGoogle = async (shot = photo) => {
     Keyboard.dismiss();
     setBusy(true);
     setWhy('');
     try {
-      const answer = await workOut(text.trim());
+      const answer = await workOut(text.trim(), shot?.data);
       // Something else was typed in the meantime
       if (latest.current === text) {
         setTold(answer);
@@ -79,21 +85,49 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
       }
     } catch (error) {
       feel.failed();
+      setAlone(true);
       setWhy(`${error instanceof Error ? error.message : error} ${known ? 'Below is what this phone works out by itself.' : 'You can type the numbers yourself.'}`);
     }
     setBusy(false);
   };
   const mayAsk = useMayAsk();
+  const show = async (from: 'camera' | 'photos') => {
+    Keyboard.dismiss();
+    try {
+      const shot = await snap(from);
+      if (!shot) return;
+      setPhoto(shot);
+      setTold(undefined);
+      setReading(false);
+      setOwn({});
+      await askGoogle(shot);
+    } catch (error) {
+      feel.failed();
+      setWhy(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const forget = () => {
+    setPhoto(undefined);
+    setTold(undefined);
+    setOwn({});
+    setWhy('');
+    setReading(true);
+  };
+  /** Google knows better than the table of this phone. Not for "2 eggs", and not when the numbers were typed. */
+  const better = mayAsk && !told && !alone && !photo && own.calories === undefined && text.trim().length > 1 && !needsNobody(text, parts);
   const save = () => {
-    const words = text.trim().replace(/\s+/g, ' ');
+    if (better) return void askGoogle();
+    const words = (photo && told?.name) || text.trim().replace(/\s+/g, ' ');
     const numbers = Object.fromEntries(NUMBERS.flatMap(([name]) => (valueOf(name) === '' ? [] : [[name, Number(valueOf(name))]])));
-    onSave({ calories: 0, ...numbers, name: read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
+    onSave({ calories: 0, ...numbers, name: !photo && read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
     setText('');
     setOwn({});
     setChanges({});
     setAsking(undefined);
     setTold(undefined);
     setWhy('');
+    setPhoto(undefined);
+    setAlone(false);
     setReading(true);
   };
 
@@ -113,9 +147,24 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
           multiline
           submitBehavior="blurAndSubmit"
         />
+        {photo && (
+          <View style={styles.shot}>
+            <Image source={{ uri: photo.address }} style={styles.photo} accessibilityLabel="Your photo of the meal" />
+            <View style={styles.beside}>
+              {told?.name && <Text style={styles.name}>{told.name}</Text>}
+              <Button small title="Remove photo" onPress={forget} style={styles.other} />
+            </View>
+          </View>
+        )}
+        {mayAsk && !photo && (
+          <View style={styles.sources}>
+            <Touch name="Take a photo of the meal" onPress={() => void show('camera')} disabled={busy} radius={16} style={styles.source}><Icon shape="camera" tint={color.orange} size={24} /><Text style={styles.sourceName}>Photo</Text></Touch>
+            <Touch name="Choose a photo of the meal" onPress={() => void show('photos')} disabled={busy} radius={16} style={styles.source}><Icon shape="album" tint={color.orange} size={24} /><Text style={styles.sourceName}>Album</Text></Touch>
+          </View>
+        )}
       </Card>
       {busy && <ActivityIndicator color={color.dim} />}
-      {mayAsk && !busy && !told && text.trim().length > 1 && !needsNobody(text, parts) && (
+      {mayAsk && !busy && !told && (photo || (text.trim().length > 1 && !needsNobody(text, parts))) && (
         <Touch name="Ask" onPress={() => void askGoogle()} radius={24} style={styles.plate}>
           <PlateIcon />
         </Touch>
@@ -131,7 +180,7 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
               <Field value={weighed} onChangeText={(typed) => weigh(told, digits(typed))} keyboardType="number-pad" maxLength={4} selectTextOnFocus style={styles.grams} />
               <Text style={styles.dim}>g</Text>
             </View>
-            <Text style={styles.dim}>{told.left === 0 ? 'That was your last new meal for today' : `${told.left} more to ask today`}</Text>
+            <Text style={styles.dim}>{told.left === 0 ? 'That was your last new meal for today' : `${told.left} more to ask today${photo ? `, ${told.photos_left} of them as photos` : ''}`}</Text>
           </Card>
         </Grid>
       )}
@@ -189,7 +238,7 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
           </Card>
         ))}
       </Grid>
-      <Button strong title={button} onPress={save} disabled={!text.trim() || valueOf('calories') === ''} />
+      <Button strong title={button} onPress={save} disabled={busy || (better ? false : (!text.trim() && !(photo && told)) || valueOf('calories') === '')} />
       {onCancel && <Button small title="Cancel" onPress={onCancel} />}
     </>
   );
@@ -203,6 +252,13 @@ const styles = StyleSheet.create({
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   likely: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unsure: { color: color.orange, fontSize: 13 },
+  shot: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  photo: { width: 96, height: 96, borderRadius: 14 },
+  beside: { flex: 1, gap: 4 },
+  name: { color: color.text, fontSize: 16, fontWeight: '700' },
+  sources: { flexDirection: 'row', gap: 6, marginLeft: -8 },
+  source: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 7 },
+  sourceName: { color: color.text, fontSize: 15, fontWeight: '600' },
   other: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   choices: { gap: 10 },
 });

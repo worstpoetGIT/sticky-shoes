@@ -28,6 +28,12 @@ const WEIGHTS: Record<string, number> = {
   g: 1, gm: 1, gms: 1, gr: 1, gram: 1, grams: 1, gramme: 1, grammes: 1, kg: 1000, kgs: 1000, kilo: 1000, kilos: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6,
   ml: 1, mls: 1, millilitre: 1, millilitres: 1, cl: 10, l: 1000, litre: 1000, litres: 1000, liter: 1000,
 };
+/** What a millilitre of it weighs, in grams. Drinks and wet food are as heavy as water, but a bowl of granola is mostly air. */
+const LIGHT: [RegExp, number][] = [
+  [/granola|muesli/i, 0.45], [/\boats\b(?!.*(milk|drink))|oatmeal/i, 0.4], [/flakes|cereal|puffed|crisps|popcorn|krispies/i, 0.15], [/flour|cocoa/i, 0.55],
+  [/\bnuts?\b|almonds?\b|cashew|peanuts|raisins|seeds/i, 0.6], [/spinach|salad|lettuce|leaves/i, 0.15], [/\brice\b|quinoa|couscous|pasta/i, 0.75],
+];
+const VOLUME = /\d\s*(ml|mls|cl|l|lit(re|er)s?|millilit(re|er)s?)\b/i;
 /** In grams, when the food itself does not say it */
 const UNITS: Record<string, number> = {
   slice: 35, bowl: 200, plate: 300, cup: 160, mug: 250, glass: 250, handful: 30, tablespoon: 15, teaspoon: 5, spoon: 15, scoop: 30, tin: 240, can: 330, bottle: 500, pint: 568, bar: 45, packet: 40,
@@ -261,13 +267,14 @@ export function partsOf(typed: string, typing = false): Part[] {
       const dish = good ? found[0].dish : null;
       // 200 of something as big as an egg are grams
       const grams = weight ?? (dish && times !== null && times >= 20 && !unit && !(dish.each && dish.each <= 20) ? times : null);
+      const light = dish && weight !== null && VOLUME.test(text.join(' ')) ? LIGHT.find(([name]) => name.test(dish.name))?.[1] : undefined;
       const guess = dish ? (times === null && !unit ? dish.grams : (times ?? 1) * weightOf(dish, unit)) * size : 100;
       return {
         text: text.join(' '),
         dish,
-        grams: Math.max(1, Math.round((grams ?? guess) / (times === null && !unit ? 1 : length))),
-        about: grams === null || length > 1,
-        sure: !two && !!best && best.score > 0.9 && !best.missed.length && !best.dish.estimate && (grams !== null || (counted && !!best.dish.each)),
+        grams: Math.max(1, Math.round(((grams ?? guess) * (light ?? 1)) / (times === null && !unit ? 1 : length))),
+        about: grams === null || length > 1 || !!light,
+        sure: !light && !two && !!best && best.score > 0.9 && !best.missed.length && !best.dish.estimate && (grams !== null || (counted && !!best.dish.each)),
         missed: dish ? found[0].missed : [],
         others: found.filter((one) => one.dish !== dish && one.score > 0.4).slice(0, 6).map((one) => one.dish),
       };

@@ -17,6 +17,8 @@ android {
 }
 
 dependencies {
+  // Its picture of the start makes room for the film of the opening
+  implementation project(":expo-splash-screen")
   implementation "androidx.core:core-ktx:1.16.0"
   // Counts the steps of the day by itself, also while the app is closed
   implementation "com.google.android.gms:play-services-fitness:21.2.0"

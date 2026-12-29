@@ -11,7 +11,6 @@ import type { Coach } from './coach';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
 import type { phoneDay } from './phoneDay';
-import type { Charged } from './charge';
 import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
@@ -106,8 +105,6 @@ export type Settings = {
   protein?: number;
   /** How the body should be, and what Google worked out for it. Not there: nobody was asked yet. */
   coach?: Coach;
-  /** When the watch was last charged, so that a new phone knows it too. See charge.ts. */
-  charged?: Charged;
   /** The goals for moving were chosen, so our app does not learn them */
   keepMove?: true;
   bottle: number;

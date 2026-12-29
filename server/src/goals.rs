@@ -131,7 +131,7 @@ pub async fn goals(State(app): State<App>, user: User, Json(body): Json<Body>) -
     }
     let (asking, question) = (app.clone(), body.question());
     // Goes on by itself when it is late, so that its cost is still counted
-    let answer = tokio::spawn(async move { food::send(&asking, 0, question, schema()).await });
+    let answer = tokio::spawn(async move { food::send(&asking, 0, json!(question), schema()).await });
     let found = match tokio::time::timeout(PATIENCE, answer).await {
         Ok(Ok(Some(text))) => serde_json::from_str::<Goals>(&text).ok().and_then(Goals::sound),
         _ => None,

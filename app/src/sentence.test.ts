@@ -32,6 +32,7 @@ test('how much: counted, weighed, or as one takes it', () => {
     '10 almonds': ['Almonds ~12'],
     '2 tbsp peanut butter': ['Peanut butter ~40'],
     'toast 2 slices, poha 1 bowl': ['Toast ~60', 'Poha ~200'],
+    'bowl of 170ml of granola with 200 ml low fat milk': ['Granola ~77', 'Milk, low fat 200'],
     '1 cup oats with 250ml milk': ['Oats, dry ~80', 'Milk, whole 250'],
     'half a tin of chickpeas': ['Chickpeas, cooked ~120'],
     '1.5 litre milk': ['Milk, whole 1500'],

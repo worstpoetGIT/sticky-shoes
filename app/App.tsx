@@ -2,26 +2,18 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Opening } from './src/Opening';
-import { useMayLoad } from './src/openingState';
+import { Main } from './src/Main';
 import { color } from './src/theme';
 
 export type { Open } from './src/Main';
 
-/** Read only now: with all its pages it takes a moment, and in that time the opening is moving already */
-function Rest() {
-  const { Main } = require('./src/Main') as typeof import('./src/Main');
-  return <Main />;
-}
-
 export default function App() {
-  const mayLoad = useMayLoad();
   return (
     <GestureHandlerRootView style={styles.page}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
-        {mayLoad && <Rest />}
-        <Opening />
+        {/* Nothing but our app is on the screen: no clock, no network, no battery */}
+        <StatusBar hidden style="light" />
+        <Main />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

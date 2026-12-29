@@ -34,7 +34,7 @@ The *Android app* workflow builds an APK with a test signature and tries it on a
 
 You sign in with a code sent by email. Health data, food, water, activities, strength sets and goals are stored on the Sticky Shoes
 server, with a copy on the phone; you can export it, or delete the account with everything in it from Settings.
-When you ask about a meal, the server passes only its words to Google and remembers the answer under a fingerprint of them.
+When you ask about a meal, the server passes only its words to Google, or the photo you took of it, and remembers the answer under a fingerprint. The phone makes the photo small and takes out where and when it was taken. Neither the phone nor the server keeps it, and Google never hears whose it is.
 When you say how you want your body to be, Google gets that together with your age, sex, height, weight, target weight and how much you move, to work out goals for food and moving. It never gets a name or an email, and the server keeps nothing of it.
 Weather services learn the place to about five kilometres. Google is asked by the server, which has the key (`GOOGLE_WEATHER_KEY`) and keeps
 no list of who asked or where.
@@ -72,7 +72,7 @@ it is not covered by the AGPL licence of the code.
 
 The project is built with AI assistance.
 
-The people of the icon walk in the opening (`app/src/walk.ts`), and the same rights apply to them. Its steps are made from recordings by mikeask, TinyWorlds and Fantozzi at [OpenGameArt](https://opengameart.org) (all CC0); the gum and the zoom are made for this app.
+The people of the icon walk in the opening, a film that the phone itself plays while the app starts (`Opening.swift`, `Opening.kt`), and the same rights apply to them. Its steps are made from recordings by mikeask, TinyWorlds and Fantozzi at [OpenGameArt](https://opengameart.org) (all CC0); the gum and the zoom are made for this app.
 
 Fonts: [Peace Sans](https://www.fontsquirrel.com/fonts/peace-sans) by Sergey Ryadovoy and Jovanny Lemonad for titles, [Open Sauce One](https://github.com/marcologous/Open-Sauce-Fonts) for everything else (its empty signs, such as ½ and ≈, are taken out, so that the phone draws its own), both SIL Open Font License.
 

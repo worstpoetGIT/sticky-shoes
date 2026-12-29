@@ -32,7 +32,7 @@ import { Readiness } from './pages/Readiness';
 import { Report } from './pages/Report';
 import { Reminders } from './pages/Reminders';
 import { notices, onNotice } from './core';
-import { skipOpening, useMayWork, useOpening } from './openingState';
+import { openingReady, skipOpening, useMayWork } from './openingState';
 import { Running } from './pages/Running';
 import { Session } from './pages/Session';
 import { Settings } from './pages/Settings';
@@ -91,6 +91,7 @@ function Scroll({ children }: { children: ReactNode }) {
     <View style={[styles.scroll, { paddingBottom: keyboard && keyboard + bottom }]}>
       <ScrollView
         automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: top + 12, paddingBottom: Math.max(bottom, 16) + 90, paddingHorizontal: 16, gap: 12 }}
@@ -149,20 +150,6 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
 type OpenPage = { id: number; name: Page; detail?: string; leaving?: true };
 let opened = 0;
 
-/** While the opening is on, the pages come one after the other: all at once would hold up the picture for a moment */
-const APART = 140;
-function useSoMany(all: number) {
-  const { stage } = useOpening();
-  const [count, setCount] = useState(1);
-  useEffect(() => {
-    if (stage !== 'on' || count >= all) return;
-    const timer = setTimeout(() => setCount(count + 1), APART);
-    return () => clearTimeout(timer);
-  }, [stage, count]);
-  return stage === 'on' ? count : all;
-}
-
-/** Everything of the app but its opening. Only read and run once that moves, see App.tsx. */
 export function Main() {
   const [selected, setSelected] = useState(0);
   const [pages, setPages] = useState<OpenPage[]>([]);
@@ -174,9 +161,14 @@ export function Main() {
   const under = Math.max(bottom, 16);
   const signedIn = email !== null;
   const { setUp } = useData();
-  const many = useSoMany(TABS.length);
 
   useEffect(() => void start(), []);
+  // Two frames later all pages are drawn, and the film may go
+  useEffect(() => {
+    if (!ready) return;
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(openingReady)));
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
   const mayWork = useMayWork();
   useEffect(() => {
     if (!signedIn) return setPages([]);
@@ -305,7 +297,7 @@ export function Main() {
   return (
     <View style={styles.page}>
       <Pager at={at} scroller={scroller}>
-        {TABS.map(({ name, Screen, whole }, index) => index < many && <Tab key={name} Screen={Screen} open={open} whole={whole} on={!!whole && index === selected} />)}
+        {TABS.map(({ name, Screen, whole }, index) => <Tab key={name} Screen={Screen} open={open} whole={whole} on={!!whole && index === selected} />)}
       </Pager>
       {pages.filter(({ name }) => name !== 'wrap').map(layer)}
       <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />
