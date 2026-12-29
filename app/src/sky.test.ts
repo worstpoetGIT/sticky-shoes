@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addressFor, coarse, skyDuring, skyWord, weatherFrom } from './sky.ts';
+import { addressFor, coarse, nowOf, signOf, skyDuring, skyWord, weatherFrom } from './sky.ts';
 
 const answer = () => ({
   current: { time: 1798200000, temperature_2m: 13.7, relative_humidity_2m: 82, apparent_temperature: 11.4, weather_code: 3, wind_speed_10m: 17.3, wind_direction_10m: 208, uv_index: 0.05 },
@@ -33,4 +33,16 @@ test('after the rain the clouds are left, and fog stays where it is', () => {
   assert.deepEqual([0, 1, 2, 3].map((index) => skyDuring(hourly, index)), [2, 1, 61, 61]);
   assert.equal(skyDuring({ weather_code: [61, 3], cloud_cover: [90, 100] }, 0), 3);
   assert.equal(skyDuring({}, 0), null);
+});
+
+test('the top of the pages: how warm it is now, and never an old number', () => {
+  const weather = weatherFrom(answer(), 'Dublin')!;
+  assert.deepEqual(nowOf(weather, 1798200000 + 600), { degrees: '14°', sign: 'cloud', word: 'Overcast' });
+  // An hour later the forecast of that hour
+  assert.deepEqual(nowOf(weather, 1798203600 + 600), { degrees: '14°', sign: 'rain', word: 'Light rain' });
+  assert.equal(nowOf(weather, 1798203600 + 3600), null);
+  assert.deepEqual([-0.4, -3.2].map((temperature) => nowOf({ ...weather, temperature }, 1798200000)!.degrees), ['0°', '−3°']);
+  // After the sun is down
+  assert.equal(nowOf({ ...weather, code: 0, time: 1798220000 }, 1798220000)!.sign, 'moon');
+  assert.deepEqual([[0, false], [2, true], [48, false], [81, true], [75, false], [96, false], [61, true]].map(([code, dark]) => signOf(code as number, dark as boolean)), ['sun', 'some night', 'fog', 'shower night', 'snow', 'storm', 'rain']);
 });

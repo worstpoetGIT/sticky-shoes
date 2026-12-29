@@ -12,8 +12,6 @@ import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, HALF, Head, Label, Note, Section, Touch } from '../ui';
 import type { Open } from '../../App';
-import { fastestAt } from '../air/past';
-import { skyWord } from '../sky';
 import { bpm, number } from './Today';
 
 const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open }) => {
@@ -29,7 +27,6 @@ const Entry = memo(({ item, open }: { item: Done & { id: string }; open: Open })
         {pace !== '' && <Text style={styles.pace}>{pace}</Text>}
         <Text style={styles.dim}>{dayStart(item.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}{item.km ? ` · ${time}` : ''}</Text>
         {!!item.steps && <Text style={styles.dim}>{number(item.steps)} steps</Text>}
-        {item.weather && <Text style={styles.dim}>{`${Math.round(item.weather.temperature)}°, ${skyWord(item.weather.code).toLowerCase()}`.replace('-', '−')}</Text>}
         <Text style={styles.dim}>{[item.calories && `${item.calories} kcal`, item.heart && bpm(item.heart)].filter(Boolean).join(' · ')}</Text>
       </View>
     </Touch>
@@ -59,7 +56,6 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
 
   const { name, km, outdoor } = ACTIVITIES[chosen];
   const past = activity.filter((item) => item.type === chosen).reverse();
-  const best = km && outdoor ? fastestAt(past) : null;
   const field = (key: keyof typeof typed, label: string, decimal = false) => (
     <Card>
       <Label>{label}</Label>
@@ -91,12 +87,6 @@ export function Activity({ type, open, close }: { type?: string; open: Open; clo
         }}
       />
       {chosen === 'strength' && <Button title="Log your sets" onPress={() => open('lifts')} />}
-      {best && (
-        <Card style={styles.whole}>
-          <Text style={styles.name}>{`You are fastest at ${best.from} to ${best.to}°`.replace(/-/g, '−')}</Text>
-          <Text style={styles.dim}>{`${duration(Math.round(best.pace))} /km in ${best.count} of them, usually ${duration(Math.round(best.usual))} /km`}</Text>
-        </Card>
-      )}
       <Grid>{past.slice(0, 50).map((item) => <Entry key={item.id} item={item} open={open} />)}</Grid>
       <Section>ADD ONE BY HAND</Section>
       <Grid>

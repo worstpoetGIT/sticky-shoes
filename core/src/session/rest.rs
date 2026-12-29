@@ -67,6 +67,11 @@ impl Session {
         out
     }
 
+    /// A restarted watch forgets that it should measure. It does not need the minute of heartbeats again.
+    pub fn stress_keep(&mut self) -> Output {
+        self.begin(Stage::EmotionAgain, goals::SERVICE, goals::CONFIG, calibration::emotion_request(true))
+    }
+
     pub fn stress_off(&mut self) -> Output {
         let stage = Stage::Emotion { on: false, switch: calibration::off_request() };
         self.begin(stage, goals::SERVICE, goals::CONFIG, calibration::emotion_request(false))

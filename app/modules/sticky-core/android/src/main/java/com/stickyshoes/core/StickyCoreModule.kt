@@ -86,10 +86,6 @@ class StickyCoreModule : Module() {
       for (kind in kinds) Widgets.draw(context, kind)
       true
     }
-    Function("widgetSky") { text: String? ->
-      Store.saveSky(context, text)
-      Widgets.draw(context, "weather")
-    }
     Function("widgetDrawn") { Store.drawn }
     Function("widgetTaps") {
       Store.taps(context).map { tap ->

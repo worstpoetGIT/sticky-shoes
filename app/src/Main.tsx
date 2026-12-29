@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { AppState, BackHandler, Keyboard, Linking, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdvice } from './advice';
@@ -7,7 +7,6 @@ import { askOnce } from './asking';
 import { syncByItself } from './auto';
 import { useLiveCredits } from './credits';
 import { Footer } from './Footer';
-import { SkySign } from './air/Signs';
 import { ChartIcon, FoodIcon, GearIcon, RingsIcon, TargetIcon } from './icons';
 import { Layer, Pager } from './Pager';
 import { Activity } from './pages/Activity';
@@ -15,7 +14,6 @@ import { Body } from './pages/Body';
 import { Correct } from './pages/Correct';
 import { Credits } from './pages/Credits';
 import { Eaten } from './pages/Eaten';
-import { Film } from './pages/Film';
 import { Food } from './pages/Food';
 import { Goals } from './pages/Goals';
 import { Gym } from './pages/Gym';
@@ -29,7 +27,6 @@ import type { Slot } from './menu';
 import { Photo } from './pages/Photo';
 import { Plan } from './pages/Plan';
 import { Readiness } from './pages/Readiness';
-import { Report } from './pages/Report';
 import { Reminders } from './pages/Reminders';
 import { notices, onNotice } from './core';
 import { topOf } from './edge';
@@ -40,7 +37,6 @@ import { Settings } from './pages/Settings';
 import { SetUp } from './pages/SetUp';
 import { SignIn } from './pages/SignIn';
 import { Arrange, type Arranged } from './pages/Arrange';
-import { Sky } from './pages/Sky';
 import { Stats, type Shown } from './pages/Stats';
 import { Stress } from './pages/Stress';
 import { Today } from './pages/Today';
@@ -54,20 +50,18 @@ import { WatchFaces } from './pages/WatchFaces';
 import { Wrap } from './pages/Wrap';
 import { YumYum } from './pages/YumYum';
 import { getData, saveSettings, useData } from './data';
-import { useMayAsk } from './workOut';
 import { start, useAccount } from './server';
 import { color } from './theme';
 import { useWatch } from './watch';
+import { useLiveWeather } from './weather';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'report' | 'credits' | 'body' | 'eaten' | 'film';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'credits' | 'body' | 'eaten';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
-const WeatherIcon = () => <SkySign sign="some" size={34} line={2} still />;
-/** `whole`: it has no scrolling and fills the screen by itself. The same order as in Dock.swift. */
-const TABS: { name: string; Icon: ComponentType; Screen: ComponentType<{ open: Open; on: boolean }>; whole?: true }[] = [
+/** The same order as in Dock.swift */
+const TABS: { name: string; Icon: ComponentType; Screen: ComponentType<{ open: Open }> }[] = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
   { name: 'History', Icon: ChartIcon, Screen: History },
-  { name: 'Weather', Icon: WeatherIcon, Screen: Sky, whole: true },
   { name: 'Food', Icon: FoodIcon, Screen: Food },
   { name: 'Goals', Icon: TargetIcon, Screen: Goals },
   { name: 'Settings', Icon: GearIcon, Screen: Settings },
@@ -104,9 +98,7 @@ function Scroll({ children }: { children: ReactNode }) {
 }
 
 // Not drawn again when only the page changes: that would cost frames while the pages move
-const Tab = memo(({ Screen, open, on, whole }: { Screen: ComponentType<{ open: Open; on: boolean }>; open: Open; on: boolean; whole?: true }) =>
-  whole ? <Screen open={open} on={on} /> : <Scroll><Screen open={open} on={on} /></Scroll>,
-);
+const Tab = memo(({ Screen, open }: { Screen: ComponentType<{ open: Open }>; open: Open }) => <Scroll><Screen open={open} /></Scroll>);
 
 function Detail({ name, detail, open, close }: { name: Page; detail?: string; open: Open; close: () => void }) {
   if (name === 'activity') return <Activity type={detail} open={open} close={close} />;
@@ -121,7 +113,7 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'apps') return <WatchApps close={close} />;
   if (name === 'weight') return <Weight open={open} close={close} />;
   if (name === 'readiness') return <Readiness close={close} />;
-  if (name === 'stress') return <Stress close={close} />;
+  if (name === 'stress') return <Stress first={detail} close={close} />;
   if (name === 'meal') return <Meal id={detail} close={close} />;
   if (name === 'photo') return <Photo id={detail} close={close} />;
   if (name === 'yumyum') return <YumYum to={detail} close={close} />;
@@ -135,8 +127,6 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'correct') return <Correct day={detail} close={close} />;
   if (name === 'insights') return <Insights open={open} close={close} />;
   if (name === 'weather') return <Weather close={close} />;
-  if (name === 'report') return <Report close={close} />;
-  if (name === 'film') return <Film close={close} />;
   if (name === 'eaten') return <Eaten day={detail!} close={close} />;
   if (name === 'body') return <Body close={close} />;
   if (name === 'credits') return <Credits close={close} />;
@@ -198,20 +188,21 @@ export function Main() {
   }, [select]);
 
   useLiveCredits(signedIn, () => open('credits'));
+  useLiveWeather(signedIn && setUp === 'yes', () => open('weather'));
   useAdvice(signedIn);
 
-  // Whoever was there before this question is asked it once, on one of their phones
-  const mayAsk = useMayAsk(signedIn);
+  // Whoever was there before these questions is asked them once, on one of their phones
   const { coach } = useData().settings;
   useEffect(() => {
-    if (!mayWork || !signedIn || !mayAsk || setUp !== 'yes' || coach) return;
+    if (!mayWork || !signedIn || setUp !== 'yes' || coach?.life) return;
     const timer = setTimeout(() => {
-      if (getData().settings.coach) return;
-      saveSettings({ coach: { look: '' } });
+      const { coach } = getData().settings;
+      if (coach?.life) return;
+      saveSettings({ coach: { look: '', ...coach, life: {} } });
       open('body');
     }, 6000);
     return () => clearTimeout(timer);
-  }, [mayWork, signedIn, mayAsk, setUp, coach]);
+  }, [mayWork, signedIn, setUp, coach]);
 
   const { wanted } = useWatch();
   useEffect(() => {
@@ -238,25 +229,13 @@ export function Main() {
       if (about === 'gym') open('lifts');
       else if (about === 'weigh') open('weight');
       else if (about === 'receipt') open('insights');
+      else if (about === 'stress') open('stress');
+      else if (about === 'stressweek') open('stress', 'Week');
       else if (about === 'water') select(0);
-      else if (about === 'outside') select(TABS.findIndex((tab) => tab.name === 'Weather'));
       else open('food');
     };
     go();
     const listening = onNotice(go);
-    return () => listening.remove();
-  }, [signedIn, setUp]);
-
-  // The weather widget was tapped
-  useEffect(() => {
-    if (!signedIn || setUp !== 'yes') return;
-    const go = (url?: string | null) => {
-      if (!url?.includes('://weather')) return;
-      skipOpening();
-      select(TABS.findIndex((tab) => tab.name === 'Weather'));
-    };
-    Linking.getInitialURL().then(go, () => {});
-    const listening = Linking.addEventListener('url', ({ url }) => go(url));
     return () => listening.remove();
   }, [signedIn, setUp]);
 
@@ -296,7 +275,7 @@ export function Main() {
   return (
     <View style={styles.page}>
       <Pager at={at} scroller={scroller}>
-        {TABS.map(({ name, Screen, whole }, index) => <Tab key={name} Screen={Screen} open={open} whole={whole} on={!!whole && index === selected} />)}
+        {TABS.map(({ name, Screen }) => <Tab key={name} Screen={Screen} open={open} />)}
       </Pager>
       {pages.filter(({ name }) => name !== 'wrap').map(layer)}
       <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />

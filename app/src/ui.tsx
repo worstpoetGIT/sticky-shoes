@@ -5,8 +5,11 @@ import { Glass } from './Glass';
 import { feel } from './haptics';
 import { Icon, type Shape } from './icons';
 import { HEADING } from './letters';
+import { SkySign } from './SkySign';
+import { nowOf } from './sky';
 import { Text, TextInput } from './Text';
 import { color } from './theme';
+import { openAreas, useWeather, weatherOf } from './weather';
 
 type Inside = { children: ReactNode };
 type Style = { style?: StyleProp<ViewStyle> };
@@ -32,24 +35,41 @@ export const Note = ({ children }: Inside) => <Text style={styles.note}>{childre
 export const Status = ({ failed = false, children }: { failed?: boolean } & Inside) => (
   <Text style={[styles.status, failed && { color: color.red }]}>{children}</Text>
 );
-export const Section = ({ children }: Inside) => <Text style={styles.section}>{children}</Text>;
+/** `big`: for what somebody came to the page for */
+export const Section = ({ big = false, children }: { big?: boolean } & Inside) => <Text style={big ? styles.bigSection : styles.section}>{children}</Text>;
+
+/** How warm it is, and the kind of weather. A tap chooses the place. */
+function Outside() {
+  const weather = weatherOf(useWeather());
+  const now = weather && nowOf(weather, Date.now() / 1000);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={now ? `${now.degrees}, ${now.word}. Choose the place` : 'Choose a place for the weather'} hitSlop={{ top: 12, bottom: 12, left: 12, right: 5 }} onPressIn={feel.tick} onPress={openAreas} style={styles.outside}>
+      {now && <Text style={styles.creditsText}>{now.degrees}</Text>}
+      <SkySign sign={now ? now.sign : 'some'} size={17} tint={color.dim} />
+    </Pressable>
+  );
+}
 
 /** `fit`: a title that may be long gets smaller, not wider */
 export const Head = ({ over, title, fit = false, children }: { over?: string; title: string; fit?: boolean; children?: ReactNode }) => {
   const credits = useCredits();
   const photo = useContext(InPhoto);
-  const seen = credits && !photo;
   return (
-  <View style={[styles.head, seen && !over && styles.lower]}>
+  <View style={[styles.head, !photo && !over && styles.lower]}>
     <View style={fit && styles.headline}>
       {over && <View style={styles.above}><Text style={styles.over}>{over.toUpperCase()}</Text></View>}
       <Text style={styles.title} adjustsFontSizeToFit={fit} numberOfLines={fit ? 1 : undefined}>{title}</Text>
     </View>
     {children}
-    {seen && (
-      <Pressable accessibilityLabel={`Credits left: ${inShort(credits)}`} hitSlop={12} onPressIn={feel.tick} onPress={openCredits} style={styles.credits}>
-        <Text style={styles.creditsText}>{inShort(credits)}</Text>
-      </Pressable>
+    {!photo && (
+      <View style={styles.corner}>
+        <Outside />
+        {credits && (
+          <Pressable accessibilityLabel={`Credits left: ${inShort(credits)}`} hitSlop={{ top: 12, bottom: 12, left: 5, right: 12 }} onPressIn={feel.tick} onPress={openCredits}>
+            <Text style={styles.creditsText}>{inShort(credits)}</Text>
+          </Pressable>
+        )}
+      </View>
     )}
   </View>
   );
@@ -281,15 +301,17 @@ const styles = StyleSheet.create({
   headline: { flexShrink: 1 },
   share: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 2 },
-  /** Room for the credits, where nothing stands above the title */
+  /** Room for the weather and the credits, where nothing stands above the title */
   lower: { paddingTop: 16 },
-  credits: { position: 'absolute', top: 0, right: 2 },
+  corner: { position: 'absolute', top: 0, right: 2, height: 15, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  outside: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   creditsText: { color: color.dim, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   /** It may be longer than the title, and then runs above what stands next to that */
   above: { height: 15 },
   over: { position: 'absolute', left: 0, top: 0, width: 250, color: color.dim, fontSize: 12, lineHeight: 15, fontWeight: '600' },
   title: { color: color.text, fontFamily: HEADING, fontSize: 34, letterSpacing: -0.5 },
   section: { color: color.dim, fontFamily: HEADING, fontSize: 12, marginTop: 8, marginLeft: 4 },
+  bigSection: { color: color.text, fontFamily: HEADING, fontSize: 20, marginTop: 14, marginLeft: 4 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   label: { color: color.soft, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   status: { color: color.text, fontSize: 17, fontWeight: '700', marginHorizontal: 4 },

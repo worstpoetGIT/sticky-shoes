@@ -246,6 +246,7 @@ fn call(request: &[u8]) -> Value {
         "phone_found" => output(session.phone_found()),
         "raise_to_wake" => output(session.raise_to_wake()),
         "stress_off" => output(session.stress_off()),
+        "stress_keep" => output(session.stress_keep()),
         "show_face" => match (request["id"].as_str(), request["version"].as_str()) {
             (Some(id), Some(version)) => output(session.show_face(id, version)),
             _ => error("no face"),
@@ -363,6 +364,7 @@ fn event(event: &Event) -> Value {
         Event::Breathing { list, done } => json!({ "is": "breathing", "list": list, "done": done }),
         Event::StressScore { score, problem } => json!({ "is": "stress_score", "score": score, "problem": problem }),
         Event::StressAnswer { part, code } => json!({ "is": "stress_answer", "part": part, "code": code }),
+        Event::StressKept { code } => json!({ "is": "stress_kept", "code": code }),
         Event::MusicAsked => json!({ "is": "music_asked" }),
         Event::MusicPressed { button, volume } => {
             json!({ "is": "music_pressed", "button": button.map(|button| button.name()), "volume": volume })

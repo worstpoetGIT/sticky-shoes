@@ -1,19 +1,17 @@
-import { hasWatch } from '../data';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { search, type Place } from '../places';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Field, Grid, Head, Note, Section, Status, Tile, Touch } from '../ui';
-import { addArea, chooseArea, heldNow, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, townOf, useWeather, type Area } from '../weather';
+import { addArea, chooseArea, keyOf, MOST_AREAS, nameOfArea, refresh, removeArea, townOf, useWeather, type Area } from '../weather';
 
-/** The places of the weather page: here, or anywhere in the world */
+/** Of which place the top of the pages tells how warm it is: here, or anywhere in the world */
 export function Weather({ close }: { close: () => void }) {
   const { areas, chosen, held, loading, problem } = useWeather();
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const why = heldNow()?.why;
   const round = useRef(0);
   const full = areas.length >= MOST_AREAS;
   const here = areas.some((area) => 'here' in area);
@@ -41,23 +39,22 @@ export function Weather({ close }: { close: () => void }) {
   };
   const about = (index: number) =>
     Alert.alert(nameOfArea(areas[index], held), undefined, [
-      ...(index === chosen ? [] : [{ text: 'Show it', onPress: () => { chooseArea(index); close(); } }]),
+      ...(index === chosen ? [] : [{ text: 'Show it', onPress: () => { chooseArea(index); void refresh(); close(); } }]),
       { text: 'Remove', style: 'destructive' as const, onPress: () => removeArea(index) },
       { text: 'Cancel', style: 'cancel' as const },
     ]);
 
   return (
     <>
-      <Head over="Weather" title="Places"><Button small title="Done" onPress={close} /></Head>
+      <Head title="Weather"><Button small title="Done" onPress={close} /></Head>
       {problem !== '' && <Status failed>{problem}</Status>}
-      {why && <Note>{why}</Note>}
       {loading && <Status>Getting the weather…</Status>}
       {areas.length > 0 && (
         <>
           <Section>YOUR PLACES</Section>
           <Grid>
             {areas.map((area, index) => (
-              <Tile key={keyOf(area)} title={nameOfArea(area, held)} value={[index === chosen && (hasWatch() ? 'On your watch' : 'On the weather page'), 'here' in area && 'Where you are'].filter(Boolean).join(' · ')} tint={index === chosen ? color.green : undefined} onPress={() => about(index)} />
+              <Tile key={keyOf(area)} title={nameOfArea(area, held)} value={[index === chosen && 'Shown at the top', 'here' in area && 'where you are'].filter(Boolean).join(' · ')} tint={index === chosen ? color.green : undefined} onPress={() => about(index)} />
             ))}
           </Grid>
         </>
@@ -81,10 +78,8 @@ export function Weather({ close }: { close: () => void }) {
           {!here && <Button strong title="Where I am" onPress={() => void add({ here: true })} />}
         </>
       )}
-      <Note>The place you see on the weather page is also the one on your {hasWatch() ? 'watch' : 'widgets'}.</Note>
       <Note>
-        On the weather page you choose where the weather comes from. Google is asked by our server, which also gets it for the others. Air quality and pollen are from Copernicus, by Open-Meteo.com. All of them only
-        learn the place to about five kilometres, never where you live, and nothing about you. Without a place, nothing is sent at all.
+        The weather is from Open-Meteo.com. It only learns the place to about five kilometres, never where you live, and nothing about you. Without a place, nothing is sent at all.
       </Note>
     </>
   );

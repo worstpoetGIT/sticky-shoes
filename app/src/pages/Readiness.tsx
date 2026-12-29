@@ -22,8 +22,8 @@ export function ReadinessCard({ open }: { open: Open }) {
   const ready = useMemo(() => readinessOf(data), [data]);
   const tint = ready.is === 'ready' ? LEVELS[ready.level] : color.green;
   return (
-    <Touch name={ready.is === 'ready' ? `Readiness ${ready.score} of 100. ${ready.word}` : 'Readiness'} radius={22} onPress={() => open('readiness')} style={styles.card}>
-      <CardTitle shape="bolt" tint={tint}>Readiness</CardTitle>
+    <Touch name={ready.is === 'ready' ? `Recovery score ${ready.score} of 100. ${ready.word}` : 'Recovery score'} radius={22} onPress={() => open('readiness')} style={styles.card}>
+      <CardTitle shape="bolt" tint={tint}>Recovery score</CardTitle>
       {ready.is === 'ready' ? (
         <>
           <View>
@@ -51,7 +51,7 @@ export function Readiness({ close }: { close: () => void }) {
   const ready = useMemo(() => readinessOf(data), [data]);
   return (
     <>
-      <Head title="Readiness"><Button small title="Done" onPress={close} /></Head>
+      <Head title="Recovery score"><Button small title="Done" onPress={close} /></Head>
       {ready.is !== 'ready' ? (
         <Note>{missing(ready)}</Note>
       ) : (

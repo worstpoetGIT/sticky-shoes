@@ -285,12 +285,15 @@ export function partsOf(typed: string, typing = false): Part[] {
 /** All of it together, in whole numbers */
 export function mealOf(parts: Part[]): Omit<Eaten, 'name'> {
   const sum = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+  /** Only when it is known of something in it */
+  let fibre: number | undefined;
   for (const { dish, grams } of parts) {
     if (!dish) continue;
     const one = inside(dish, grams);
     for (const name of ['calories', 'protein', 'fat', 'carbs'] as const) sum[name] += one[name];
+    if (one.fibre !== undefined) fibre = (fibre ?? 0) + one.fibre;
   }
-  return { calories: Math.round(sum.calories), protein: Math.round(sum.protein), fat: Math.round(sum.fat), carbs: Math.round(sum.carbs) };
+  return { calories: Math.round(sum.calories), protein: Math.round(sum.protein), fat: Math.round(sum.fat), carbs: Math.round(sum.carbs), ...(fibre !== undefined && { fibre: Math.round(fibre) }) };
 }
 
 /** In words that are read again as the same food */

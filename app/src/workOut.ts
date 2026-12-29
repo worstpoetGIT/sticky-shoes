@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { log } from './log';
 import { askServer, Refused } from './server';
 
-export type WorkedOut = { grams: number; low: number; likely: number; high: number; protein: number; fat: number; carbs: number; left: number; photos_left: number; known: boolean; /** What is on the photo */ name?: string };
+export type WorkedOut = { grams: number; low: number; likely: number; high: number; protein: number; fat: number; carbs: number; /** Not there from an older server, or an answer it kept from then */ fibre?: number; left: number; photos_left: number; known: boolean; /** What is on the photo */ name?: string };
 
 const OPEN = 'food_open';
 let looked = false;

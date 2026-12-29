@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { burnOf, dayChange, restOf, weekChange } from './burn.ts';
+import { burnOf, dayChange, weekChange, wholeDays } from './burn.ts';
 import { moveDay, restingCalories } from './calc.ts';
 import type { Data } from './data';
 
@@ -38,13 +38,11 @@ test('finds what someone really burns, more or less', () => {
 test('without jumps it is exact, and only the part at rest is new', () => {
   const burn = burnOf(person({ noise: 0 }));
   assert.ok(burn.is === 'measured' && Math.abs(burn.total - 2700) < 25 && Math.abs(burn.rest - 2100) < 40, JSON.stringify(burn));
-  assert.equal(restOf(person({ noise: 0 }))!.measured, true);
 });
 
 test('before that it is the formula, with the day it can be ready', () => {
   const start = person({ days: 0 });
   assert.deepEqual(burnOf(start), { is: 'learning', weighed: 1, days: 0, ready: moveDay(TODAY, 21) });
-  assert.deepEqual(restOf(start), { kcal: restingCalories(profile, 2026), measured: false });
   const half = burnOf(person({ days: 10 }));
   assert.deepEqual(half, { is: 'learning', weighed: 11, days: 10, ready: moveDay(TODAY, 11) });
 });
@@ -55,6 +53,17 @@ test('too little food in the log, or too few weights, measures nothing', () => {
   assert.equal(burnOf(person({ every: 3, noise: 0 })).is, 'measured');
   const wild = burnOf(person({ noise: 3 }));
   assert.ok(wild.is === 'learning' && wild.ready === null);
+});
+
+test('once somebody says when a day is complete, only that counts', () => {
+  const all = person({ logged: 0.5, noise: 0 });
+  const said = (logged?: string[]) => wholeDays({ ...all, settings: { ...all.settings, logged } }, restingCalories(profile, 2026)!);
+  const [yesterday, before] = [moveDay(TODAY, -1), moveDay(TODAY, -2)];
+  assert.ok(said().has(yesterday) && said().has(before));
+  // From the first tap on, a day without one does not count, whatever was logged
+  assert.deepEqual([said([before]).has(before), said([before]).has(yesterday), said([before]).has(moveDay(TODAY, -3))], [true, false, true]);
+  assert.equal(said([TODAY]).has(TODAY), false, 'today is not over');
+  assert.equal(said([]).size, said().size);
 });
 
 test('numbers that no body can have are not believed', () => {

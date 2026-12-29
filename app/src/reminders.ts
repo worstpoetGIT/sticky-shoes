@@ -4,21 +4,20 @@ import type { Data } from './data';
 import { together } from './foods.ts';
 import { aimOn, planOn, progress } from './gym.ts';
 import { menuOf, SLOTS, type Slot } from './menu.ts';
-import { howItIs } from './air/advice.ts';
-import { judge } from './air/outside.ts';
 import { span } from './activities.ts';
 import { insightOf, rangeOf } from './insights.ts';
-import type { Forecast } from './air/sky.ts';
+import { isLastOfMonth, toldOf, type Kept } from './stress.ts';
 
 /** When they come, in minutes after midnight */
-const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, water: 16 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60, outside: 9 * 60 };
+const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, water: 16 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60, stress: 21 * 60, stressweek: 9 * 60 };
 export type Reminder = keyof typeof TIMES;
 /** What can be turned on and off. The three meals are one. */
 export const SWITCHES = [
   { id: 'meals', name: 'Breakfast, lunch and dinner', about: 'every day, until you wrote down what you ate', first: true, times: ['breakfast', 'lunch', 'dinner'] },
   { id: 'gym', name: 'Gym day', about: 'your goal and your exercises, on gym days', first: true, times: ['gym'] },
   { id: 'receipt', name: 'Workout Receipt', about: 'every Monday, for the week before', first: true, times: ['receipt'] },
-  { id: 'outside', name: 'Good time for a run', about: 'half an hour before the best hour, once a day, not on gym days and not before', first: false, times: ['outside'] },
+  { id: 'stress', name: 'Stress report', about: 'every evening, and on the last one of a month for all of it', first: true, times: ['stress'] },
+  { id: 'stressweek', name: 'Stress of the week', about: 'every Monday, for the week before', first: true, times: ['stressweek'] },
   { id: 'water', name: 'Water', about: 'until you reached your goal', first: false, times: ['water'] },
   { id: 'weigh', name: 'Weigh yourself', about: 'every Friday', first: true, times: ['weigh'] },
 ] as const satisfies { id: string; name: string; about: string; first: boolean; times: Reminder[] }[];
@@ -44,30 +43,6 @@ const AROUND = 2.5 * 3_600_000;
 const LONG = 160;
 const cut = (text: string) => (text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text);
 
-/** Good enough to call someone outside, and long enough before to put the shoes on */
-const NICE = 75;
-const BEFORE = 30 * 60_000;
-
-/** The best hour for a run on each of the next days that the forecast knows. `told`: the day on which it was said already. */
-function goodHours({ settings, activity }: Data, now: number, { hours, shift = 0 }: Forecast, told?: string): Notice[] {
-  // A place far away says nothing about the weather at the door
-  if (shift || !isOn(settings.reminders, 'outside')) return [];
-  const days = new Map<string, typeof hours>();
-  for (const hour of hours) {
-    const time = new Date(hour.time);
-    const day = dayId(time);
-    const early = dayStart(day).getTime() + timeOf(settings.reminders, 'outside') * 60_000;
-    if (time.getHours() < 7 || time.getHours() > 20 || hour.time - BEFORE < Math.max(now, early) || judge(hour, 'run').points < NICE) continue;
-    days.set(day, [...(days.get(day) ?? []), hour]);
-  }
-  return [...days].flatMap(([day, own]) => {
-    if (day === told || isGymDay(day, settings) || activity.some((item) => item.day === day && item.type.endsWith('run'))) return [];
-    const top = Math.max(...own.map((hour) => judge(hour, 'run').points));
-    const best = own.find((hour) => judge(hour, 'run').points >= top - 6)!;
-    return [{ id: `outside-${day}`, kind: 'outside' as const, title: `Good for a run at ${new Date(best.time).getHours()}:00`, body: `It is ${howItIs(best)}. Only if you feel like it.`, time: (best.time - BEFORE) / 1000 }];
-  });
-}
-
 /** What the last week was, once it is over. No weight: others may see the lock screen. */
 export function weekInShort(data: Data): string {
   const { total, workouts, numbers, headline } = insightOf(data, 'Week', rangeOf('Week', data.today, -1));
@@ -80,20 +55,20 @@ export function weekInShort(data: Data): string {
   return facts.length ? `${facts.join(', ')}.${headline ? ` ${headline}` : ''}` : '';
 }
 
-export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: string): Notice[] {
+export function noticesOf(data: Data, now: number, written: Kept = {}): Notice[] {
   const { settings, today, food, lifts, water, activity } = data;
   const { reminders } = settings;
-  const found: Notice[] = forecast ? goodHours(data, now, forecast, told) : [];
+  const found: Notice[] = [];
   for (let ahead = 0; ahead < WEEKS * 7; ahead++) {
     const day = moveDay(today, ahead);
     const week = dayStart(day).getDay();
-    const say = (kind: Reminder, title: string, body: string) => {
+    const say = (kind: Reminder, title: string, body: string, name: string = kind) => {
       if (!isOn(reminders, switchOf(kind))) return;
       // By the clock on the wall, also on the days it is put forward or back
       const minutes = timeOf(reminders, kind);
       const time = new Date(dayStart(day));
       time.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
-      if (time.getTime() > now) found.push({ id: `${kind}-${day}`, kind, title, body: cut(body), time: time.getTime() / 1000 });
+      if (time.getTime() > now) found.push({ id: `${name}-${day}`, kind, title, body: cut(body), time: time.getTime() / 1000 });
     };
 
     // Until Monday nobody knows the numbers. The app is woken in time to put them in.
@@ -120,6 +95,20 @@ export function noticesOf(data: Data, now: number, forecast?: Forecast, told?: s
     }
     const drunk = water.reduce((sum, drink) => sum + (drink.day === day ? drink.ml : 0), 0);
     if (settings.water && drunk < settings.water) say('water', 'Time for some water', 'A bottle now makes the rest of the day easier.');
+    // Our app reads the watch about every 20 minutes, and then puts the numbers of the day in
+    if (settings.watch !== 'none') {
+      const { title, body } = ahead ? { title: 'Your stress today', body: 'The report of your day is ready.' } : toldOf(data, 'day', day, written);
+      say('stress', title, body);
+      if (isLastOfMonth(day)) {
+        const { title, body } = ahead ? { title: 'Your month in stress', body: 'The report of the whole month is ready.' } : toldOf(data, 'month', day, written);
+        say('stress', title, body, 'month');
+      }
+      // The numbers of the week are only complete once it is over
+      if (week === 1) {
+        const { title, body } = ahead ? { title: 'Your week in stress', body: 'The report of last week is ready.' } : toldOf(data, 'week', moveDay(day, -1), written);
+        say('stressweek', title, body);
+      }
+    }
     if (week === 5 && !settings.weights?.[day]) say('weigh', 'Weigh yourself', 'After the toilet, before you eat or drink. Only the average counts.');
   }
   return found.sort((a, b) => a.time - b.time).slice(0, MOST);

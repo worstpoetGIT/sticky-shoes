@@ -8,13 +8,13 @@ export const SPAN = 21;
 export const WEIGHED = 9;
 const WINDOW = 28;
 /** Of the days in between, with all food logged and the watch worn */
-const COVERED = 0.8;
+export const COVERED = 0.8;
 /** Less food than this part of what the body burns at rest: something was not logged */
 const WHOLE_DAY = 0.6;
 /** Kilocalories a day it may be off, by how much the weight jumped around */
 const SURE = 200;
 /** How long a measurement counts without a new one */
-const KEPT = 90;
+export const KEPT = 90;
 
 export type Burn =
   | { is: 'unknown' }
@@ -24,20 +24,38 @@ export type Burn =
   /** `rest` and `total` in kcal a day, `margin` more or less */
   | { is: 'measured'; rest: number; total: number; margin: number; on: string };
 
-const between = (a: string, b: string) => Math.round((dayStart(b).getTime() - dayStart(a).getTime()) / 86_400_000);
-const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+export const between = (a: string, b: string) => Math.round((dayStart(b).getTime() - dayStart(a).getTime()) / 86_400_000);
+export const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** Kilos a day by a straight line through all weights, and how sure that is */
+/** Kilos a day by a straight line through all weights, and how sure that is. `wide`: how far apart the days are. */
 export function slopeOf(points: [number, number][]) {
   const [x, y] = [mean(points.map((point) => point[0])), mean(points.map((point) => point[1]))];
   const wide = points.reduce((sum, point) => sum + (point[0] - x) ** 2, 0);
   const slope = wide ? points.reduce((sum, point) => sum + (point[0] - x) * (point[1] - y), 0) / wide : 0;
   const off = points.reduce((sum, point) => sum + (point[1] - y - slope * (point[0] - x)) ** 2, 0);
-  return { slope, error: points.length > 2 && wide ? Math.sqrt(off / (points.length - 2) / wide) : Infinity };
+  return { slope, error: points.length > 2 && wide ? Math.sqrt(off / (points.length - 2) / wide) : Infinity, wide };
+}
+
+/** What was eaten, by day */
+export function eatenBy(food: Data['food']) {
+  const eaten: Record<string, number> = {};
+  for (const item of food) eaten[item.day] = (eaten[item.day] ?? 0) + item.calories;
+  return eaten;
+}
+
+/**
+ * Days of which all food is known, before today. Somebody said so with a tap. From before that was asked: what was logged
+ * has to be enough for a day. A forgotten dinner would make the body look as if it burned less.
+ */
+export function wholeDays({ food, today, days, settings: { logged } }: Data, formula: number): Set<string> {
+  const eaten = eatenBy(food);
+  const first = logged?.length ? [...logged].sort()[0] : null;
+  const said = new Set(logged);
+  return new Set(Object.keys(eaten).filter((day) => day < today && days[day]?.calories && (first && day >= first ? said.has(day) : eaten[day] >= WHOLE_DAY * formula)));
 }
 
 /** Weights and whole days up to `end`. Food of the last day is left out: it was weighed in the morning. */
-function windowOf(weighed: string[], whole: Set<string>, end: string) {
+export function windowOf(weighed: string[], whole: Set<string>, end: string) {
   const own = weighed.filter((day) => day > moveDay(end, -WINDOW - 1) && day <= end);
   const [first, last] = [own[0], own[own.length - 1]];
   const span = own.length ? between(first, last) : 0;
@@ -51,9 +69,8 @@ function find(data: Data): Burn {
   const formula = restingCalories(profile, year);
   if (!formula) return { is: 'unknown' };
 
-  const eaten: Record<string, number> = {};
-  for (const item of food) eaten[item.day] = (eaten[item.day] ?? 0) + item.calories;
-  const whole = new Set(Object.keys(eaten).filter((day) => day < today && eaten[day] >= WHOLE_DAY * formula && days[day]?.calories));
+  const eaten = eatenBy(food);
+  const whole = wholeDays(data, formula);
   const weighed = Object.keys(weights).filter((day) => weights[day] > 0 && day <= today).sort();
 
   let jumps = false;
@@ -98,12 +115,12 @@ export function burnOf(data: Data): Burn {
   return found;
 }
 
-/** Burned at rest in a day: measured, or the usual for this age, height and weight. Null without a profile. */
-export function restOf(data: Data): { kcal: number; measured: boolean } | null {
-  const burn = burnOf(data);
-  if (burn.is === 'measured') return { kcal: burn.rest, measured: true };
-  const kcal = restingCalories(data.settings.profile, dayStart(data.today).getFullYear());
-  return kcal === null ? null : { kcal, measured: false };
+/** The average of the last seven days: water moves a single morning by a kilo. A weight that was typed in About you counts as it is. */
+export function steadyWeight({ today, settings: { profile, weights = {} } }: Data): number {
+  const newest = Object.keys(weights).filter((day) => weights[day] > 0).sort().at(-1);
+  if (!newest || weights[newest] !== profile.weight) return profile.weight;
+  const week = lastDays(today, 7).map((day) => weights[day]).filter((value) => value > 0);
+  return week.length ? Math.round(mean(week) * 100) / 100 : profile.weight;
 }
 
 /** Today against yesterday. Null when one of the two was not weighed. */

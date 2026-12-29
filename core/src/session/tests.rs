@@ -873,6 +873,22 @@ fn a_minute_of_heartbeats_turns_stress_on() {
 }
 
 #[test]
+fn a_watch_that_forgot_it_is_told_again_without_the_minute() {
+    let (mut session, mut watch) = connected();
+    let out = session.stress_keep();
+    assert_eq!(run(&mut session, &mut watch, out), [Event::StressKept { code: Some(100_000) }]);
+    assert_eq!(watch.asked.last(), Some(&(0x37, 0x01)));
+    watch.moods = [Some(107_001), None];
+    let out = session.stress_keep();
+    assert_eq!(run(&mut session, &mut watch, out), [Event::StressKept { code: Some(107_001) }]);
+    // Silence is no reason to stop, and the scores are read right after it
+    session.stress_keep();
+    assert_eq!(session.timed_out().events, [Event::StressKept { code: None }]);
+    let out = session.stress(6000, 9500);
+    assert!(matches!(run(&mut session, &mut watch, out)[..], [Event::Stress(_)]));
+}
+
+#[test]
 fn without_clear_heartbeats_nothing_is_turned_on() {
     let (mut session, mut watch) = connected();
     session.listen(None);

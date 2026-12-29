@@ -6,7 +6,7 @@ import { topOf } from './edge.ts';
 
 test('no page shows a scroll bar', () => {
   let found = 0;
-  for (const folder of ['', 'pages/', 'air/'])
+  for (const folder of ['', 'pages/'])
     for (const name of readdirSync(join(import.meta.dirname, folder)).filter((one) => one.endsWith('.tsx'))) {
       const code = readFileSync(join(import.meta.dirname, folder, name), 'utf8');
       for (const [tag] of code.matchAll(/<(?:Animated\.)?(?:ScrollView|FlatList|SectionList)\s(?:=>|[^>])*>/g)) {
@@ -14,7 +14,7 @@ test('no page shows a scroll bar', () => {
         assert.match(tag, tag.includes('horizontal') ? /showsHorizontalScrollIndicator=\{false\}/ : /showsVerticalScrollIndicator=\{false\}/, `${name}: ${tag.slice(0, 60)}`);
       }
     }
-  assert.ok(found >= 6);
+  assert.ok(found >= 4, `${found}`);
 });
 
 test('the clock and the battery of the phone are hidden from the first moment on', () => {

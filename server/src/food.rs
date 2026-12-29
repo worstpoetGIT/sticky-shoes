@@ -76,6 +76,9 @@ pub struct Meal {
     protein: f64,
     fat: f64,
     carbs: f64,
+    /// Not there in answers that were kept from before it was asked for
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fibre: Option<f64>,
     /// What it is, when it was a photo
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
@@ -88,6 +91,8 @@ impl Meal {
         if !all.iter().all(|one| one.is_finite() && (0.0..=MOST).contains(one)) {
             return None;
         }
+        // Without it the rest is still good
+        self.fibre = self.fibre.filter(|one| (0.0..=200.0).contains(one));
         self.low = self.low.min(self.likely);
         self.high = self.high.max(self.likely);
         self.name = self.name.map(|name| name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect::<String>()).filter(|name| !name.is_empty());
@@ -151,9 +156,9 @@ fn schema(photo: bool) -> Value {
             "low": number("kcal, if it was made light"),
             "likely": number("kcal, the most likely value"),
             "high": number("kcal, if it was made rich"),
-            "protein": number("grams"), "fat": number("grams"), "carbs": number("grams"),
+            "protein": number("grams"), "fat": number("grams"), "carbs": number("grams, without the fibre"), "fibre": number("grams of dietary fibre"),
         },
-        "required": ["grams", "low", "likely", "high", "protein", "fat", "carbs"],
+        "required": ["grams", "low", "likely", "high", "protein", "fat", "carbs", "fibre"],
     });
     if photo {
         all["properties"]["name"] = json!({ "type": "string", "description": "what it is, in a few English words, like: 2 chapatis with dal and rice" });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { remove, saveFood, saveSettings, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
-import { eatenBefore, proteinOf, together } from '../foods';
+import { proteinOf, together } from '../foods';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
 import { Text } from '../Text';
@@ -11,7 +11,8 @@ import { Button, Card, Choice, Fact, Grid, Head, Note, Section, Tile } from '../
 import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
-import { Suggested } from './Body';
+import { MealIdeas, Suggested, Wanted } from './Body';
+import { Maintenance, Plate, ThisWeek, TodaysCalories } from './Calories';
 import { EveryDay, Goal, TargetWeight } from './forms';
 import { inside } from './Meal';
 import { Menu, MenuToday } from './Menu';
@@ -35,16 +36,21 @@ function FoodGoals({ open }: { open: Open }) {
   const { food, foodGym, gymDays } = settings;
   return (
     <>
+      <TodaysCalories />
+      <Maintenance />
+      <ThisWeek />
+      <Plate />
       <Suggested open={open} />
-      <Section>EVERY DAY</Section>
+      <MealIdeas />
+      <Wanted settings={settings} open={open} />
+      <Section big>Target weight</Section>
+      <TargetWeight short {...edit} />
+      <Section big>Change it yourself</Section>
       <EveryDay {...edit} only={['food']}>
         {food > 0 && gymDays.length > 0 && <Goal name="Food, gym day" unit="kcal" step={50} most={10_000} tint={color.orange} value={foodGym || food} onChange={(value) => saveSettings({ foodGym: value })} />}
         <Goal name="Protein" unit="g" step={5} most={500} tint={color.blue} value={proteinOf(settings)} onChange={(protein) => saveSettings({ protein })} />
       </EveryDay>
-      <Note>You can change every number yourself. With food at 0 it follows your target weight, and with protein at 0 it is 1.6 g for every kilo you weigh.</Note>
-      <Section>TARGET WEIGHT</Section>
-      <TargetWeight {...edit} />
-      <Note>An estimate, in kcal. The numbers follow every new weight you log.</Note>
+      <Note>With food at 0 it follows your target weight, and with protein at 0 it is 1.6 g for every kilo you weigh.</Note>
     </>
   );
 }
@@ -56,9 +62,8 @@ function Log({ open }: { open: Open }) {
   const goal = eatGoal(data);
   // Put together in an earlier version
   const { meals = [] } = data.settings;
-  const recent = eatenBefore(data.food, 4);
   const today = data.food.filter((item) => item.day === data.today);
-  const { calories, protein, fat, carbs } = together(today);
+  const { calories, protein, fat, carbs, fibre } = together(today);
   const wanted = proteinOf(data.settings);
 
   const edit = (item: (typeof data.food)[number]) => {
@@ -94,6 +99,7 @@ function Log({ open }: { open: Open }) {
             {protein !== undefined && <Fact name="Protein" tint={wanted && protein >= wanted ? color.green : color.soft} value={number(protein)} unit="g" under={wanted ? `of ${wanted}` : ''} />}
             {fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
             {carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
+            {fibre !== undefined && <Fact name="Fibre" value={number(fibre)} unit="g" />}
           </Grid>
           <Grid>
             {today.map((item) => (
@@ -139,25 +145,6 @@ function Log({ open }: { open: Open }) {
               </Card>
             ))}
           </Grid>
-        </>
-      )}
-      {!editing && recent.length > 0 && (
-        <>
-          <Section>RECENT</Section>
-          <Grid>
-            {recent.map((item) => (
-              <Tile
-                key={item.id}
-                title={item.name}
-                value={inside(item)}
-                onPress={() => {
-                  saveFood(item);
-                  feel.done();
-                }}
-              />
-            ))}
-          </Grid>
-          <Note>Tap one to log it again.</Note>
         </>
       )}
     </>

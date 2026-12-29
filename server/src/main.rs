@@ -83,6 +83,8 @@ fn routes(app: App) -> Router {
         .route("/v1/google/{part}", get(google::google))
         .route("/v1/food", get(food::open).post(food::food))
         .route("/v1/goals", post(goals::goals))
+        .route("/v1/ideas", post(goals::ideas))
+        .route("/v1/lines", post(goals::lines))
         .route("/v1/credits", get(food::credits).post(food::paid))
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
         .with_state(app)

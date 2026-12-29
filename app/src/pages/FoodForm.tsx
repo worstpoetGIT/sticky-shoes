@@ -11,7 +11,7 @@ import { Button, Card, Field, Grid, Label, Note, Section, Status, Tile, Touch } 
 import { useMayAsk, workOut, type WorkedOut } from '../workOut';
 
 const digits = (text: string) => text.replace(/\D/g, '');
-const NUMBERS = [['calories', 'Calories', 5], ['protein', 'Protein, g', 4], ['fat', 'Fat, g', 4], ['carbs', 'Carbs, g', 4]] as const;
+const NUMBERS = [['calories', 'Calories', 5], ['protein', 'Protein, g', 4], ['fat', 'Fat, g', 4], ['carbs', 'Carbs, g', 4], ['fibre', 'Fibre, g', 3]] as const;
 type Name = (typeof NUMBERS)[number][0];
 
 /** What was changed by hand in one part of the sentence */
@@ -47,7 +47,7 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
   const parts = read.map((part) => changedPart(part, changes[part.text]));
   const known = parts.some(({ dish }) => dish);
   const all = mealOf(parts);
-  const valueOf = (name: Name) => own[name] ?? (known ? String(all[name]) : '');
+  const valueOf = (name: Name) => own[name] ?? (known && all[name] !== undefined ? String(all[name]) : '');
 
   const write = (next: string) => {
     if (known || !reading) setOwn({});
@@ -62,7 +62,10 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
     setOwn({});
     setChanges({ ...changes, [part.text]: { ...changes[part.text], ...more } });
   };
-  const take = (answer: WorkedOut, times: number) => setOwn(Object.fromEntries(NUMBERS.map(([name]) => [name, String(Math.round(times * (name === 'calories' ? answer.likely : answer[name])))])));
+  const take = (answer: WorkedOut, times: number) => setOwn(Object.fromEntries(NUMBERS.flatMap(([name]) => {
+    const value = name === 'calories' ? answer.likely : answer[name];
+    return value === undefined ? [] : [[name, String(Math.round(times * value))]];
+  })));
   /** Another weight of the same food needs no new question */
   const times = told && told.grams > 0 && Number(weighed) > 0 ? Number(weighed) / told.grams : 1;
   const weigh = (answer: WorkedOut, typed: string) => {

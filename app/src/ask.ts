@@ -15,5 +15,3 @@ async function ask<T>(address: string, headers: Record<string, string>, read: (a
 }
 const WHO = 'The weather service';
 export const get = (address: string, headers: Record<string, string> = {}, who = WHO): Promise<unknown> => ask(address, headers, (answer) => answer.json(), who);
-export const getText = (address: string, who = WHO): Promise<string> => ask(address, {}, (answer) => answer.text(), who);
-export const getBytes = (address: string, who = WHO): Promise<Uint8Array> => ask(address, {}, async (answer) => new Uint8Array(await answer.arrayBuffer()), who);

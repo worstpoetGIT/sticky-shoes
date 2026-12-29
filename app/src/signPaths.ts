@@ -25,10 +25,5 @@ export const PATHS = {
   boltRain: 'M8.9 22.4l-1.2 1.2M15.5 25.6l-1.7 1.8M22.6 20.8l-3.3 3.5',
   fog: 'M7 22.6H25',
   fogLow: 'M10.4 26.6H21.6',
-  gust: 'M29 14.3H14.4A3.2 3.2 0 1 1 17.5 10.9',
-  gustMid: 'M26.2 17.6H5.7A2.6 2.6 0 1 1 8.3 14.9',
-  gustLow: 'M27.8 20.9H9.6A3 3 0 1 0 12.6 23.9',
-  warm: 'M12.4 18.6V7.2A3.6 3.6 0 0 1 19.6 7.2V18.6A5.9 5.9 0 1 1 12.4 18.6Z',
-  warmth: 'M16 11.6V22.2',
 } as const;
 export type Line = keyof typeof PATHS;

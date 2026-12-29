@@ -6,7 +6,7 @@ import { useData, type Settings } from '../data';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Card, Choice, Fact, Grid, Label, Note, NumberField, Touch } from '../ui';
-import { aimAt, aimOf, MONTHS, monthsOf, planOf, type Plan } from '../weight';
+import { aimAt, aimOf, follow, MONTHS, monthsOf, planOf, type Plan } from '../weight';
 import { number } from './Today';
 
 export type Edit = { settings: Settings; change: (change: Partial<Settings>) => void };
@@ -71,20 +71,22 @@ export function Rings({ settings: { goals }, change, which }: Edit & { which: 'n
   );
 }
 
-export function GymDays({ settings: { gymDays }, change }: Edit) {
+export function Weekdays({ chosen, onChange, tint = color.red }: { chosen: number[]; onChange: (days: number[]) => void; tint?: string }) {
   return (
     <View style={styles.days}>
       {DAYS.map((day) => {
-        const on = gymDays.includes(day);
+        const on = chosen.includes(day);
         return (
-          <Touch key={day} onPress={() => change({ gymDays: on ? gymDays.filter((other) => other !== day) : [...gymDays, day] })} style={styles.day}>
-            <Text style={[styles.dayText, on && styles.dayOn]}>{NAMES[day]}</Text>
+          <Touch key={day} onPress={() => onChange(on ? chosen.filter((other) => other !== day) : [...chosen, day])} style={styles.day}>
+            <Text style={[styles.dayText, on && { color: tint }]}>{NAMES[day]}</Text>
           </Touch>
         );
       })}
     </View>
   );
 }
+
+export const GymDays = ({ settings: { gymDays }, change }: Edit) => <Weekdays chosen={gymDays} onChange={(gymDays) => change({ gymDays })} />;
 
 export const EveryDay = ({ settings, change, only, children }: Edit & { only?: ('water' | 'sleep' | 'food')[]; children?: ReactNode }) => (
   <Grid>
@@ -119,7 +121,8 @@ export function AboutYou({ settings: { profile }, change }: Edit) {
   );
 }
 
-export function TargetWeight({ settings, change }: Edit) {
+/** `short`: on a page that says elsewhere what to eat and what is burned */
+export function TargetWeight({ settings, change, short = false }: Edit & { short?: boolean }) {
   const data = useData();
   const plan = planOf({ ...data, settings });
   const { target } = settings;
@@ -131,7 +134,7 @@ export function TargetWeight({ settings, change }: Edit) {
   const apart = target.weight - settings.profile.weight;
   const toGo = target.weight ? Math.max(0, Math.round((gain ? apart : -apart) * 100) / 100) : 0;
   // The months count from here on
-  const set = (kilos: number, months: number, gain = up) => change({ target: aimAt(settings, data.today, kilos, gain, months) });
+  const set = (kilos: number, months: number, gain = up) => change(follow(aimAt(settings, data.today, kilos, gain, months)));
   if (!settings.profile.weight) return <Note>Fill in your weight in Goals, under About you, first.</Note>;
   return (
     <>
@@ -154,11 +157,11 @@ export function TargetWeight({ settings, change }: Edit) {
           <Label>In how many months</Label>
           <Choice options={LONG} chosen={String(monthsOf(target))} onChoose={(months) => set(toGo, Number(months))} />
         </Card>
-        {plan && typeof plan !== 'string' && (
+        {!short && plan && typeof plan !== 'string' && (
           <>
             {([['Normal day', plan.normal], ['Gym day', plan.gym]] as const).map(([name, day]) => day && (
               <Fragment key={name}>
-                <Fact name={`${name}, you burn`} tint={color.red} value={`≈${number(day.burn)}`} unit="kcal" under={`${number(day.move)} of it by moving`} />
+                <Fact name={`${name}, you burn`} tint={color.red} value={`≈${number(day.burn)}`} unit="kcal" under="your maintenance" />
                 <Fact name={`${name}, eat`} tint={color.orange} value={`≈${number(day.eat)}`} unit="kcal" />
               </Fragment>
             ))}
@@ -166,22 +169,22 @@ export function TargetWeight({ settings, change }: Edit) {
         )}
       </Grid>
       {kilos > 0 && <Note>{`From ${target.from ?? settings.profile.weight} kg to ${target.weight} kg.`}</Note>}
-      {plan && typeof plan !== 'string' && (
+      {!short && plan && typeof plan !== 'string' && (
         <Note>
-          At rest by the formula of Mifflin and St Jeor for your age, height and weight, and moving as your watch measured it in the last four weeks.
-          {plan.gym && !settings.food ? ' A watch counts moving too high, so only half of what a gym day burns more is there to be eaten, and at most 200 kcal.' : !plan.gym && settings.gymDays.length ? ' Your gym days count like the others until three whole ones are measured.' : ''}
+          An estimate for your age, height and weight, with moving as your watch measured it in the last four weeks.
+          {!plan.gym && settings.gymDays.length ? ' Your gym days count like the others until three whole ones are measured.' : ''}
         </Note>
       )}
-      {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan)}</Note>}
+      {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan, settings.food > 0)}</Note>}
     </>
   );
 }
 
 const inMonths = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`;
-function inWords({ change, months, longer, low, until }: Plan) {
+function inWords({ change, months, longer, low, until }: Plan, own: boolean) {
   if (!change) return 'You are at your target. This keeps you there.';
   const kilos = `${Math.abs(change)} kg to ${change < 0 ? 'lose' : 'gain'}`;
-  const why = low ? 'Your own food goal is too little to keep up for months, so this is more than that. ' : longer ? 'Faster would be too hard on you, so it takes longer than you chose. ' : '';
+  const why = low ? 'Your own food goal is too little to keep up for months, so this is more than that. ' : own ? 'Your food goal decides this, not the months. Tap the months to follow them instead. ' : longer ? 'Faster would be too hard on you, so it takes longer than you chose. ' : '';
   if (!months || !until) return `${kilos}. With your own food goal your weight will not go there. Set it to 0 to follow this target.`;
   return `${why}${kilos} in about ${inMonths(months)}, around ${dayStart(until).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}. One day over or under changes nothing: only the months count.`;
 }
@@ -194,7 +197,6 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { flex: 1, height: 38, alignItems: 'center', justifyContent: 'center' },
   dayText: { color: color.off, fontSize: 14, fontWeight: '600' },
-  dayOn: { color: color.red },
   goal: { paddingBottom: 6, gap: 2 },
   goalName: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   dot: { width: 9, height: 9, borderRadius: 5 },

@@ -16,7 +16,7 @@ const ALL: Permission[] = [
   {
     id: 'gps',
     name: 'Location',
-    why: 'Shows you on the map, measures how far you go while a session runs, and gets the weather for the place where you are.',
+    why: 'Shows you on the map, measures how far you go while a session runs, and tells how warm it is where you are.',
     look: async () => read(await Location.getForegroundPermissionsAsync()),
     ask: async () => read(await Location.requestForegroundPermissionsAsync()),
   },

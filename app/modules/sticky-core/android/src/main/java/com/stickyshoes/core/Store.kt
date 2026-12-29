@@ -34,8 +34,6 @@ object Store {
     write(context, "shown.json", shown)
     for (key in took) File(folder(context), File(key).name).delete()
   }
-  fun saveSky(context: Context, text: String?) = write(context, "sky.json", text)
-  fun sky(context: Context) = json(context, "sky.json")
 
   var drawn: Int? = null
 

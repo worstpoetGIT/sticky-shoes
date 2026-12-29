@@ -10,7 +10,7 @@ type Entry = {
   saved_at?: number;
   recipe?: {
     title?: string;
-    nutrition?: { per_serving?: { kcal?: number; protein_g?: number; fat_g?: number; carbs_g?: number } } | null;
+    nutrition?: { per_serving?: { kcal?: number; protein_g?: number; fat_g?: number; carbs_g?: number; fibre_g?: number } } | null;
   };
 };
 const whole = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : undefined);
@@ -19,13 +19,13 @@ function recipeOf({ scope, id, data }: Change): Recipe | null {
   const { recipe, saved_at } = (data ?? {}) as Entry;
   const name = typeof recipe?.title === 'string' ? recipe.title.trim() : '';
   if (!name) return null;
-  const { kcal, protein_g, fat_g, carbs_g } = recipe!.nutrition?.per_serving ?? {};
-  const [calories, protein, fat, carbs] = [kcal, protein_g, fat_g, carbs_g].map(whole);
+  const { kcal, protein_g, fat_g, carbs_g, fibre_g } = recipe!.nutrition?.per_serving ?? {};
+  const [calories, protein, fat, carbs, fibre] = [kcal, protein_g, fat_g, carbs_g, fibre_g].map(whole);
   return {
     id,
     scope,
     name,
-    ...(calories && { calories, ...nutrientsOf({ protein, fat, carbs }) }),
+    ...(calories && { calories, ...nutrientsOf({ protein, fat, carbs, fibre }) }),
     saved: typeof saved_at === 'number' ? saved_at : 0,
   };
 }

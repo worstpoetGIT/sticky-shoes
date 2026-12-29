@@ -10,8 +10,8 @@ import { Button, Card, Fact, Field, Grid, Head, Label, Note, Section, Tile } fro
 import { FoodForm } from './FoodForm';
 import { number } from './Today';
 
-export const inside = ({ calories, protein, fat, carbs }: Omit<Eaten, 'name'>) =>
-  [`${number(calories)} kcal`, ...[['protein', protein], ['fat', fat], ['carbs', carbs]].flatMap(([name, grams]) => (grams === undefined ? [] : `${grams} g ${name}`))].join(' · ');
+export const inside = ({ calories, protein, fat, carbs, fibre }: Omit<Eaten, 'name'>) =>
+  [`${number(calories)} kcal`, ...[['protein', protein], ['fat', fat], ['carbs', carbs], ['fibre', fibre]].flatMap(([name, grams]) => (grams === undefined ? [] : `${grams} g ${name}`))].join(' · ');
 
 /** Something eaten often, put together once. Without an id it is a new one. */
 export function Meal({ id, close }: { id?: string; close: () => void }) {

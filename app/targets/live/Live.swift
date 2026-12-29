@@ -15,7 +15,6 @@ struct LiveBundle: WidgetBundle {
   var body: some Widget {
     TodayWidget()
     WaterWidget()
-    SkyWidget()
     LiveSession()
   }
 }
@@ -25,7 +24,6 @@ struct LiveBundleWithControl: WidgetBundle {
   var body: some Widget {
     TodayWidget()
     WaterWidget()
-    SkyWidget()
     LiveSession()
     RingsControl()
   }

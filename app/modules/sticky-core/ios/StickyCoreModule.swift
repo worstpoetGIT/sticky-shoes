@@ -68,10 +68,6 @@ public class StickyCoreModule: Module {
       if kinds.contains("today"), #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: "rings") }
       return WidgetStore.folder != nil
     }
-    Function("widgetSky") { (text: String?) -> Void in
-      WidgetStore.save(sky: text)
-      WidgetCenter.shared.reloadTimelines(ofKind: "weather")
-    }
     Function("widgetDrawn") { () -> Int? in WidgetStore.drawn }
     Function("widgetTaps") { () -> [[String: Any]] in
       WidgetStore.taps().map { ["key": $0.key, "id": $0.drink.id, "ml": $0.drink.ml, "time": $0.drink.time, "gone": $0.gone] }

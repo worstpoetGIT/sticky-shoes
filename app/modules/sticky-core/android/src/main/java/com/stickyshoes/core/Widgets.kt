@@ -16,23 +16,17 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.net.Uri
 import android.os.Bundle
 import android.text.Layout
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import android.text.style.ForegroundColorSpan
 import android.widget.RemoteViews
-import org.json.JSONObject
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -49,10 +43,8 @@ object Widgets {
   const val DRINK = "com.stickyshoes.core.DRINK"
   const val UNDO = "com.stickyshoes.core.UNDO"
   private const val DIM = 0xffb4b4bd.toInt()
-  private const val INK = 0xfffcf6ed.toInt()
-  private const val PALE = 0x73fcf6ed
 
-  private val kinds = mapOf("today" to TodayWidget::class.java, "water" to WaterWidget::class.java, "weather" to SkyWidget::class.java)
+  private val kinds = mapOf("today" to TodayWidget::class.java, "water" to WaterWidget::class.java)
 
   fun draw(context: Context, kind: String) {
     val type = kinds[kind] ?: return
@@ -63,13 +55,11 @@ object Widgets {
     again(context, kind, type)
   }
 
-  /** The app says when something changed. By itself a widget has to turn at midnight, and the weather at every hour. */
+  /** The app says when something changed. By itself a widget has to turn at midnight. */
   private fun again(context: Context, kind: String, type: Class<*>) {
     val next = Calendar.getInstance().apply {
-      if (kind == "weather") add(Calendar.HOUR_OF_DAY, 1) else {
-        add(Calendar.DAY_OF_MONTH, 1)
-        set(Calendar.HOUR_OF_DAY, 0)
-      }
+      add(Calendar.DAY_OF_MONTH, 1)
+      set(Calendar.HOUR_OF_DAY, 0)
       set(Calendar.MINUTE, 0)
       set(Calendar.SECOND, 2)
     }
@@ -77,9 +67,8 @@ object Widgets {
     runCatching { (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(AlarmManager.RTC, next.timeInMillis, tap) }
   }
 
-  private fun open(context: Context, kind: String): PendingIntent {
-    val intent = if (kind == "weather") Intent(Intent.ACTION_VIEW, Uri.parse("stickyshoes://weather")).setPackage(context.packageName)
-    else context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
+  private fun open(context: Context): PendingIntent {
+    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
     return PendingIntent.getActivity(context, 40, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
@@ -88,7 +77,7 @@ object Widgets {
     val flat = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val across = options.getInt(if (flat) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
     val down = options.getInt(if (flat) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-    val w = (if (across > 0) across else if (kind == "weather") 160 else 330) * screen.density
+    val w = (if (across > 0) across else 330) * screen.density
     val h = (if (down > 0) down else 160) * screen.density
     val letters = Letters(context)
     val picture = Bitmap.createBitmap(max(1, w.toInt()), max(1, h.toInt()), Bitmap.Config.ARGB_8888)
@@ -99,7 +88,6 @@ object Widgets {
     val views = RemoteViews(context.packageName, if (kind == "water") R.layout.layout_water else R.layout.layout_plain)
     when (kind) {
       "today" -> Store.shown(context)?.let { today(canvas, letters, it, w, h) } ?: nothing(canvas, letters, w, h, screen.density)
-      "weather" -> hour(context)?.let { (place, hour) -> sky(context, canvas, letters, place, hour, w, h, screen.density) } ?: nothing(canvas, letters, w, h, screen.density)
       else -> {
         val shown = Store.shown(context)
         Store.drawn = shown?.drunk
@@ -114,7 +102,7 @@ object Widgets {
       }
     }
     views.setImageViewBitmap(R.id.picture, picture)
-    views.setOnClickPendingIntent(R.id.all, open(context, kind))
+    views.setOnClickPendingIntent(R.id.all, open(context))
     return views
   }
 
@@ -343,78 +331,6 @@ object Widgets {
     canvas.drawLine(106f, 48f, 122f, 48f, sign)
     return picture
   }
-
-  // Weather
-
-  /** The app writes a sentence for every hour. After the last one there is nothing to say: old weather is worse than none. */
-  private fun hour(context: Context): Pair<String, JSONObject>? {
-    val sky = Store.sky(context) ?: return null
-    val hours = sky.optJSONArray("hours") ?: return null
-    val now = System.currentTimeMillis() / 1000.0
-    val hour = (0 until hours.length()).map { hours.getJSONObject(it) }.firstOrNull { it.getDouble("time") + 3600 > now } ?: return null
-    return sky.optString("place") to hour
-  }
-
-  private class Line(val block: StaticLayout, val icon: Boolean, val high: Float)
-
-  /** What matters is bright, the words around it are pale */
-  private fun line(paint: TextPaint, room: Float, icon: Boolean, vararg words: Pair<String, Int>): Line {
-    val text = SpannableStringBuilder()
-    for ((word, color) in words) {
-      val from = text.length
-      text.append(word)
-      text.setSpan(ForegroundColorSpan(color), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-    val size = paint.textSize
-    val block = StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, (room - if (icon) 1.66f * size else 0f).toInt())).setIncludePad(false).build()
-    return Line(block, icon, max(block.height.toFloat(), if (icon) 1.17f * size else 0f))
-  }
-
-  private fun sky(context: Context, canvas: Canvas, letters: Letters, place: String, hour: JSONObject, w: Float, h: Float, density: Float) {
-    fun said(name: String) = if (hour.isNull(name)) null else hour.optString(name)
-    val wide = w > 1.45f * h && w > 230 * density
-    fun columns(size: Float): List<Pair<Float, List<Line>>> {
-      val paint = letters.semibold(size)
-      val left = (if (wide) 0.055f else 0.115f) * w
-      val room = if (wide) (w - 2 * left - 0.9f * size) / 2 else w - left - 0.07f * w
-      val weather = listOfNotNull(
-        line(paint, room, false, said("now").orEmpty() to INK, " now" to PALE),
-        line(paint, room, false, "in " to PALE, place to INK),
-        said("feels")?.let { line(paint, room, false, "feels " to PALE, it to INK) },
-        line(paint, room, true, said("what").orEmpty() to INK, " ${said("when").orEmpty()}" to PALE),
-      )
-      val wear = line(paint, room, false, "wear " to PALE, said("wear").orEmpty() to INK)
-      if (!wide) return listOf(left to weather + wear)
-      return listOf(left to weather, left + room + 0.9f * size to listOf(wear, line(paint, room, false, "run " to PALE, said("run").orEmpty() to INK), line(paint, room, false, "walk " to PALE, said("walk").orEmpty() to INK)))
-    }
-    fun tall(lines: List<Line>, size: Float) = lines.sumOf { it.high.toDouble() }.toFloat() + 0.06f * size * (lines.size - 1)
-
-    // As big as all of it still fits
-    var size = min((if (wide) 0.062f else 0.122f) * w, 24 * density)
-    var all = columns(size)
-    while (size > 8 * density && all.any { (_, lines) -> tall(lines, size) > 0.82f * h }) {
-      size *= 0.95f
-      all = columns(size)
-    }
-    val top = (h - all.maxOf { (_, lines) -> tall(lines, size) }) / 2
-    val icon = picture(context, "sky/${said("sign").orEmpty().replace(' ', '-')}.png")
-    for ((left, lines) in all) {
-      var y = top
-      for (line in lines) {
-        val real = 0.94f * size
-        if (line.icon && icon != null) {
-          val side = 1.34f * real
-          val middle = y + line.high / 2
-          canvas.drawBitmap(icon, null, RectF(left, middle - side / 2, left + side, middle + side / 2), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(INK, PorterDuff.Mode.SRC_IN) })
-        }
-        canvas.save()
-        canvas.translate(left + if (line.icon) 1.56f * real else 0f, y + (line.high - line.block.height) / 2)
-        line.block.draw(canvas)
-        canvas.restore()
-        y += line.high + 0.06f * size
-      }
-    }
-  }
 }
 
 abstract class StickyWidget(private val kind: String) : AppWidgetProvider() {
@@ -435,4 +351,3 @@ abstract class StickyWidget(private val kind: String) : AppWidgetProvider() {
 
 class TodayWidget : StickyWidget("today")
 class WaterWidget : StickyWidget("water")
-class SkyWidget : StickyWidget("weather")

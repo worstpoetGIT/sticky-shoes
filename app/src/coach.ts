@@ -1,82 +1,97 @@
-// How somebody wants their body to be, and the goals that follow from it. A model of Google works them out, see server/src/goals.rs,
-// and this file keeps them within what is good for a body. Sums only, so that it can be tested without a phone.
-import { dayStart, lastDays } from './calc.ts';
-import { restOf } from './burn.ts';
+// How somebody wants their body to be and how they live, and the goals that follow from it. The numbers are worked out here, the same way
+// every time. A model of Google only explains them and thinks of meals, see server/src/goals.rs. Sums only, to be tested without a phone.
+import { steadyWeight } from './burn.ts';
 import type { Data, Settings } from './data';
-import { foodRange, MOST_BACK, monthsLeft, monthsOf, planOf, usualMoving } from './weight.ts';
+import { STILL_COUNTS, usualMoving, type Life } from './energy.ts';
+import { mondayOf } from './learn.ts';
+import { monthsOf, planOf } from './weight.ts';
 
+/** `protein`: grams for a kilo, enough to keep muscles while losing weight, or to build them */
 export const LOOKS = [
-  ['Lean and light', 'Less weight, easy on the joints'],
-  ['Lean and muscular', 'Less fat, and more muscle'],
-  ['Big and strong', 'As much muscle as I can get'],
-  ['Fit and healthy', 'Nothing special, just feel good'],
+  ['Lean and light', 'Less weight, easy on the joints', 1.6],
+  ['Lean and muscular', 'Less fat, and more muscle', 2],
+  ['Big and strong', 'As much muscle as I can get', 2],
+  ['Fit and healthy', 'Nothing special, just feel good', 1.6],
 ] as const;
-
-/** `words` as one says it to a friend, or one of LOOKS, or both. Both are empty when somebody was asked and did not want it. */
-export type Coach = { look: string; words?: string; advice?: Advice };
-/** Kcal and grams a day. `of`: what it was worked out from. */
-export type Advice = { of: string; day: string; eat: number; eatGym?: number; protein: number; move: number; moveGym?: number; why: string };
-export const hasWish = (coach?: Coach): coach is Coach => !!coach && !!(coach.look || coach.words);
-export const MOST_WORDS = 600;
-/** As it comes from the server */
-export type Answer = { eat: number; eat_gym: number; protein: number; moving: number; moving_gym: number; why: string };
-
-const MORE_MOVING = 300;
+const USUAL_PROTEIN = 1.6;
 const PROTEIN = { least: 1.2, most: 2.2 };
 
-const within = (value: number, least: number, most: number) => Math.min(Math.max(most, least), Math.max(least, value));
+/** `words` as one says it to a friend, or one of LOOKS, or both. Both are empty when somebody was asked and did not want it. `life`: not there until it was asked. */
+export type Coach = { look: string; words?: string; life?: Life; advice?: Advice };
+/** What Google said to the numbers. `none` of it is needed for them. */
+export type Ideas = { why: string; breakfast: string; lunch: string; dinner: string; tip: string };
+/** Kcal and grams a day. `of`: what it was worked out from. */
+export type Advice = { of: string; day: string; eat: number; eatGym?: number; protein: number; move: number; moveGym?: number; ideas?: Ideas };
+export const hasWish = (coach?: Coach): coach is Coach => !!coach && !!(coach.look || coach.words);
+/** Something about the day or the meals, for Google to go by */
+export const hasLife = (life?: Life) => !!life && [life.work, life.day, life.breakfast, life.lunch, life.dinner].some(Boolean);
+/** What our app needs to know for the burn */
+export const knowsWork = (life?: Life) => !!life?.job;
+export const MOST_WORDS = 600;
+export const MOST_LIFE = 300;
+
 const to = (step: number, value: number) => Math.round(value / step) * step;
 
-/** New goals are only worked out when one of these changes. Null: there is nothing to work out. */
+/** "about 150 g protein": then that, as long as it is good for a body */
+export function proteinIn(words: string): number | null {
+  const near = /(\d{2,3})\s*(?:g|gr|grams?)\b[^.\d]{0,20}protein|protein[^.\d]{0,20}(\d{2,3})\s*(?:g|gr|grams?)\b/i.exec(words);
+  return near ? Number(near[1] ?? near[2]) : null;
+}
+
+/** New goals are only worked out when one of these changes, and once a week. Null: there is nothing to work out. */
 export function reasonFor(data: Data): string | null {
   const { coach, target, profile, gymDays } = data.settings;
   const plan = planOf(data);
   if (!hasWish(coach) || !plan || typeof plan === 'string') return null;
-  return JSON.stringify([coach.look, coach.words ?? '', profile.weight, target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort()]);
+  const { job, hours, days, ...said } = coach.life ?? {};
+  // No weight: with one from every morning there would be new goals every morning
+  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort()]);
 }
 
-/** Everything that Google gets to know. No name, no email, no days. */
-export function questionOf(data: Data) {
-  const { coach, target, profile, gymDays, weights = {} } = data.settings;
-  const [range, rest, moving] = [foodRange(data), restOf(data), usualMoving(data)];
-  if (!hasWish(coach) || !range || !rest || moving.normal === null) return null;
-  const week = lastDays(data.today, 7).flatMap((day) => weights[day] || []);
-  return {
-    male: profile.sex === 'male',
-    age: dayStart(data.today).getFullYear() - profile.born,
-    height: profile.height,
-    weight: profile.weight,
-    average: week.length ? week.reduce((sum, kilos) => sum + kilos, 0) / week.length : profile.weight,
-    target: target.weight,
-    months: monthsLeft(data),
-    rest: rest.kcal,
-    measured: rest.measured,
-    moving: moving.normal,
-    moving_gym: moving.gym,
-    gym_days: gymDays.length,
-    least: range.least,
-    most: Math.max(range.least, range.most),
-    look: coach.look,
-    words: coach.words ?? '',
-  };
-}
+/** So little between the old goals and the new is no reason to change them */
+const SAME = 40;
 
-/** Whatever Google says: never less food than a body needs, and never much more moving than is usual */
-export function adviceFrom(data: Data, answer: Answer, of: string): Advice | null {
-  const [range, moving] = [foodRange(data), usualMoving(data)];
-  if (!range || moving.normal === null) return null;
-  const { weight } = data.settings.profile;
+export function adviceFor(data: Data): Advice | null {
+  const of = reasonFor(data);
+  const plan = planOf({ ...data, settings: { ...data.settings, food: 0, foodGym: undefined } });
+  const { coach } = data.settings;
+  if (!of || !plan || typeof plan === 'string' || !hasWish(coach)) return null;
+  const kilos = steadyWeight(data);
+  const wanted = proteinIn(coach.words ?? '') ?? (LOOKS.find(([name]) => name === coach.look)?.[2] ?? USUAL_PROTEIN) * kilos;
   const gym = data.settings.gymDays.length > 0;
-  const move = (wanted: number, usual: number) => to(10, within(wanted, usual, usual + MORE_MOVING));
-  const eat = to(10, within(answer.eat, range.least, range.most));
-  return {
+  const usual = usualMoving(data);
+  // What is usual is what the food goal counts on. Moving more than what still counts is welcome, but nothing that has to be.
+  const move = to(10, usual.normal!);
+  const moveGym = to(10, Math.min(usual.gym ?? move, usual.normal! + STILL_COUNTS));
+  const found: Advice = {
     of,
     day: data.today,
+    eat: plan.normal.eat,
+    ...(gym && { eatGym: (plan.gym ?? plan.normal).eat, moveGym: Math.max(move, moveGym) }),
+    protein: to(5, Math.min(PROTEIN.most * kilos, Math.max(PROTEIN.least * kilos, wanted))),
+    move,
+  };
+  const old = coach.advice;
+  const near = (a?: number, b?: number) => a === b || (a !== undefined && b !== undefined && Math.abs(a - b) < SAME);
+  // Another week with nearly the same numbers: the old ones stay
+  if (old && near(old.eat, found.eat) && near(old.eatGym, found.eatGym) && near(old.move, found.move) && near(old.moveGym, found.moveGym) && old.protein === found.protein)
+    return { ...found, eat: old.eat, eatGym: old.eatGym, move: old.move, moveGym: old.moveGym, ideas: old.ideas };
+  return found;
+}
+
+/** What Google gets to know: the finished numbers, the wish and what somebody told about their day. No name, no email, no age, no weight. */
+export function questionOf({ settings: { coach, gymDays, target, profile } }: Data, { eat, eatGym, protein }: Advice) {
+  if (!hasWish(coach)) return null;
+  const { work = '', day = '', breakfast = '', lunch = '', dinner = '' } = coach.life ?? {};
+  return {
     eat,
-    ...(gym && { eatGym: to(10, within(answer.eat_gym, eat, Math.min(range.mostGym, eat + MOST_BACK))), moveGym: move(answer.moving_gym, moving.gym ?? moving.normal) }),
-    protein: to(5, within(answer.protein, PROTEIN.least * weight, PROTEIN.most * weight)),
-    move: move(answer.moving, moving.normal),
-    why: answer.why,
+    eat_gym: eatGym ?? null,
+    protein,
+    gym_days: gymDays.length,
+    lose: target.weight < profile.weight,
+    look: coach.look,
+    words: coach.words ?? '',
+    work, day, breakfast, lunch, dinner,
   };
 }
 

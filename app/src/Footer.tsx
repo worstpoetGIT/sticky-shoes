@@ -92,7 +92,7 @@ function Bar({ tabs, selected, at, onSelect, bottom }: Props) {
     onUpdate: (event) => {
       const next = event.translationY < -GIVE_UP ? NONE : cell(event.x);
       if (next !== over.value) felt.value = event.x;
-      else if (next !== NONE && Math.abs(event.x - felt.value) >= CELL / 4) {
+      else if (next !== NONE && Math.abs(event.x - felt.value) >= CELL / 2) {
         felt.value = event.x;
         scheduleOnRN(feel.brush);
       }

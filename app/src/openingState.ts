@@ -43,5 +43,5 @@ export function openingReady() {
   log(`The pages stood ${Math.round(performance.now())} ms after our code began`);
   void opening.ready().catch(() => {});
 }
-/** Whoever tapped a notification or the weather widget wants to see that */
+/** Whoever tapped a notification wants to see that */
 export const skipOpening = () => void (working || opening.skip().catch(() => {}));

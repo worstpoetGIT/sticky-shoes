@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { weatherFrom } from '../sky.ts';
-import { forecastFrom } from './forecast.ts';
 import { mixed, MODELS } from './mix.ts';
 
 const START = Date.UTC(2026, 11, 26, 13) / 1000;
@@ -34,15 +32,6 @@ test('one alone makes no rain, two do, and so does one when the others think it 
   // As on 26 December at 13:00, when it rained and we said dry
   const likely = mixed(answer((model) => (model === 3 ? 3 : 0), { precipitation_probability: (model: number) => [0, 0, 95, null, 70][model] })) as Plain;
   assert.deepEqual([likely.hourly.precipitation_probability[0], Math.round(likely.hourly.precipitation[0] * 10), likely.hourly.weather_code[0]], [41, 6, 61]);
-});
-
-test('page and watch are made of the same mix', () => {
-  const mix = mixed(answer((model, hour) => (hour === 4 && model < 3 ? 2 : 0)));
-  const page = forecastFrom(mix, null, 'Dublin', { lat: 53.35, lon: -6.25 })!;
-  const watch = weatherFrom(mix, 'Dublin')!;
-  assert.deepEqual(page.hours.map(({ code }) => code), [watch.code, ...watch.hours.slice(1).map(({ code }) => code)]);
-  assert.equal(page.hours[3].code, 61);
-  assert.equal(page.hours[0].temperature, watch.temperature);
 });
 
 test('an answer of one service stays as it is', () => {

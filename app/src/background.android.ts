@@ -4,7 +4,6 @@ import * as TaskManager from 'expo-task-manager';
 import { inBackground } from './auto';
 import { log } from './log';
 import { isSignedIn, start } from './server';
-import { refresh } from './weather';
 
 const TASK = 'refresh';
 /** Minutes, at least */
@@ -14,7 +13,6 @@ TaskManager.defineTask(TASK, async () => {
   try {
     await start();
     if (!isSignedIn()) return BackgroundTask.BackgroundTaskResult.Success;
-    await refresh().catch((error) => log(`✗ Weather: ${error}`));
     await inBackground('woken by Android');
     // The widgets are told a moment after a change
     await new Promise((done) => setTimeout(done, 1000));

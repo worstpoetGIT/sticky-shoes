@@ -20,7 +20,7 @@ export function Credits({ close }: { close: () => void }) {
   const [paying, setPaying] = useState(false);
   useEffect(() => void lookAtCredits(), []);
   if (!credits) return <Head title="Credits"><Button small title="Done" onPress={close} /></Head>;
-  const { paid, spent, month, models, weather, weather_most } = credits;
+  const { paid, spent, month, models } = credits;
   const save = () =>
     tellBalance(Number(typed)).then(() => {
       setTyped('');
@@ -42,7 +42,6 @@ export function Credits({ close }: { close: () => void }) {
         {models.map(({ name, asked, late, cost }) => (
           <Fact key={name} name={nameOf(name)} value={String(asked)} unit="asked" under={`${cents(cost)}${late ? `, ${late} too slow` : ''}, in 30 days`} />
         ))}
-        <Fact name="Google weather, today" value={`${weather}`} unit={`of ${weather_most}`} under="free, for all of you" tint={color.blue} />
       </Grid>
       {!paying ? (
         <Button title="I added credits" onPress={() => setPaying(true)} />

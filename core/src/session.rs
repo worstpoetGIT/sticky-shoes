@@ -173,6 +173,8 @@ pub enum Event {
     Breathing { list: Vec<(u64, u8)>, done: bool },
     /// What the watch said to one of the two switches. Null: nothing.
     StressAnswer { part: &'static str, code: Option<u64> },
+    /// It was told once more to measure by itself. Only the scores can tell whether it does.
+    StressKept { code: Option<u64> },
     /// In percent
     Battery(u64),
     /// Anything else the watch said, decrypted, for the log
@@ -259,6 +261,8 @@ enum Stage {
     Listening { beats: Vec<Beat> },
     /// Emotions first, and then `switch`
     Emotion { on: bool, switch: Tlv },
+    /// The same switch once more, for a watch that forgot it
+    EmotionAgain,
     /// `agreed`: to the emotions
     StressSwitch { on: bool, agreed: bool },
     Dead,
@@ -488,6 +492,10 @@ impl Session {
             },
             Stage::Listening { .. } => self.listened(&mut out, None),
             Stage::Emotion { .. } => self.emotion_answered(&mut out, None),
+            Stage::EmotionAgain => {
+                self.settle(&mut out, Event::StressKept { code: None });
+                Ok(())
+            }
             Stage::StressSwitch { .. } => {
                 self.switch_answered(&mut out, None);
                 Ok(())
@@ -576,7 +584,7 @@ impl Session {
             Stage::Weather(_) => "weather",
             Stage::Find { .. } => "finding the watch",
             Stage::Faces(_) => "watch faces",
-            Stage::Listening { .. } | Stage::Emotion { .. } | Stage::StressSwitch { .. } => "stress",
+            Stage::Listening { .. } | Stage::Emotion { .. } | Stage::EmotionAgain | Stage::StressSwitch { .. } => "stress",
             Stage::Ready | Stage::Dead => "nothing",
         }
     }
@@ -608,7 +616,7 @@ impl Session {
             Stage::Beats { .. } => (workouts::SERVICE, workouts::RECORDS),
             Stage::Faces(look) => (faces::SERVICE, Self::faces_command(look)),
             Stage::Listening { .. } => (calibration::HEART, calibration::MEASURE),
-            Stage::Emotion { .. } => (goals::SERVICE, goals::CONFIG),
+            Stage::Emotion { .. } | Stage::EmotionAgain => (goals::SERVICE, goals::CONFIG),
             Stage::StressSwitch { .. } => (calibration::SERVICE, calibration::SWITCH),
             // What is about apps is sorted out before anyone asks what is expected
             Stage::App { .. }
@@ -664,7 +672,7 @@ impl Session {
         }
         if matches!(self.stage, Stage::Goal { .. } | Stage::Alert { .. }) && !goals::is_about_goals(&body)
             || matches!(self.stage, Stage::Find { .. }) && !find::is_about_the_watch(&body)
-            || matches!(self.stage, Stage::Emotion { .. }) && !calibration::is_about_emotions(&body)
+            || matches!(self.stage, Stage::Emotion { .. } | Stage::EmotionAgain) && !calibration::is_about_emotions(&body)
         {
             self.overheard(packet, out); // another part of the watch using the same command
             return Ok(());
@@ -875,6 +883,7 @@ impl Session {
                     | Stage::Faces(_)
                     | Stage::Listening { .. }
                     | Stage::Emotion { .. }
+                    | Stage::EmotionAgain
                     | Stage::StressSwitch { .. }
                     | Stage::Workout { .. }
                     | Stage::Beats { .. }
@@ -1008,6 +1017,10 @@ impl Session {
                 } else {
                     self.stage = Stage::Listening { beats };
                 }
+                Ok(())
+            }
+            Stage::EmotionAgain => {
+                self.settle(out, Event::StressKept { code: Some(code.unwrap_or(SUCCESS)) });
                 Ok(())
             }
             stage @ Stage::Emotion { .. } => {

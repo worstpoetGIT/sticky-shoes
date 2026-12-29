@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { BleManager, State, type Characteristic, type Device, type Subscription } from 'react-native-ble-plx';
 import { dayId, dayStart, daysToRead, wearerOf } from './calc';
 import { countryOf } from './country';
+import { lastByItself } from './stress';
 import { stressWord } from './training';
 import { core, keepScreenOn, maySleep, ringer, stayAwake, music, onMusic, type CoreEvent, type GoalName, type Output, type Sample, type WatchApp, type WatchFace } from './core';
 import { completeSessions, getData, knownWorkouts, lookedFor, minutesOf, reload, saveBreathing, saveDay, saveDrinks, saveMoods, saveNights, saveStress, saveWorkout, sleepOf, todaysGoals, withoutPath } from './data';
@@ -480,7 +481,22 @@ function readSleep() {
 
 /** A watch that has none stays silent for seconds, so it is asked only once an hour */
 const hour = () => `${dayId(new Date())} ${new Date().getHours()}`;
+/** Our app sees no new score for so long before it tells the watch once more. It takes one about every half hour. */
+const FORGOTTEN = 80 * 60_000;
+/** Turned on and never off again, whatever the watch said to it. From before that was noted: it has measured by itself once. */
+export const wantsStress = () => (noted('stress_wanted') ? noted('stress_wanted') === '1' : state.rest.on || lastByItself(getData()) !== null);
+/** A watch that was restarted no longer measures by itself, and does not say so */
+function hasForgotten() {
+  if (!wantsStress() || noted('stress_told') === hour()) return false;
+  const last = lastByItself(getData());
+  return !last || dayStart(last.day).getTime() + last.minute * 60_000 < Date.now() - FORGOTTEN;
+}
 function readStress() {
+  if (hasForgotten()) {
+    note('stress_told', hour());
+    note('no_stress', '');
+    return run(() => core({ do: 'stress_keep' }));
+  }
   if (noted('no_stress') === hour()) return readMoods();
   set({ message: 'Reading your stress…' });
   run(() => core({ do: 'stress', from: since('stress_read'), to: seconds() }));
@@ -1086,6 +1102,10 @@ function handle(event: CoreEvent) {
       return heard(event.rate);
     case 'stress_answer':
       return log(`${event.code === 100_000 ? '✓' : '✗'} Switch for ${event.part}: ${event.code === null ? 'no answer' : `code ${event.code}`}`);
+    case 'stress_kept':
+      settled();
+      log(`No new stress for a while: told the watch again to measure by itself, ${event.code === null ? 'no answer' : `code ${event.code}`}`);
+      return readStress();
     case 'stress_score':
       log(`${event.score === null ? '✗' : '✓'} Stress measured now: ${event.score ?? event.problem}`);
       if (event.score === null) feel.failed();
@@ -1104,6 +1124,7 @@ function handle(event: CoreEvent) {
       if (refused) log(`✗ ${event.problem}`);
       const problem = stopped || refused ? null : event.problem;
       log(`${problem ? '✗' : '✓'} Measuring stress ${on ? 'on' : 'off'}: ${problem ?? (sure ? 'the watch agreed' : 'not certain')}`);
+      if (problem === null && !stopped) note('stress_wanted', on ? '1' : '0');
       if (problem === null && !stopped && !refused) {
         note('stress_on', on ? '1' : '0');
         if (on) note('no_stress', '');

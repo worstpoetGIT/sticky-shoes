@@ -5,8 +5,6 @@ import {
   type Minute, type Profile, type RingGoals, type Span,
 } from './calc';
 import { ACTIVITIES, activityFromWatch } from './activities';
-import { restOf } from './burn';
-import type { Had } from './air/past';
 import type { Coach } from './coach';
 import type { List } from './cards';
 import type { Sample, WatchNight, WatchWorkout } from './core';
@@ -75,8 +73,6 @@ export type Activity = {
   steps?: number | null;
   /** The rest only comes with a session that this phone recorded */
   spans?: Span[];
-  /** As it was outside, see pastWeather.ts */
-  weather?: Had;
   /** Kilometres of the way that was planned */
   planned?: number;
   /** The watch was worn: calories and heart rate are its own, not a guess */
@@ -113,6 +109,8 @@ export type Settings = {
   /** Kilos by day, as weighed */
   weights?: Record<string, number>;
   meals?: Meal[];
+  /** Days of which all food is logged, said with a tap */
+  logged?: string[];
   /** The goals come from one's own days. `week`: the Monday of the week they were last worked out. */
   learn?: { week?: string };
   /** The order of the cards on Today and History, and of the activities. Not there: the normal one. */
@@ -229,10 +227,6 @@ export const onWater = (tell: () => void) => void (poured = tell);
 export function addWater(ml: number) {
   save('water', newId(), { ...stamp(), ml });
   poured();
-}
-export function saveHad(id: string, weather: Had) {
-  const old = data.activity.find((item) => item.id === id);
-  if (old) save('activity', id, { ...old, id: undefined, weather });
 }
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = (item: Eaten, old?: With<Food>) =>
@@ -640,15 +634,12 @@ export const heartIn = (day: string, start: number, end: number) => heartBetween
 
 export const todaysGoals = () => goalsFor(data.today, data.settings);
 
-/** Food against what was burned so far today. Burned is null until the profile is filled in. `measured`: from the scales, not a formula. */
-export function balance(all: Data) {
-  const { food, days, today } = all;
-  const eaten = food.filter((item) => item.day === today).reduce((total, item) => total + item.calories, 0);
-  const now = new Date();
-  const rest = restOf(all);
-  const resting = rest && Math.round((rest.kcal * (now.getHours() * 60 + now.getMinutes())) / 1440);
-  const moving = days[today]?.calories ?? 0;
-  return { eaten, resting, aDay: rest?.kcal ?? null, measured: rest?.measured ?? false, moving, burned: resting === null ? null : resting + moving };
+/** Days that somebody said were complete. Older ones no longer matter for measuring. */
+const LOGGED = 120;
+/** "That was all for today", or taken back */
+export function sayLogged(day: string, all: boolean) {
+  const others = (data.settings.logged ?? []).filter((other) => other !== day);
+  saveSettings({ logged: (all ? [...others, day] : others).sort().slice(-LOGGED) });
 }
 
 export function forgetEverything() {

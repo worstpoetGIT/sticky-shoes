@@ -28,7 +28,7 @@ export function Pager({ at, scroller, children }: {
     (now, before) => {
       if (!before) return;
       if (now.page !== before.page) scheduleOnRN(feel.brush);
-      if (before.moving && !now.moving) scheduleOnRN(feel.press);
+      if (before.moving && !now.moving) scheduleOnRN(feel.knock);
     },
   );
   return (

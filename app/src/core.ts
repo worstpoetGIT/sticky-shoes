@@ -58,6 +58,7 @@ export type CoreEvent =
   | { is: 'breathing'; list: [number, number][]; done: boolean }
   | { is: 'stress_score'; score: number | null; problem: string | null }
   | { is: 'stress_answer'; part: 'emotions' | 'stress'; code: number | null }
+  | { is: 'stress_kept'; code: number | null }
   /** The music page of the watch: it wants to know what plays, or a button was pressed */
   | { is: 'music_asked' }
   | { is: 'music_pressed'; button: string | null; volume: number | null }
@@ -138,7 +139,7 @@ type Request =
   /** `file` is a signed .bin in base64 */
   | { do: 'install'; file: string }
   | { do: 'remove_app'; package: string }
-  | { do: 'faces' | 'listen' | 'stress_score' | 'listen_stop' | 'stress_off' }
+  | { do: 'faces' | 'listen' | 'stress_score' | 'listen_stop' | 'stress_off' | 'stress_keep' }
   | { do: 'listen'; country?: string; site?: number }
   | { do: 'stress_on'; now: number }
   | { do: 'show_face'; id: string; version: string }
@@ -201,7 +202,6 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   liveAllowed(): boolean;
   liveCommands(): Tap[];
   widgetShow(shown: string | null, took: string[], kinds: string[]): boolean;
-  widgetSky(shown: string | null): void;
   widgetDrawn(): number | null;
   widgetTaps(): { key: string; id: string; ml: number; time: number; gone: boolean }[];
   findPlaces(typed: string, near: [number, number] | null): Promise<Address[]>;
@@ -272,7 +272,6 @@ export const widgets = {
   /** `kinds`: the widgets to draw again */
   show: (shown: object | null, took: string[], kinds: string[]) => native.widgetShow(shown && JSON.stringify(shown), took, kinds),
   /** Null: none. See air/widget.ts */
-  sky: (shown: string | null) => native.widgetSky(shown),
   /** ml on the water widget, null before it was ever drawn */
   drawn: () => native.widgetDrawn(),
   taps: () => native.widgetTaps(),

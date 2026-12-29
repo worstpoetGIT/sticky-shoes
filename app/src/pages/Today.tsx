@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ACTIVITIES, span } from '../activities';
 import { isGymDay, average, dayId } from '../calc';
 import { turnCounting, useCounting } from '../counting';
-import { balance, minutesOf, napsOf, sleepOf, todaysGoals, useData, watchless } from '../data';
+import { minutesOf, napsOf, sleepOf, todaysGoals, useData, watchless } from '../data';
 import { proteinOf, together } from '../foods';
 import { Battery } from '../icons';
 import { wrapNow } from '../insights';
@@ -17,6 +17,7 @@ import { asleepIn } from '../naps';
 import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, InPhoto, Note, ShareButton, Touch } from '../ui';
 import { giveUpListening, measureStress, syncWatch, useWatch } from '../watch';
+import { inWords, tallyOf } from '../tally';
 import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
@@ -56,58 +57,51 @@ function SyncChip({ open }: { open: Open }) {
   );
 }
 
-/** What you burned, and the balance once there is food to weigh against it. */
+/** What is left to eat, and after the last meal what the day did. The same numbers as in Food. */
 function CaloriesCard({ open }: { open: Open }) {
   const data = useData();
-  const { eaten, burned, resting, moving, measured } = balance(data);
-  const { protein } = together(data.food.filter((item) => item.day === data.today));
+  const tally = tallyOf(data);
+  const { calories, protein } = together(data.food.filter((item) => item.day === data.today));
   const wanted = proteinOf(data.settings);
-  const left = burned === null ? null : eaten - burned;
   const line = (name: string, value: string, tint: string = color.dim) => (
     <View style={styles.between}>
       <Text style={[styles.small, styles.shrink, { color: tint }]}>{name}</Text>
       <Text style={styles.value}>{value}</Text>
     </View>
   );
+  const said = tally && inWords(tally);
   return (
-    <Touch name={`Calories. ${number(moving)} by moving`} radius={22} onPress={() => open('food')} style={styles.opens}>
+    <Touch name={said ? `Calories. ${said.big} ${said.name}` : 'Calories'} radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>
       <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
       <View>
-        <Text style={styles.big}>{number(moving)}<Text style={styles.small}> kcal</Text></Text>
-        <Text style={[styles.small, { color: color.red }]}>Moving</Text>
+        <Text style={[styles.big, said?.good === true && { color: color.green }]} adjustsFontSizeToFit numberOfLines={1}>{said ? said.big : number(calories)}</Text>
+        <Text style={styles.small}>{said ? said.name : 'kcal eaten'}</Text>
       </View>
       <View>
-        {resting !== null && line('At rest', `${measured ? '' : '≈'}${number(resting)}`)}
-        {burned !== null && line('All together', `${measured ? '' : '≈'}${number(burned)}`)}
-        {eaten > 0 && line('Eaten', number(eaten), color.orange)}
-        {protein !== undefined && line('Protein', `${protein}${wanted ? `/${wanted}` : ''} g`)}
-        {eaten > 0 && left !== null && line(left <= 0 ? 'Burned more' : 'Eaten more', number(Math.abs(left)), left <= 0 ? color.green : color.dim)}
+        {said && line('Eaten', number(tally.eaten), color.orange)}
+        {tally && line(tally.done ? 'Burned' : 'You burn', `≈${number(tally.done ? tally.burned.all : tally.hold)}`, color.red)}
+        {protein !== undefined && line('Protein', `${protein}${wanted ? `/${wanted}` : ''} g`, color.blue)}
       </View>
       <Button strong small title="+ Log food" onPress={() => open('food')} />
     </Touch>
   );
 }
 
-/** Next to the calories, which are the same with and without a target */
+/** How far it still is. What to eat for it is on the card with the calories. */
 function TargetCard({ open }: { open: Open }) {
   const data = useData();
   const plan = planOf(data);
   if (!plan || typeof plan === 'string') return null;
-  const { eaten } = balance(data);
   const { burn, eat } = dayOf(plan, data);
   const gym = plan.gym && isGymDay(data.today, data.settings);
-  const over = eaten > eat;
   return (
     <Touch name="Target weight" radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>
       <CardTitle shape="flame" tint={color.green}>Target {data.settings.target.weight} kg</CardTitle>
       <View>
-        <Text style={[styles.small, { color: over ? color.dim : color.orange }]}>{over ? 'Over for today' : 'Left to eat'}</Text>
-        <Text style={styles.part}>{number(Math.abs(eat - eaten))}<Text style={styles.small}>{' '}{over ? `kcal, of ${number(eat)}` : `of ${number(eat)} kcal`}</Text></Text>
+        <Text style={styles.part}>{plan.change === 0 ? 'You are there' : <>{Math.abs(plan.change)}<Text style={styles.small}> kg to {plan.change < 0 ? 'lose' : 'gain'}</Text></>}</Text>
+        {plan.change !== 0 && <Text style={styles.small}>{plan.months ? `about ${plan.months} ${plan.months === 1 ? 'month' : 'months'}` : 'not with your food goal'}</Text>}
       </View>
-      <Text style={styles.small}>{gym ? 'Gym day' : 'Normal day'}: you burn about {number(burn)}</Text>
-      {plan.change !== 0 && (
-        <Text style={styles.small}>{Math.abs(plan.change)} kg to {plan.change < 0 ? 'lose' : 'gain'}{plan.months ? `, about ${plan.months} ${plan.months === 1 ? 'month' : 'months'}` : ''}</Text>
-      )}
+      <Text style={styles.small}>{gym ? 'Gym day' : 'Normal day'}: eat {number(eat)}, and at {number(burn)} your weight stays the same</Text>
     </Touch>
   );
 }

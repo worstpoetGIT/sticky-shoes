@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allFoods, eatenBefore, FOODS, inside, mealsOf, nutrientsOf, proteinGoal, together } from './foods.ts';
+import { allFoods, FOODS, inside, mealsOf, nutrientsOf, proteinGoal, together } from './foods.ts';
 
 test('the list has every food once, with numbers that can be', () => {
   assert.equal(new Set(FOODS.map(({ name }) => name)).size, FOODS.length);
@@ -20,12 +20,7 @@ test('every word for a food leads to one food only', () => {
 
 test('what is in some grams of it', () => {
   const paneer = FOODS.find(({ name }) => name === 'Paneer')!;
-  assert.deepEqual(inside(paneer, 200), { calories: 656, protein: 52, fat: 49, carbs: 1.8 });
-});
-
-test('what was eaten before, each once', () => {
-  const food = ['Soup', 'Bread', 'soup', 'Egg'].map((name, id) => ({ name, id }));
-  assert.deepEqual(eatenBefore(food).map(({ id }) => id), [3, 2, 1]);
+  assert.deepEqual(inside(paneer, 200), { calories: 656, protein: 52, fat: 49, carbs: 1.8, fibre: 0 });
 });
 
 test('of a meal, and for a day', () => {

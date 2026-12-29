@@ -2,9 +2,9 @@
 import { DAILY, TABLE } from './foodTable.ts';
 
 /** In grams. Not there: not known. */
-export type Nutrients = { protein?: number; fat?: number; carbs?: number };
+export type Nutrients = { protein?: number; fat?: number; carbs?: number; fibre?: number };
 export type Eaten = { name: string; calories: number } & Nutrients;
-const NUTRIENTS = ['protein', 'fat', 'carbs'] as const;
+export const NUTRIENTS = ['protein', 'fat', 'carbs', 'fibre'] as const;
 /** Only what is known, to be kept with an entry */
 export const nutrientsOf = (item: Nutrients): Nutrients => Object.fromEntries(NUTRIENTS.flatMap((name) => (typeof item[name] === 'number' ? [[name, item[name]]] : [])));
 
@@ -15,6 +15,8 @@ export type Dish = {
   protein: number;
   fat: number;
   carbs: number;
+  /** Not there: nobody measured it */
+  fibre?: number;
   grams: number;
   portion: string;
   /** What one of it weighs, when it is something one can count */
@@ -28,14 +30,14 @@ export type Dish = {
 
 const numbers = (values: string[]) => {
   const [kcal, protein, fat, carbs] = values.map(Number);
-  return { kcal, protein, fat, carbs };
+  return { kcal, protein, fat, carbs, ...(values[4] && { fibre: Number(values[4]) }) };
 };
 /** What is eaten every day comes first, then the whole table */
 export const FOODS: Dish[] = DAILY.split('\n').map((line) => {
-  const [name, kcal, protein, fat, carbs, each, grams, portion, words] = line.split('|');
+  const [name, kcal, protein, fat, carbs, fibre, each, grams, portion, words] = line.split('|');
   return {
     name: name.replace('~', ''),
-    ...numbers([kcal, protein, fat, carbs]),
+    ...numbers([kcal, protein, fat, carbs, fibre]),
     grams: Number(grams),
     portion,
     ...(each && { each: Number(each) }),
@@ -55,7 +57,7 @@ export const allFoods = (): Dish[] => [
 ];
 
 /** What is in that many grams, not rounded */
-export const inside = ({ kcal, protein, fat, carbs }: Dish, grams: number) => ({ calories: (kcal * grams) / 100, protein: (protein * grams) / 100, fat: (fat * grams) / 100, carbs: (carbs * grams) / 100 });
+export const inside = ({ kcal, protein, fat, carbs, fibre }: Dish, grams: number) => ({ calories: (kcal * grams) / 100, protein: (protein * grams) / 100, fat: (fat * grams) / 100, carbs: (carbs * grams) / 100, ...(fibre !== undefined && { fibre: (fibre * grams) / 100 }) });
 
 /** Put together once, and then eaten with one tap */
 export type Meal = { id: string; name: string; items: Eaten[] };
@@ -83,11 +85,4 @@ const MEALS = [['Breakfast', 4], ['Lunch', 11], ['Dinner', 16]] as const;
 export function mealsOf<T extends { time: number }>(food: T[]): { name: string; items: T[] }[] {
   const nameAt = (time: number) => MEALS.findLast(([, from]) => new Date(time).getHours() >= from)?.[0] ?? 'Dinner';
   return MEALS.map(([name]) => ({ name, items: food.filter(({ time }) => nameAt(time) === name) })).filter(({ items }) => items.length);
-}
-
-/** What was eaten before, each once, the newest first: to log it again with a tap */
-export function eatenBefore<T extends { name: string }>(food: T[], most = 6): T[] {
-  return [...new Map(food.map((item) => [item.name.toLowerCase(), item])).values()]
-    .sort((a, b) => food.lastIndexOf(b) - food.lastIndexOf(a))
-    .slice(0, most);
 }

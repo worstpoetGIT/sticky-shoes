@@ -16,16 +16,15 @@ import UIKit
 
 /// The same drawings as in src/icons.tsx
 enum DockIcon: Int, CaseIterable {
-  case rings, chart, weather, food, target, gear
+  case rings, chart, food, target, gear
 
-  static let names = ["Today", "History", "Weather", "Food", "Goals", "Settings"]
+  static let names = ["Today", "History", "Food", "Goals", "Settings"]
   static let red = UIColor(red: 1.000, green: 0.176, blue: 0.176, alpha: 1)
   static let leaf = UIColor(red: 0.149, green: 0.600, blue: 0.149, alpha: 1)
   static let blue = UIColor(red: 0.078, green: 0.529, blue: 1.000, alpha: 1)
   static let gold = UIColor(red: 0.945, green: 0.769, blue: 0.212, alpha: 1)
   static let green = UIColor(red: 0.204, green: 0.878, blue: 0.478, alpha: 1)
   static let brown = UIColor(red: 0.682, green: 0.271, blue: 0.071, alpha: 1)
-  static let ink = UIColor(red: 0.988, green: 0.965, blue: 0.929, alpha: 1)
 
   /// A hand with a dish under a dome, exactly as in the picture. icons.tsx has the same path: M, C and Z only, in points of 32.
   private static var dish: UIBezierPath {
@@ -209,7 +208,7 @@ enum DockIcon: Int, CaseIterable {
   /// In white, or in its colours
   func draw(in rect: CGRect, coloured: Bool) {
     guard let context = UIGraphicsGetCurrentContext() else { return }
-    let side: CGFloat = self == .rings || self == .food || self == .weather ? 32 : self == .target ? 282 : 24
+    let side: CGFloat = self == .rings || self == .food ? 32 : self == .target ? 282 : 24
     context.saveGState()
     context.translateBy(x: rect.minX, y: rect.minY)
     context.scaleBy(x: rect.width / side, y: rect.height / side)
@@ -240,22 +239,6 @@ enum DockIcon: Int, CaseIterable {
       }
       line(through([(3, 11.5), (9, 6.5), (13, 9.5), (20, 3.5)]), DockIcon.red, 2.2)
       line(through([(15.5, 3), (20.5, 3), (20.5, 8)]), DockIcon.red, 2.2)
-    case .weather:
-      // The sign for sun and clouds in src/air/signPaths.ts: middle, radius, and from where to where in degrees
-      let bumps: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
-        (5.29, 23.41, 4.12, 96.9, 265.9), (7.78, 18.97, 2.8, 173.2, 298.1), (14.42, 19.88, 6.3, 212.4, 355.7), (20.17, 23.49, 4.12, -82.6, 77),
-      ]
-      let cloud = UIBezierPath()
-      for (x, y, radius, from, to) in bumps {
-        cloud.addArc(withCenter: CGPoint(x: x, y: y), radius: radius, startAngle: from * .pi / 180, endAngle: to * .pi / 180, clockwise: true)
-      }
-      cloud.close()
-      line(cloud, DockIcon.ink, 2)
-      line(UIBezierPath(arcCenter: CGPoint(x: 19.6, y: 12.6), radius: 5.6, startAngle: -169 * .pi / 180, endAngle: 60 * .pi / 180, clockwise: true), DockIcon.ink, 2)
-      let beams: [[(CGFloat, CGFloat)]] = [
-        [(27.6, 12.6), (30.5, 12.6)], [(25.26, 18.26), (27.31, 20.31)], [(13.94, 6.94), (11.89, 4.89)], [(19.6, 4.6), (19.6, 1.7)], [(25.26, 6.94), (27.31, 4.89)],
-      ]
-      for beam in beams { line(through(beam), DockIcon.ink, 2) }
     case .food:
       (coloured ? DockIcon.brown : .white).setFill()
       DockIcon.dish.fill()
@@ -333,10 +316,11 @@ private final class LensControl: UISegmentedControl {
   var onChoose: ((Int) -> Void)?
   private let white = DockIcon.allCases.map { DockIconView($0, coloured: false) }
   private let coloured = DockIcon.allCases.map { DockIconView($0, coloured: true) }
-  /// A knock for every icon, something soft in between while the finger slides, and the strongest when it lets go
+  /// A knock for every icon, a hint halfway to the next while the finger slides, and a fuller one when it lets go.
+  /// Clearly there and never hard: only ticks were too weak, and full strength was too much.
   private let knock = UIImpactFeedbackGenerator(style: .rigid)
   private let brush = UIImpactFeedbackGenerator(style: .soft)
-  private let drop = UIImpactFeedbackGenerator(style: .heavy)
+  private let drop = UIImpactFeedbackGenerator(style: .medium)
   /// Where the finger last felt something, and whether it has slid to another icon
   private var felt: CGFloat = 0
   private var slid = false
@@ -465,11 +449,11 @@ private final class LensControl: UISegmentedControl {
       slid = sliding
       selectedSegmentIndex = index
       felt = x
-      knock.impactOccurred(intensity: 1)
+      knock.impactOccurred(intensity: 0.6)
       knock.prepare()
-    } else if abs(x - felt) >= width / 4 {
+    } else if abs(x - felt) >= width / 2 {
       felt = x
-      brush.impactOccurred(intensity: 0.55)
+      brush.impactOccurred(intensity: 0.4)
       brush.prepare()
     }
     wake()
@@ -494,7 +478,7 @@ private final class LensControl: UISegmentedControl {
     before = nil
     wake()
     // After a tap the knock was enough
-    if slid { drop.impactOccurred(intensity: 1) }
+    if slid { drop.impactOccurred(intensity: 0.7) }
     // Also for the page that is open already: it closes what lies over it
     onChoose?(selectedSegmentIndex)
     super.touchesEnded(touches, with: event)

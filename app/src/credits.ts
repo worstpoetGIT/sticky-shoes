@@ -12,8 +12,6 @@ export type Credits = {
   /** The last 30 days */
   month: number;
   models: { name: string; asked: number; late: number; cost: number; today: number }[];
-  weather: number;
-  weather_most: number;
 };
 const KEPT = 'credits';
 let state: Credits | null = JSON.parse(noted(KEPT) || 'null');

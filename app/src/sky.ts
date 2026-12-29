@@ -1,6 +1,6 @@
 // Makes what the watch wants to know out of the answer of the weather service (open-meteo.com)
 
-import { ASKED } from './air/mix.ts';
+import { ASKED } from './mix.ts';
 
 /** See core/src/weather.rs */
 export type Weather = {
@@ -22,12 +22,10 @@ export type Weather = {
 export const coarse = (degrees: number) => Number((Math.round(degrees * 20) / 20).toFixed(2));
 
 const NOW = 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,uv_index,is_day';
-const HOURS = `${NOW},precipitation_probability,precipitation,dew_point_2m,cloud_cover,visibility,pressure_msl,wind_gusts_10m`;
-const DAYS =
-  'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,temperature_2m_mean,apparent_temperature_mean,relative_humidity_2m_mean,dew_point_2m_mean,precipitation_sum,'
-  + 'precipitation_probability_max,cloud_cover_mean,visibility_mean,pressure_msl_mean,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max';
+const HOURS = `${NOW},precipitation_probability,precipitation,cloud_cover`;
+const DAYS = 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,cloud_cover_mean';
 
-/** Everything for the page and for the watch in one answer, so that both always show the same */
+/** Everything for the top of the pages and for the watch in one answer, so that both always show the same */
 export const addressFor = (lat: number, lon: number) =>
   `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
     latitude: String(coarse(lat)),
@@ -43,30 +41,6 @@ export const addressFor = (lat: number, lon: number) =>
     // One more than is shown: the rain of an hour stands at its end
     forecast_hours: '25',
     forecast_minutely_15: '6',
-  })}`;
-
-/** Days that are over, for the workouts in them. Written as 2026-12-24, in the time of Greenwich. */
-export const pastAddressFor = (lat: number, lon: number, from: string, to: string) =>
-  `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
-    latitude: String(coarse(lat)),
-    longitude: String(coarse(lon)),
-    hourly: 'temperature_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,is_day',
-    models: ASKED,
-    timeformat: 'unixtime',
-    timezone: 'GMT',
-    start_date: from,
-    end_date: to,
-  })}`;
-
-/** Air quality and pollen come from another desk of the same service */
-export const airAddressFor = (lat: number, lon: number) =>
-  `https://air-quality-api.open-meteo.com/v1/air-quality?${new URLSearchParams({
-    latitude: String(coarse(lat)),
-    longitude: String(coarse(lon)),
-    hourly: 'european_aqi,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen',
-    timeformat: 'unixtime',
-    timezone: 'auto',
-    forecast_days: '7',
   })}`;
 
 type Row = Record<string, unknown>;
@@ -143,4 +117,28 @@ export function skyWord(code: number): string {
   if (code <= 77 || code === 85 || code === 86) return 'Snow';
   if (code <= 81) return 'Showers';
   return code >= 95 ? 'Thunderstorm' : 'Changeable';
+}
+
+export type Sign = 'sun' | 'moon' | 'some' | 'some night' | 'cloud' | 'shower' | 'shower night' | 'rain' | 'snow' | 'storm' | 'fog';
+/** Which of our signs belongs to a sky */
+export function signOf(code: number, dark: boolean): Sign {
+  if (code <= 1) return dark ? 'moon' : 'sun';
+  if (code === 2) return dark ? 'some night' : 'some';
+  if (code === 3) return 'cloud';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 80 && code <= 82) return dark ? 'shower night' : 'shower';
+  if (code >= 95) return 'storm';
+  return (code >= 71 && code <= 77) || code === 85 || code === 86 ? 'snow' : 'rain';
+}
+
+/** An answer this old is no longer the weather of now, but it knew the hours that came after it */
+const NOW_FOR = 45 * 60;
+/** For the top of the pages. `now` in seconds since 1970. Null when nothing is known of this hour: an old temperature is worse than none. */
+export function nowOf({ time, code, temperature, hours, days }: Weather, now: number): { degrees: string; sign: Sign; word: string } | null {
+  const hour = now - time < NOW_FOR ? { code, temperature } : hours.find((one) => one.time <= now && now < one.time + 3600);
+  if (!hour) return null;
+  const known = days.filter(({ sunrise, sunset }) => sunrise && sunset);
+  const dark = known.length > 0 && !known.some(({ sunrise, sunset }) => sunrise <= now && now < sunset);
+  // With a real minus, and never minus nothing
+  return { degrees: `${Math.round(hour.temperature) || 0}°`.replace('-', '−'), sign: signOf(hour.code, dark), word: skyWord(hour.code) };
 }

@@ -17,7 +17,7 @@ test('a third of a potato and 150 grams of tofu', () => {
     '⅓ boiled potato + tofu 150 g': lunch,
     'a third of a potato and 150 g tofu': lunch,
   });
-  assert.deepEqual(mealOf(partsOf('1/3 potato, boiled, 150g tofu')), { calories: 265, protein: 27, fat: 13, carbs: 11 });
+  assert.deepEqual(mealOf(partsOf('1/3 potato, boiled, 150g tofu')), { calories: 265, protein: 27, fat: 13, carbs: 11, fibre: 4 });
   // One letter wrong
   assert.deepEqual(read('100 g panner'), ['Paneer 100']);
 });

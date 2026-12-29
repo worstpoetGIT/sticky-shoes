@@ -131,7 +131,7 @@ export function Reminders({ close }: { close: () => void }) {
         })}
       </Grid>
       <Note>Tap a card to turn it on or off. Meals come every day and tell you what you planned, if you did. The gym comes on your gym days. What is done stays quiet.</Note>
-      <Note>{`Your ${PHONE} makes them itself. They do not go over any server.`}</Note>
+      <Note>{`Your ${PHONE} makes them itself. They do not go over any server. Only the jokes in the stress report are written by Google: it hears whether a day was calm or hard, and nothing else.`}</Note>
     </>
   );
 }
