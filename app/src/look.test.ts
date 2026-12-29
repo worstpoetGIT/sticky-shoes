@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { topOf } from './edge.ts';
 
 test('no page shows a scroll bar', () => {
   let found = 0;
@@ -20,4 +21,12 @@ test('the clock and the battery of the phone are hidden from the first moment on
   const { plugins } = JSON.parse(readFileSync(join(import.meta.dirname, '../app.json'), 'utf8')).expo;
   assert.equal(plugins.find((one: unknown) => Array.isArray(one) && one[0] === 'expo-status-bar')[1].hidden, true);
   assert.match(readFileSync(join(import.meta.dirname, '../App.tsx'), 'utf8'), /<StatusBar hidden/);
+});
+
+test('nothing lies over the top of a page, and it begins right below the camera', () => {
+  const page = /function Scroll\([\s\S]*?\n}\n/.exec(readFileSync(join(import.meta.dirname, 'Main.tsx'), 'utf8'))![0];
+  // After the scrolling part there is nothing more
+  assert.match(page, /<\/ScrollView>\s*<\/View>\s*\);\s*}\s*$/);
+  // An iPhone with the island, one with a notch, one without anything
+  assert.deepEqual([59, 47, 0].map(topOf), [52, 40, 12]);
 });

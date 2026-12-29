@@ -32,6 +32,7 @@ import { Readiness } from './pages/Readiness';
 import { Report } from './pages/Report';
 import { Reminders } from './pages/Reminders';
 import { notices, onNotice } from './core';
+import { topOf } from './edge';
 import { openingReady, skipOpening, useMayWork } from './openingState';
 import { Running } from './pages/Running';
 import { Session } from './pages/Session';
@@ -94,12 +95,10 @@ function Scroll({ children }: { children: ReactNode }) {
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingTop: top + 12, paddingBottom: Math.max(bottom, 16) + 90, paddingHorizontal: 16, gap: 12 }}
+        contentContainerStyle={{ paddingTop: topOf(top), paddingBottom: Math.max(bottom, 16) + 90, paddingHorizontal: 16, gap: 12 }}
       >
         {children}
       </ScrollView>
-      {/* Nothing runs through the clock and the battery */}
-      <View pointerEvents="none" style={[styles.clock, { height: top }]} />
     </View>
   );
 }
@@ -310,5 +309,4 @@ export function Main() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.page },
   scroll: { flex: 1 },
-  clock: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: color.page },
 });

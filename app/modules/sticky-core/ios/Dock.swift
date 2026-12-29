@@ -333,7 +333,13 @@ private final class LensControl: UISegmentedControl {
   var onChoose: ((Int) -> Void)?
   private let white = DockIcon.allCases.map { DockIconView($0, coloured: false) }
   private let coloured = DockIcon.allCases.map { DockIconView($0, coloured: true) }
-  private let tick = UISelectionFeedbackGenerator()
+  /// A knock for every icon, something soft in between while the finger slides, and the strongest when it lets go
+  private let knock = UIImpactFeedbackGenerator(style: .rigid)
+  private let brush = UIImpactFeedbackGenerator(style: .soft)
+  private let drop = UIImpactFeedbackGenerator(style: .heavy)
+  /// Where the finger last felt something, and whether it has slid to another icon
+  private var felt: CGFloat = 0
+  private var slid = false
   private var link: CADisplayLink?
   private var seen = CGRect.null
   private var still = 0
@@ -451,12 +457,20 @@ private final class LensControl: UISegmentedControl {
   }
 
   // By itself the lens only comes up when the chosen icon is dragged. It has to come to the finger, wherever that is.
-  private func go(to touch: UITouch) {
+  private func go(to touch: UITouch, sliding: Bool) {
     let width = bounds.width / CGFloat(max(1, numberOfSegments))
-    let index = min(max(Int(touch.location(in: self).x / width), 0), numberOfSegments - 1)
-    if selectedSegmentIndex != index {
+    let x = min(max(touch.location(in: self).x, 0), bounds.width - 1)
+    let index = min(Int(x / width), numberOfSegments - 1)
+    if selectedSegmentIndex != index || !sliding {
+      slid = sliding
       selectedSegmentIndex = index
-      tick.selectionChanged()
+      felt = x
+      knock.impactOccurred(intensity: 1)
+      knock.prepare()
+    } else if abs(x - felt) >= width / 4 {
+      felt = x
+      brush.impactOccurred(intensity: 0.55)
+      brush.prepare()
     }
     wake()
   }
@@ -464,20 +478,23 @@ private final class LensControl: UISegmentedControl {
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
     if let touch = touches.first {
       before = selectedSegmentIndex
-      tick.prepare()
-      go(to: touch)
+      slid = false
+      [knock, brush, drop].forEach { $0.prepare() }
+      go(to: touch, sliding: false)
     }
     super.touchesBegan(touches, with: event)
   }
 
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-    if let touch = touches.first { go(to: touch) }
+    if let touch = touches.first { go(to: touch, sliding: true) }
     super.touchesMoved(touches, with: event)
   }
 
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
     before = nil
     wake()
+    // After a tap the knock was enough
+    if slid { drop.impactOccurred(intensity: 1) }
     // Also for the page that is open already: it closes what lies over it
     onChoose?(selectedSegmentIndex)
     super.touchesEnded(touches, with: event)

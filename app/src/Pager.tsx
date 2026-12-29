@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { feel } from './haptics';
 import { LAND } from './motion';
@@ -21,6 +21,15 @@ export function Pager({ at, scroller, children }: {
       },
     },
     [width],
+  );
+  // To be felt while they move: every page that goes by, and the one that comes to stand
+  useAnimatedReaction(
+    () => ({ page: Math.round(at.value), moving: Math.abs(at.value - Math.round(at.value)) > 0.004 }),
+    (now, before) => {
+      if (!before) return;
+      if (now.page !== before.page) scheduleOnRN(feel.brush);
+      if (before.moving && !now.moving) scheduleOnRN(feel.press);
+    },
   );
   return (
     <Animated.ScrollView

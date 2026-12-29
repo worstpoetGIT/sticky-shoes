@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topOf } from '../edge';
 import { feel } from '../haptics';
 import { Icon } from '../icons';
 import { HEADING, SMALLER } from '../letters';
@@ -31,7 +32,7 @@ function useRoom() {
   const film = useContext(InFilm);
   const window = useWindowDimensions();
   const { top } = useSafeAreaInsets();
-  return film ? { ...film, top: 8 } : { width: window.width, height: window.height, top };
+  return film ? { ...film, top: 8 } : { width: window.width, height: window.height, top: topOf(top) - 8 };
 }
 
 /** Small words next to each other, a line under the chosen one */
@@ -257,7 +258,7 @@ export function AirPage({ forecast, message, on = true, ...rest }: Around & {
   const { width, height } = useWindowDimensions();
   if (forecast) return <Weather forecast={forecast} on={on} {...rest} />;
   return (
-    <View style={[styles.page, { paddingTop: top + 8, paddingBottom: rest.below }]}>
+    <View style={[styles.page, { paddingTop: topOf(top), paddingBottom: rest.below }]}>
       <Places {...rest} />
       <View style={styles.rest} />
       <Line key={`${message.strong}${message.soft}`} over="weather" {...message} size={Math.min(35, width / 11.6, height / 24)} />

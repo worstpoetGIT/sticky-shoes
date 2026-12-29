@@ -60,12 +60,15 @@ function Bar({ tabs, selected, at, onSelect, bottom }: Props) {
   const size = useSharedValue(1);
   const over = useSharedValue(NONE);
   const last = tabs.length - 1;
+  /** Where the finger last felt something, and where it came down */
+  const felt = useSharedValue(0);
+  const from = useSharedValue(NONE);
 
   useAnimatedReaction(
     () => over.value,
     (now, before) => {
       if (before === null || now === before) return;
-      if (now !== NONE) scheduleOnRN(feel.tick);
+      if (now !== NONE) scheduleOnRN(feel.knock);
       if ((now === NONE) !== (before === NONE)) {
         size.value = withSpring(now === NONE ? 1 : 1.18, LIVELY);
         scheduleOnRN(setHeld, now !== NONE);
@@ -83,15 +86,24 @@ function Bar({ tabs, selected, at, onSelect, bottom }: Props) {
     onBegin: (event) => {
       over.value = cell(event.x);
       x.value = over.value * CELL;
+      felt.value = event.x;
+      from.value = over.value;
     },
     onUpdate: (event) => {
-      over.value = event.translationY < -GIVE_UP ? NONE : cell(event.x);
+      const next = event.translationY < -GIVE_UP ? NONE : cell(event.x);
+      if (next !== over.value) felt.value = event.x;
+      else if (next !== NONE && Math.abs(event.x - felt.value) >= CELL / 4) {
+        felt.value = event.x;
+        scheduleOnRN(feel.brush);
+      }
+      over.value = next;
       if (Math.abs(event.translationX) > 4) x.value = Math.min(last * CELL, Math.max(0, event.x - CELL / 2));
     },
     // Comes after a tap too, which never becomes a slide
     onFinalize: () => {
       if (over.value === NONE) return;
       x.value = withSpring(over.value * CELL, LIVELY);
+      if (over.value !== from.value) scheduleOnRN(feel.drop);
       scheduleOnRN(onSelect, over.value);
       over.value = NONE;
     },
