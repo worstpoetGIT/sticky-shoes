@@ -13,6 +13,8 @@ final class Opening: NSObject {
   private static let paper = UIColor(red: 240 / 255, green: 240 / 255, blue: 236 / 255, alpha: 1)
   /// In seconds: the shoe sticks, and comes free
   private static let beats = [1.0, 2.917]
+  /// Half as loud as it was recorded
+  private static let volume: Float = 0.5
   /// Whatever goes wrong: the app opens
   private static let longest = 12.0
 
@@ -129,6 +131,7 @@ final class Opening: NSObject {
       try? session.setCategory(.playback, options: .mixWithOthers)
       try? session.setActive(true)
       self.sound = try? AVAudioPlayer(contentsOf: file)
+      self.sound?.volume = Opening.volume
       self.sound?.prepareToPlay()
     }
   }

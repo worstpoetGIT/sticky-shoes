@@ -87,6 +87,7 @@ public class StickyCoreModule: Module {
     }.runOnQueue(.main)
     AsyncFunction("ring") { () -> String in Ringer.shared.ring() }.runOnQueue(.main)
     AsyncFunction("quiet") { Ringer.shared.quiet() }.runOnQueue(.main)
+    AsyncFunction("smaller") { (address: String, longest: Double) throws -> String in try Smaller.jpeg(address, longest: longest) }
     AsyncFunction("openingOn") { () -> Bool in Opening.shared.isOn }.runOnQueue(.main)
     AsyncFunction("openingReady") { Opening.shared.appReady() }.runOnQueue(.main)
     AsyncFunction("openingSkip") { Opening.shared.skip() }.runOnQueue(.main)

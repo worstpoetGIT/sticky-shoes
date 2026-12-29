@@ -1,12 +1,11 @@
 // The numbers of a day without a watch: the phone counted the steps, and the workouts were recorded in our app.
 // Sums only, so that it can be tested without a phone.
-import { dayStart, hoursStood, sum, type Minute, type Span } from './calc.ts';
+import { BRISK, dayStart, hoursStood, sum, type Minute, type Span } from './calc.ts';
 
 /** One minute in which the phone counted steps. `time` in seconds since 1970. */
 export type Walked = [time: number, steps: number, metres: number];
 export type Workout = { time: number; end?: number; minutes: number; calories: number; spans?: Span[] };
 
-const BRISK = 100; // steps a minute, as with the watch
 /** Walking and running, from how fast it was. Without a weight nobody knows. */
 const burned = (metres: number, kg: number) => (kg ? guessKcal(metres, kg) : null);
 // The same as for a workout, only not rounded: a minute burns little

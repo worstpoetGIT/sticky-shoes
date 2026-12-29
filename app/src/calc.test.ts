@@ -15,7 +15,8 @@ test('a day is added up, and missing stays missing', () => {
     [200, null, null, null, 60, null, null],
   ];
   assert.deepEqual(summary(minutes, null), { steps: 130, calories: 5, distance: 90, exercise: 1, stand: 1 });
-  assert.equal(summary(minutes, 30).exercise, 2);
+  // One minute with a fast heart is a flight of stairs
+  assert.equal(summary(minutes, 30).exercise, 1);
   assert.deepEqual(summary([], 30), { steps: null, calories: null, distance: null, exercise: null, stand: null });
 });
 
@@ -99,4 +100,13 @@ test('every minute of a night belongs to one part', () => {
   const parts = [{ x: 0, minutes: 5 }, { x: 5, minutes: 25 }, { x: 30, minutes: 1 }];
   assert.deepEqual([0, 4, 5, 29, 30, 31].map((minute) => partAt(parts, minute)), [0, 0, 1, 1, 2, 2]);
   assert.equal(partAt([], 0), -1);
+});
+
+test('a minute is exercise from the steps on from which the watch counts it, or when the heart stays fast', () => {
+  const walked = [58, 59, 60, 120].map((steps, at): Minute => [600 + at, steps, 1, 40, 90, null, null]);
+  assert.equal(summary(walked, 30).exercise, 3);
+  // Lifting has no steps. 64 % of 190 beats are 122.
+  const lifted = (count: number, heart: number) => Array.from({ length: count }, (_, at): Minute => [700 + at, null, 3, null, heart, null, null]);
+  assert.deepEqual([lifted(4, 130), lifted(5, 130), lifted(20, 121)].map((minutes) => summary(minutes, 30).exercise), [0, 5, 0]);
+  assert.equal(summary([...lifted(3, 130), ...lifted(3, 130).map(([at, ...rest]): Minute => [at + 10, ...rest])], 30).exercise, 0, 'not in a row');
 });

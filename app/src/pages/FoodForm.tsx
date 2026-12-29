@@ -91,7 +91,7 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
     setBusy(false);
   };
   const mayAsk = useMayAsk();
-  const show = async (from: 'camera' | 'photos') => {
+  const show = async (from: 'camera' | 'photos' | 'files') => {
     Keyboard.dismiss();
     try {
       const shot = await snap(from);
@@ -160,6 +160,7 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
           <View style={styles.sources}>
             <Touch name="Take a photo of the meal" onPress={() => void show('camera')} disabled={busy} radius={16} style={styles.source}><Icon shape="camera" tint={color.orange} size={24} /><Text style={styles.sourceName}>Photo</Text></Touch>
             <Touch name="Choose a photo of the meal" onPress={() => void show('photos')} disabled={busy} radius={16} style={styles.source}><Icon shape="album" tint={color.orange} size={24} /><Text style={styles.sourceName}>Album</Text></Touch>
+            <Touch name="Choose a photo from your files" onPress={() => void show('files')} disabled={busy} radius={16} style={styles.source}><Icon shape="folder" tint={color.orange} size={24} /><Text style={styles.sourceName}>Files</Text></Touch>
           </View>
         )}
       </Card>

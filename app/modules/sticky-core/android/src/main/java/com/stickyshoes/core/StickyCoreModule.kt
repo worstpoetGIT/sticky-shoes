@@ -116,6 +116,7 @@ class StickyCoreModule : Module() {
         permissions.askForPermissions({ answer -> promise.resolve(answer.values.all { it.status == PermissionsStatus.GRANTED }) }, Manifest.permission.POST_NOTIFICATIONS)
       }
     }
+    AsyncFunction("smaller") Coroutine { address: String, longest: Double -> withContext(Dispatchers.IO) { Smaller.jpeg(context, address, longest) } }
     AsyncFunction("openingOn") { Opening.isOn }
     AsyncFunction("openingReady") { Opening.appReady(); Unit }
     AsyncFunction("openingSkip") { Opening.skip() }

@@ -175,6 +175,18 @@ function upgrade() {
     sendRoutes();
     note('routes_sent', '1');
   }
+  if (!noted('exercise_59')) {
+    const all = readAll();
+    const { watch, profile }: Partial<Settings> = JSON.parse(all.find(({ kind }) => kind === 'settings')?.data ?? '{}');
+    // Counted from 100 steps a minute up to build 26, which was far fewer minutes than the watch shows
+    for (const { kind, id, data } of watch === 'none' ? [] : all) {
+      if (kind !== 'day') continue;
+      const day: Day = JSON.parse(data!);
+      const { exercise } = summary(minutesOf(id), profile?.born ? Number(id.slice(0, 4)) - profile.born : null);
+      if (!day.corrected && exercise !== null && exercise !== day.exercise) write('day', id, JSON.stringify({ ...day, exercise }));
+    }
+    note('exercise_59', '1');
+  }
   if (noted('vitals')) return;
   for (const { kind, id, data } of readAll())
     if (kind === 'day') write('day', id, JSON.stringify({ ...JSON.parse(data!), ...vitals(minutesOf(id)) }));

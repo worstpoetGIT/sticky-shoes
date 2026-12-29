@@ -45,8 +45,25 @@ export const hoursStood = (minutes: Minute[]): (number | null)[] =>
     return own.length ? Number(own.some((minute) => minute[1])) : null;
   });
 
-const BRISK = 100; // steps a minute
+/**
+ * Steps in a minute from which the watch counts it as exercise. Not from Huawei: found by comparing what a Watch Fit 4 showed on two days,
+ * 19 and 23 minutes, with the steps of every minute.
+ */
+export const BRISK = 59;
 const MODERATE = 0.64; // of the highest heart rate, 220 minus age
+/** A raised heart rate counts when it lasts so many minutes, as in the gym, and not after one flight of stairs */
+const LASTS = 5;
+/** Those of the minutes in which the heart was that fast for long enough */
+function strained(minutes: Minute[], raised: number) {
+  const found = new Set<number>();
+  let run: number[] = [];
+  for (const { 0: at, 4: heart } of minutes) {
+    if ((heart ?? 0) < raised) run = [];
+    else run = run.at(-1) === at - 1 ? [...run, at] : [at];
+    if (run.length >= LASTS) run.forEach((one) => found.add(one));
+  }
+  return found;
+}
 
 export const average = (values: (number | null | undefined)[]) => {
   const known = values.filter((value) => value != null);
@@ -62,16 +79,17 @@ export const vitals = (minutes: Minute[]) => ({
 
 /**
  * The watch does not hand over its own exercise minutes and standing hours, so these are worked out:
- * minutes of brisk walking or a raised heart rate, and hours with at least one minute of steps.
+ * minutes of walking or a heart rate that stays raised, and hours with at least one minute of steps.
  */
 export function summary(minutes: Minute[], age: number | null) {
   const raised = age ? MODERATE * (220 - age) : Infinity;
+  const hard = strained(minutes, raised);
   const measured = minutes.some((minute) => minute[1] !== null || minute[4] !== null);
   return {
     steps: sum(minutes.map((minute) => minute[1])),
     calories: sum(minutes.map((minute) => minute[2])),
     distance: sum(minutes.map((minute) => minute[3])),
-    exercise: measured ? minutes.filter((minute) => (minute[1] ?? 0) >= BRISK || (minute[4] ?? 0) >= raised).length : null,
+    exercise: measured ? minutes.filter((minute) => (minute[1] ?? 0) >= BRISK || hard.has(minute[0])).length : null,
     stand: measured ? sum(hoursStood(minutes)) : null,
   };
 }

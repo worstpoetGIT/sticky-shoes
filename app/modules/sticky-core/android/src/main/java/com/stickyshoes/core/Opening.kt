@@ -36,6 +36,8 @@ object Opening {
   private val PAPER = Color.rgb(240, 240, 236)
   /** In milliseconds: the shoe sticks, and comes free */
   private val BEATS = longArrayOf(1000, 2917)
+  /** Half as loud as it was recorded */
+  private const val VOLUME = 0.5f
   /** Whatever goes wrong: the app opens */
   private const val LONGEST = 12_000L
 
@@ -107,6 +109,7 @@ object Opening {
       // As loud as music, so that a silent phone plays it too. Without asking for the sound of the phone, so that other music goes on.
       next.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
       next.setSurface(surface)
+      next.setVolume(VOLUME, VOLUME)
       next.setOnInfoListener { _, what, _ ->
         if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
           still.visibility = View.INVISIBLE

@@ -212,6 +212,7 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   musicAllow(): Promise<boolean>;
   ring(): Promise<string>;
   quiet(): Promise<void>;
+  smaller(address: string, longest: number): Promise<string>;
   openingOn(): Promise<boolean>;
   openingReady(): Promise<void>;
   openingSkip(): Promise<void>;
@@ -296,6 +297,8 @@ export const ringer = {
   ring: () => native.ring(),
   quiet: () => native.quiet(),
 };
+/** A photo as a small JPEG in base64, upright and without where and when it was taken, see Smaller.swift and Smaller.kt */
+export const smaller = (address: string, longest: number) => native.smaller(address, longest);
 /** The film while the app starts, see Opening.swift and Opening.kt. It goes once it has ended and the app behind it is ready. */
 export const opening = {
   on: () => native.openingOn(),
