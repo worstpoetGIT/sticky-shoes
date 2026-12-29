@@ -53,17 +53,17 @@ function drawing(states, middle) {
   return { done: done.join(''), left: left.join('') };
 }
 
-/** As the SF Symbols app of Apple marks them: the brightest level, and the darkest of the three */
+/** As the SF Symbols app of Apple marks them: the brightest level, and the one below it: the third can hardly be seen on black */
 const LAYERS = {
   done: 'monochrome-0 multicolor-0:tintColor hierarchical-0:primary',
-  left: 'monochrome-1 multicolor-1:tintColor hierarchical-1:tertiary',
+  left: 'monochrome-1 multicolor-1:tintColor hierarchical-1:secondary',
 };
 const STYLE = `.monochrome-0 {fill:#000000;}
 .monochrome-1 {fill:#000000;}
 .multicolor-0:tintColor {fill:#007AFF;opacity:1.0;}
 .multicolor-1:tintColor {fill:#007AFF;opacity:0.3;}
 .hierarchical-0:primary {fill:#212121;opacity:1.0;}
-.hierarchical-1:tertiary {fill:#212121;opacity:0.3;}`;
+.hierarchical-1:secondary {fill:#212121;opacity:0.3;}`;
 
 /** Three weights are asked for. They are the same, the rings do not get bolder. */
 const WEIGHTS = { Ultralight: 265, Regular: 465, Black: 665 };

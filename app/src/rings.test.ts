@@ -26,7 +26,7 @@ test('every ring stays inside of its margins, and is only curves', () => {
   const file: string = symbol([1, 2, 3]);
   for (const id of ['Notes', 'Guides', 'Symbols', 'Ultralight-S', 'Regular-S', 'Black-S', 'left-margin-Regular-S', 'right-margin-Regular-S', 'Baseline-S', 'Capline-S', 'template-version']) assert.ok(file.includes(`id="${id}"`), id);
   assert.equal(file.match(/hierarchical-0:primary" d=/g)?.length, 3);
-  assert.equal(file.match(/hierarchical-1:tertiary" d=/g)?.length, 3);
+  assert.equal(file.match(/hierarchical-1:secondary" d=/g)?.length, 3);
 });
 
 test('nothing done is only the empty rings, everything done has none left, and the two never touch', () => {

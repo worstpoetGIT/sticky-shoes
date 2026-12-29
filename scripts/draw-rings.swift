@@ -28,8 +28,9 @@ for (index, state) in states.enumerated() {
     for y in 0..<side { levels[Int((sheet.colorAt(x: x, y: y)!.redComponent * 20).rounded()), default: 0] += 1 }
   }
   let bright = levels.filter { $0.key >= 19 }.values.reduce(0, +)
-  let dim = levels.filter { (2...12).contains($0.key) }.values.reduce(0, +)
-  print("rings-\(state): bright \(bright), dim \(dim)")
+  let dim = levels.filter { (2...14).contains($0.key) }.values.reduce(0, +)
+  let level = levels.filter { (1...14).contains($0.key) }.max { $0.value < $1.value }?.key ?? 0
+  print("rings-\(state): bright \(bright), dim \(dim), mostly \(level * 5) %")
   // Nothing done has nothing bright, everything done next to nothing dim: only edges
   if state == "aaa" ? bright > 0 || dim < 1000 : state == "llh" ? dim > bright / 3 : bright < 100 || dim < 500 { bad = true }
 }
