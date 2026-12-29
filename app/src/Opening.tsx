@@ -121,8 +121,6 @@ function Letter({ letter, row, own, x, half, at, font, foot, size }: { letter: s
 
 /** If the picture or the letters never come, the app opens without */
 const GIVE_UP = 3000;
-/** Of the screen, until the canvas has surely drawn once */
-const FRAMES = 3;
 
 /** Over everything. Drawn only while somebody looks: until then the picture of the start stays. */
 export const Opening = () => (useOpening().stage === 'on' ? <Film /> : null);
@@ -184,15 +182,11 @@ function Film() {
     // Android draws nothing below its picture of the start
     if (Platform.OS === 'android') hide();
     const ready = () => setDrawn(true);
-    // Asked on the thread that draws: the first time takes longest, because the picture is unpacked for it
+    // Asked on the thread that draws, three pictures later: the first time takes longest, because the picture is unpacked for it. Written
+    // out one in the other, since a function there cannot call itself, see worklets.test.ts.
     scheduleOnUI(() => {
       'worklet';
-      const wait = (left: number) => {
-        'worklet';
-        if (left) requestAnimationFrame(() => wait(left - 1));
-        else scheduleOnRN(ready);
-      };
-      wait(FRAMES);
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => scheduleOnRN(ready))));
     });
   }, [loaded]);
   useEffect(() => {
