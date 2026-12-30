@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { dayStart, lastDays, moveDay } from '../calc';
 import { useData } from '../data';
 import { mealsOf, together } from '../foods';
+import { mealTimes } from '../reminders';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Fact, Grid, Head, Note, Section, Tile } from '../ui';
@@ -35,7 +36,8 @@ export function EatenDays({ open }: { open: Open }) {
 
 /** Everything that was eaten on one day, meal by meal */
 export function Eaten({ day, close }: { day: string; close: () => void }) {
-  const items = useData().food.filter((item) => item.day === day);
+  const { food, settings } = useData();
+  const items = food.filter((item) => item.day === day);
   const { calories, protein, carbs, fat, fibre } = together(items);
   const some = items.some((item) => item.protein === undefined || item.carbs === undefined || item.fat === undefined || item.fibre === undefined);
   return (
@@ -49,7 +51,7 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
         <Fact name="Fibre" tint={color.green} {...fact(fibre)} />
       </Grid>
       {some && <Note>Some of it was logged without protein, carbs, fat or fibre, so there was more of them than this.</Note>}
-      {mealsOf(items).map(({ name, items }) => (
+      {mealsOf(items, mealTimes(settings.reminders)).map(({ name, items }) => (
         <View key={name} style={styles.meal}>
           <Section>{name.toUpperCase()}</Section>
           {items.length > 1 && <Note>{inside(together(items))}</Note>}
@@ -69,7 +71,7 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
           </Grid>
         </View>
       ))}
-      {items.length > 0 && <Note>Breakfast, lunch and dinner go by the time it was logged.</Note>}
+      {items.length > 0 && <Note>Breakfast, lunch and dinner go by the time it was logged, and by the times of your notifications.</Note>}
     </>
   );
 }

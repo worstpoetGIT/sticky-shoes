@@ -13,6 +13,7 @@ import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
 import { nutrientsOf, type Eaten, type Meal } from './foods';
+import { hadShake, scoopOf, shakeId } from './shake';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
@@ -231,6 +232,12 @@ export function addWater(ml: number) {
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = (item: Eaten, old?: With<Food>) =>
   save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name: item.name, calories: item.calories, ...nutrientsOf(item) });
+/** Today's protein shake, or taken back. One id for the day: two taps, or two phones, are still one shake. */
+export function tickShake() {
+  const had = hadShake(data);
+  if (had === 'tick') return remove('food', shakeId(data.today));
+  if (had === null) save('food', shakeId(data.today), { ...stamp(), ...scoopOf(data) });
+}
 export const saveLifts = (day: string, sets: LiftSet[]) =>
   save('activity', LIFTS + day, sets.length ? ({ day, sets } satisfies Lifts) : null);
 /** Without items it is taken off */

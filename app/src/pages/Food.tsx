@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { remove, saveFood, saveSettings, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
-import { proteinOf, together } from '../foods';
+import { mealAt, proteinOf, together } from '../foods';
+import { mealTimes } from '../reminders';
+import { useMinute } from '../useMinute';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
 import { Text } from '../Text';
@@ -12,7 +14,7 @@ import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { MealIdeas, Suggested, Wanted } from './Body';
-import { Maintenance, Plate, ThisWeek, TodaysCalories } from './Calories';
+import { Maintenance, Plate, ThisWeek, TodaysCalories, Shake } from './Calories';
 import { EveryDay, Goal, TargetWeight } from './forms';
 import { inside } from './Meal';
 import { Menu, MenuToday } from './Menu';
@@ -60,6 +62,8 @@ function Log({ open }: { open: Open }) {
   const [editing, setEditing] = useState<(typeof data.food)[number]>();
   const [slid, setSlid] = useState<string>();
   const goal = eatGoal(data);
+  const minute = useMinute();
+  const meal = mealAt(minute, mealTimes(data.settings.reminders));
   // Put together in an earlier version
   const { meals = [] } = data.settings;
   const today = data.food.filter((item) => item.day === data.today);
@@ -81,6 +85,7 @@ function Log({ open }: { open: Open }) {
       <FoodForm
         key={editing?.id ?? 'new'}
         old={editing}
+        ask={editing ? 'What was it?' : `What’s for ${meal}?`}
         button={editing ? 'Save' : 'Add'}
         onSave={(item) => {
           saveFood(item, editing);
@@ -88,6 +93,7 @@ function Log({ open }: { open: Open }) {
         }}
         onCancel={editing && (() => setEditing(undefined))}
       />
+      {!editing && <Shake />}
       {!editing && (
         <Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
       )}

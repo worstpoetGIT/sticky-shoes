@@ -79,10 +79,19 @@ export const proteinGoal = (kilos: number) => Math.round((kilos * 1.6) / 10) * 1
 /** One's own, else by the weight */
 export const proteinOf = ({ protein, profile }: { protein?: number; profile: { weight: number } }) => protein || proteinGoal(profile.weight);
 
-/** By the hour it was logged. After midnight it still belongs to dinner. */
-const MEALS = [['Breakfast', 4], ['Lunch', 11], ['Dinner', 16]] as const;
+export const MEALS = ['breakfast', 'lunch', 'dinner'] as const;
+export type MealName = (typeof MEALS)[number];
+/** So long before its notification a meal begins */
+export const AHEAD = 90;
+/** After midnight it still belongs to dinner */
+const MORNING = 4 * 60;
+/** Which meal it is. `minute` after midnight, and when the notifications of breakfast, lunch and dinner come. */
+export function mealAt(minute: number, times: Record<MealName, number>): MealName {
+  if (minute < MORNING) return 'dinner';
+  return MEALS.findLast((name) => name !== 'breakfast' && minute >= times[name] - AHEAD) ?? 'breakfast';
+}
 /** What was eaten on a day, as its meals: only those there were */
-export function mealsOf<T extends { time: number }>(food: T[]): { name: string; items: T[] }[] {
-  const nameAt = (time: number) => MEALS.findLast(([, from]) => new Date(time).getHours() >= from)?.[0] ?? 'Dinner';
-  return MEALS.map(([name]) => ({ name, items: food.filter(({ time }) => nameAt(time) === name) })).filter(({ items }) => items.length);
+export function mealsOf<T extends { time: number }>(food: T[], times: Record<MealName, number>): { name: MealName; items: T[] }[] {
+  const nameAt = (time: number) => mealAt(new Date(time).getHours() * 60 + new Date(time).getMinutes(), times);
+  return MEALS.map((name) => ({ name, items: food.filter(({ time }) => nameAt(time) === name) })).filter(({ items }) => items.length);
 }

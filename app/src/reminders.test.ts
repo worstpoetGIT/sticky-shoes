@@ -42,7 +42,7 @@ test('the gym tells what is still to do, and is quiet once it is done', () => {
 
 test('meals as they were planned, until they are eaten', () => {
   const plan = { foodPlan: { 5: { breakfast: { items: [oats] }, lunch: { words: 'Rice and dal' } } }, reminders: only('meals') };
-  assert.deepEqual(today(noticesOf(data(plan), at(6))).map(({ title, body }) => [title, body]), [['Breakfast', 'Oats · 380 kcal'], ['Lunch', 'Rice and dal'], ['Dinner', 'What are you having? Tap to write it down.']]);
+  assert.deepEqual(today(noticesOf(data(plan), at(6))).map(({ title, body }) => [title, body]), [['Breakfast', 'Oats · 380 kcal'], ['Lunch', 'Rice and dal'], ['Dinner', 'What’s for dinner? Tap to write it down.']]);
   // One switch for all three, and a time for each
   assert.deepEqual(noticesOf(data({ ...plan, reminders: only('gym', 'water') }), at(6)).filter(({ title }) => title === 'Breakfast' || title === 'Lunch'), []);
   assert.deepEqual(today(noticesOf(data({ ...plan, reminders: { ...only('meals'), at: { lunch: 750 } } }), at(6))).map(({ time }) => time * 1000), [at(8), at(12, 30), at(19)]);
@@ -61,6 +61,11 @@ test('meals without a plan come too, every day, until something is written down 
 
 test('when the next one comes, in words', () => {
   assert.deepEqual([at(13, 45), at(8) + 86_400_000, at(7, 30) + 7 * 86_400_000].map((time) => whenOf(time / 1000, at(10))), ['Today 13:45', 'Tomorrow 08:00', 'Fri 07:30']);
+});
+
+test('a protein shake before dinner is no dinner', () => {
+  const shake = { food: [{ ...oats, id: 'shake-2026-12-25', day: '2026-12-25', time: at(18, 30) }] };
+  assert.deepEqual(today(noticesOf(data({ reminders: only('meals') }, shake), at(6))).map(({ title }) => title), ['Breakfast', 'Lunch', 'Dinner']);
 });
 
 test('water, weighing and the receipt', () => {

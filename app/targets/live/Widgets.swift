@@ -192,7 +192,7 @@ private struct Bow: Shape {
   }
 }
 
-/// In one colour: iOS takes the colours of the wallpaper there
+/// In one colour: iOS takes the colours of the wallpaper there. Only what is done, and a dot where nothing is yet: empty tracks look like a skeleton.
 private struct LockRings: View {
   let parts: [Double]
 
@@ -206,8 +206,7 @@ private struct LockRings: View {
           let style = StrokeStyle(lineWidth: line, lineCap: .round)
           let across = size - line - Double(index) * 2 * 1.3 * line
           ZStack {
-            Bow().stroke(.white.opacity(0.25), style: style)
-            if part > 0.005 { Bow(part: part).stroke(.white, style: style).widgetAccentable() }
+            Bow(part: max(part, 0.005)).stroke(.white, style: style).widgetAccentable()
           }
           .frame(width: across, height: across)
         }

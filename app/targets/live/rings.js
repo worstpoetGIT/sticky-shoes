@@ -7,12 +7,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-/** For each ring, from the outside. Its states are nothing, a dot, and then every step up to closed. */
+/** For each ring, from the outside. Its states are a dot, and then every step up to closed. */
 const STEPS = [10, 10, 6];
 /** From the lower left over the top to the lower right, as in Rings.tsx. From the top, clockwise. */
 const [FROM, FAR] = [Math.PI * 1.25, Math.PI * 1.5];
-/** On paper of 100 points: how big, how thick the line of an arc and of its empty part, how far those are apart, and from one arc to the next */
-const [ACROSS, LINE, EMPTY, GAP, NEXT] = [96, 10.5, 7, 2, 15];
+/** On paper of 100 points: how big, how thick the line of an arc, and how far from one arc to the next */
+const [ACROSS, LINE, NEXT] = [96, 10.5, 15];
 
 const say = (value) => String(Math.round(value * 1000) / 1000);
 const at = (radius, angle) => [radius * Math.sin(angle), -radius * Math.cos(angle)];
@@ -38,32 +38,23 @@ function part(middle, radius, line, from, end) {
   return `${start(middle, radius + line / 2, from)}${along(middle, radius + line / 2, from, end)}${cap(end, end)}${along(middle, radius - line / 2, end, from)}${cap(from, from + Math.PI)}Z`;
 }
 
-/** `states`: of each ring, from the outside: 0 is nothing, 1 the dot, and the last one closed. What is done, and what is left. */
+/**
+ * `states`: of each ring, from the outside: 0 is the dot it begins with, and the last one closed. Only what is done: with the
+ * empty part of a ring behind it, a morning looked like a skeleton.
+ */
 function drawing(states, middle) {
-  const [done, left] = [[], []];
-  states.forEach((state, index) => {
+  return states.map((state, index) => {
     const radius = (ACROSS - LINE) / 2 - index * NEXT;
-    const [end, last] = [FROM + (Math.max(0, state - 1) / STEPS[index]) * FAR, FROM + FAR];
     // Hardly longer than nothing, so that only its round ends are there
-    if (state) done.push(part(middle, radius, LINE, FROM, Math.max(end, FROM + 0.01)));
-    // The two never lie on each other: where the lock screen would not dim the empty part, one still sees where the other ends
-    const from = state ? Math.max(end, FROM + 0.01) + (LINE / 2 + EMPTY / 2 + GAP) / radius : FROM;
-    if (from < last) left.push(part(middle, radius, EMPTY, from, last));
-  });
-  return { done: done.join(''), left: left.join('') };
+    return part(middle, radius, LINE, FROM, FROM + Math.max((state / STEPS[index]) * FAR, 0.01));
+  }).join('');
 }
 
-/** As the SF Symbols app of Apple marks them: the brightest level, and the one below it: the third can hardly be seen on black */
-const LAYERS = {
-  done: 'monochrome-0 multicolor-0:tintColor hierarchical-0:primary',
-  left: 'monochrome-1 multicolor-1:tintColor hierarchical-1:secondary',
-};
+/** As the SF Symbols app of Apple marks it: one layer, as bright as can be */
+const LAYER = 'monochrome-0 multicolor-0:tintColor hierarchical-0:primary';
 const STYLE = `.monochrome-0 {fill:#000000;}
-.monochrome-1 {fill:#000000;}
 .multicolor-0:tintColor {fill:#007AFF;opacity:1.0;}
-.multicolor-1:tintColor {fill:#007AFF;opacity:0.3;}
-.hierarchical-0:primary {fill:#212121;opacity:1.0;}
-.hierarchical-1:secondary {fill:#212121;opacity:0.3;}`;
+.hierarchical-0:primary {fill:#212121;opacity:1.0;}`;
 
 /** Three weights are asked for. They are the same, the rings do not get bolder. */
 const WEIGHTS = { Ultralight: 265, Regular: 465, Black: 665 };
@@ -89,18 +80,15 @@ ${each((name, x) => `<path id="left-margin-${name}-S" d="M${x - 50},56 l0,110"/>
 <path id="Baseline-L" d="M18,546 l800,0"/>
 </g>
 <g id="Symbols">
-${each((name, x) => {
-    const parts = drawing(states, [x, 111]);
-    return `<g id="${name}-S">${['left', 'done'].filter((one) => parts[one]).map((one) => `<path class="${LAYERS[one]}" d="${parts[one]}"/>`).join('')}</g>`;
-  })}
+${each((name, x) => `<g id="${name}-S"><path class="${LAYER}" d="${drawing(states, [x, 111])}"/></g>`)}
 </g>
 </svg>
 `;
 }
 
-/** A letter for every state: "a" is nothing, "b" the dot. As RingsNow in Control.swift calls them. */
+/** A letter for every state: "a" is the dot. As RingsNow in Control.swift calls them. */
 const letter = (state) => String.fromCharCode(97 + state);
-const names = () => STEPS.reduce((all, steps) => all.flatMap((one) => Array.from({ length: steps + 2 }, (_, state) => [...one, state])), [[]]);
+const names = () => STEPS.reduce((all, steps) => all.flatMap((one) => Array.from({ length: steps + 1 }, (_, state) => [...one, state])), [[]]);
 
 function write(folder) {
   const catalog = path.join(folder, 'Rings.xcassets');

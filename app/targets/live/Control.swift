@@ -13,8 +13,8 @@ struct RingsNow: ControlValueProvider {
   static func symbol(_ rings: [Double]) -> String {
     let parts = (0..<3).map { index -> String in
       let part = index < rings.count ? rings[index] : 0
-      // Nothing, a dot from the first bit on, and then step by step
-      let state = part > 0 ? 1 + Int((min(part, 1) * steps[index] + 1e-9).rounded(.down)) : 0
+      // A dot at first, and then step by step
+      let state = Int((min(max(part, 0), 1) * steps[index] + 1e-9).rounded(.down))
       return String(UnicodeScalar(UInt8(97 + state)))
     }
     return "rings-" + parts.joined()

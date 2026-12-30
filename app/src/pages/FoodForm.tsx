@@ -23,7 +23,7 @@ const changedPart = (part: Part, { dish, grams }: Change = {}): Part => ({
 });
 
 /** Food in one's own words. What is in it is worked out while typing, and every number can still be changed. */
-export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCancel }: { old?: Eaten; button: string; ask?: string; onSave: (item: Eaten) => void; onCancel?: () => void }) {
+export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; button: string; ask: string; onSave: (item: Eaten) => void; onCancel?: () => void }) {
   const [text, setText] = useState(old?.name ?? '');
   const [typing, setTyping] = useState(false);
   // An old entry keeps its numbers until its words change
@@ -140,12 +140,12 @@ export function FoodForm({ old, button, ask = 'What did you eat?', onSave, onCan
         <Label>{ask}</Label>
         <Field
           autoFocus={!!old}
+          accessibilityLabel={ask}
           value={text}
           onChangeText={write}
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
           autoCorrect={false}
-          placeholder="2 chapatis, dal, 150 g yogurt"
           maxLength={200}
           multiline
           submitBehavior="blurAndSubmit"

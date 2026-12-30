@@ -516,13 +516,26 @@ export function Wrap({ year: number, close }: { year: number; close: () => void 
     setIndex((now) => Math.min(scenes.length - 1, Math.max(0, now + by)));
     feel.tick();
   };
+  /** Only from the scene whose time is over: a late word of the one before must not skip this one */
+  const over = (scene: number) => setIndex((now) => (now === scene ? Math.min(scenes.length - 1, now + 1) : now));
+  /**
+   * Milliseconds this scene still has, and since when they run. Counted here and never read from `at`: right after it was set
+   * to 0 that may still say 1, from the scene before. Then every scene was over at once, and the show raced to its end.
+   */
+  const time = useRef({ left: TIME, since: 0 });
   const run = () => {
+    time.current.since = Date.now();
     // Also with Reduce Motion: this is the time, not a movement
-    at.value = withTiming(1, { duration: TIME * (1 - at.value), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
-      if (finished && !last) scheduleOnRN(go, 1);
+    at.value = withTiming(1, { duration: time.current.left, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished && !last) scheduleOnRN(over, index);
     });
   };
+  const hold = () => {
+    cancelAnimation(at);
+    time.current.left = Math.max(1, time.current.left - (Date.now() - time.current.since));
+  };
   useEffect(() => {
+    time.current.left = TIME;
     at.value = 0;
     run();
     return () => cancelAnimation(at);
@@ -543,7 +556,7 @@ export function Wrap({ year: number, close }: { year: number; close: () => void 
         accessibilityLabel={last ? 'Back to the start' : 'Next'}
         style={StyleSheet.absoluteFill}
         delayLongPress={260}
-        onPressIn={() => cancelAnimation(at)}
+        onPressIn={hold}
         onPressOut={run}
         onLongPress={() => {}}
         onPress={({ nativeEvent }) => (nativeEvent.pageX < width * 0.3 ? go(-1) : !last && go(1))}

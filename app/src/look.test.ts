@@ -30,3 +30,8 @@ test('nothing lies over the top of a page, and it begins right below the camera'
   // An iPhone with the island, one with a notch, one without anything
   assert.deepEqual([59, 47, 0].map(topOf), [52, 40, 12]);
 });
+
+test('the time of a scene in the wrap is never read back from its animation', () => {
+  // It may still be the end of the scene before: on 30 December 2026 the show raced through ten of them in a tenth of a second
+  assert.doesNotMatch(readFileSync(join(import.meta.dirname, 'pages/Wrap.tsx'), 'utf8'), /duration:[^,]*\.value/);
+});

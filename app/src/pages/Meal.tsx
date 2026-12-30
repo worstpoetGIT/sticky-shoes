@@ -74,6 +74,7 @@ export function Meal({ id, close }: { id?: string; close: () => void }) {
       )}
       <Section>{editing === undefined ? 'PUT INTO IT' : 'EDIT'}</Section>
       <FoodForm
+        ask="What is in it?"
         key={editing ?? 'new'}
         old={editing === undefined ? undefined : items[editing]}
         button={editing === undefined ? 'Put it in' : 'Change it'}

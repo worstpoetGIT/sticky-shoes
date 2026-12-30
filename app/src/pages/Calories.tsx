@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { burnOf } from '../burn';
 import { dayStart, moveDay } from '../calc';
-import { sayLogged, useData } from '../data';
+import { sayLogged, tickShake, useData } from '../data';
 import { keeps, type Burned, type Kind } from '../energy';
 import { feel } from '../haptics';
 import { inWords, plateOf, tallyOf, weekOf, type Portion, type Tally } from '../tally';
@@ -11,6 +11,7 @@ import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Note, Section, Touch } from '../ui';
 import { planOf } from '../weight';
+import { hadShake, scoopOf, wantsShake } from '../shake';
 import { number } from './Today';
 
 const KIND: Record<Kind, string> = { normal: 'Normal day', gym: 'Gym day' };
@@ -44,6 +45,32 @@ function Scale({ eaten, goal, hold, burned: { rest } }: Tally) {
         ))}
       </View>
     </View>
+  );
+}
+
+/** One tick for the protein shake of the evening. It is food, so it counts in the calories and the protein. */
+export function Shake() {
+  const data = useData();
+  if (!wantsShake(data)) return null;
+  const had = hadShake(data);
+  const { calories, protein } = scoopOf(data);
+  return (
+    <Touch
+      name={`Protein shake today, ${had ? 'yes' : 'no'}`}
+      disabled={had === 'log'}
+      radius={22}
+      onPress={() => {
+        if (!had) feel.done();
+        tickShake();
+      }}
+      style={styles.shake}
+    >
+      <View style={[styles.tick, had && styles.ticked]}>{had && <Text style={styles.check}>✓</Text>}</View>
+      <View style={styles.named}>
+        <Text style={styles.name}>Protein shake</Text>
+        <Text style={styles.small}>{had === 'log' ? 'Already in your food log' : `${had ? 'Counted' : 'Had it this evening? Tap'}: ${protein ?? 0} g protein, ${number(calories)} kcal`}</Text>
+      </View>
+    </Touch>
   );
 }
 
@@ -251,6 +278,10 @@ const styles = StyleSheet.create({
   value: { color: color.text, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   sum: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.off, paddingTop: 12 },
   total: { fontSize: 20 },
+  shake: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.card, borderRadius: 22, padding: 16 },
+  tick: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: color.off, alignItems: 'center', justifyContent: 'center' },
+  ticked: { backgroundColor: color.green, borderColor: color.green },
+  check: { color: '#000000', fontSize: 17, lineHeight: 21, fontWeight: '700' },
   portion: { gap: 5 },
   thin: { height: 6, borderRadius: 3, backgroundColor: '#1c1c1e', overflow: 'hidden' },
   full: { height: 6, borderRadius: 3 },

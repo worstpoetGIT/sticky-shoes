@@ -1,11 +1,12 @@
 // Which notifications come in the next days, from what was planned. Sums only, so that it can be tested without a phone.
 import { dayId, dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data } from './data';
-import { together } from './foods.ts';
+import { AHEAD, together } from './foods.ts';
 import { aimOn, planOn, progress } from './gym.ts';
 import { menuOf, SLOTS, type Slot } from './menu.ts';
 import { span } from './activities.ts';
 import { insightOf, rangeOf } from './insights.ts';
+import { isShake } from './shake.ts';
 import { isLastOfMonth, toldOf, type Kept } from './stress.ts';
 
 /** When they come, in minutes after midnight */
@@ -28,6 +29,8 @@ export type Reminders = { on?: Partial<Record<Switch, boolean>>; at?: Partial<Re
 /** `first`: on until it is turned off. The phone shows none of them before it was allowed to. */
 export const isOn = (reminders: Reminders | undefined, id: Switch) => reminders?.on?.[id] ?? SWITCHES.find((one) => one.id === id)!.first;
 export const timeOf = (reminders: Reminders | undefined, kind: Reminder) => reminders?.at?.[kind] ?? TIMES[kind];
+/** When breakfast, lunch and dinner are, as somebody set their notifications. Also when those are off. */
+export const mealTimes = (reminders: Reminders | undefined) => ({ breakfast: timeOf(reminders, 'breakfast'), lunch: timeOf(reminders, 'lunch'), dinner: timeOf(reminders, 'dinner') });
 const switchOf = (kind: Reminder): Switch => SWITCHES.find(({ times }) => (times as readonly Reminder[]).includes(kind))!.id;
 
 /** `time` in seconds since 1970 */
@@ -38,8 +41,8 @@ const DAYS = 7;
 const MOST = 60;
 /** The receipt comes every week, also when the app was not opened in between */
 const WEEKS = 8;
-/** What was written down so long before a meal was that meal */
-const AROUND = 2.5 * 3_600_000;
+/** What was written down so long before a meal was that meal, as the food log asks for it */
+const AROUND = AHEAD * 60_000;
 const LONG = 160;
 const cut = (text: string) => (text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text);
 
@@ -86,7 +89,7 @@ export function noticesOf(data: Data, now: number, written: Kept = {}): Notice[]
       if (menu.some((meal) => meal.id === id)) continue;
       const due = dayStart(day).getTime() + timeOf(reminders, id) * 60_000;
       // Written down already, a little earlier
-      if (!eaten.some(({ time }) => time > due - AROUND)) say(id, name, 'What are you having? Tap to write it down.');
+      if (!eaten.some(({ id, time }) => time > due - AROUND && !isShake(id))) say(id, name, `What’s for ${name.toLowerCase()}? Tap to write it down.`);
     }
     for (const { id, name, words, items, open, done } of menu) {
       if (done) continue;
