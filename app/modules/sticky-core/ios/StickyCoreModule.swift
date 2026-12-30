@@ -109,22 +109,7 @@ public class StickyCoreModule: Module {
     Function("bundled") { (name: String) -> String? in Clip.bundled(name)?.absoluteString }
     Function("clipOpen") { (name: String, loops: Bool) throws -> Int in try Clip.open(name, loops: loops) }
     Function("clipTake") { (id: Int, most: Int) -> [Double] in Clip.at(id)?.take(most) ?? [] }
-    Function("clipNext") { (id: Int) -> Double in Clip.at(id)?.next() ?? 0 }
     Function("clipClose") { (id: Int) in Clip.close(id) }
-    Function("filmOpen") { (name: String, width: Int, height: Int, perSecond: Int) throws in
-      WrapFilm.current?.cancel()
-      WrapFilm.current = try WrapFilm(name: name, width: width, height: height, perSecond: perSecond)
-    }
-    Function("filmAdd") { (picture: Double, index: Int) throws in try WrapFilm.current?.add(picture, index: index) }
-    AsyncFunction("filmDone") { () async throws -> String in
-      guard let film = WrapFilm.current else { throw wrapProblem("There is no video.") }
-      WrapFilm.current = nil
-      return try await film.finish()
-    }
-    Function("filmStop") {
-      WrapFilm.current?.cancel()
-      WrapFilm.current = nil
-    }
     AsyncFunction("stepsCounted") { (from: Double, to: Double) async throws -> [String: Any] in
       try await Steps.counted(from: from, to: to)
     }

@@ -218,7 +218,9 @@ async fn cook() -> (String, Arc<Mutex<Vec<String>>>) {
         // With a photo the words come first and the photo after them
         if let Some(parts) = request["input"].as_array() {
             let (model, note) = (request["model"].as_str().unwrap(), parts[0]["text"].as_str().unwrap().rsplit("Note: ").next().unwrap().to_string());
-            heard.lock().unwrap().push(format!("{model} sees {} {}: {note}", parts[1]["mime_type"].as_str().unwrap(), parts[1]["data"].as_str().unwrap()));
+            let seen: Vec<_> = parts[1..].iter().map(|part| part["data"].as_str().unwrap()).collect();
+            assert_eq!(parts[0]["text"].as_str().unwrap().contains("one and the same meal"), seen.len() > 1);
+            heard.lock().unwrap().push(format!("{model} sees {} {}: {note}", parts[1]["mime_type"].as_str().unwrap(), seen.join(" ")));
             if note == "blurred" {
                 return Err(StatusCode::SERVICE_UNAVAILABLE);
             }
@@ -317,6 +319,18 @@ async fn a_meal_is_worked_out_once_and_three_times_a_day() {
 }
 
 #[tokio::test]
+async fn three_photos_of_a_meal_are_one_question() {
+    let (address, asked) = cook().await;
+    let app = App { kitchen: Arc::new(kitchen(&address, 500)), admin: Some(1), ..app() };
+    let one = sign_in(&app, "one@example.com").await;
+    let meal = json!({ "photos": ["/9j/AAAA", "/9j/BBBB", "/9j/CCCC"], "text": "lunch" });
+    let (status, dal) = call(&app, "POST", "/v1/food", &one, meal.clone()).await;
+    assert_eq!((status, &dal["left"], &dal["photos_left"]), (200, &json!(2), &json!(0)));
+    assert_eq!(*asked.lock().unwrap(), ["slow sees image/jpeg /9j/AAAA /9j/BBBB /9j/CCCC: lunch"]);
+    assert_eq!(call(&app, "POST", "/v1/food", &one, meal).await.1["known"], json!(true));
+}
+
+#[tokio::test]
 async fn a_photo_of_a_meal_is_passed_on_and_not_kept() {
     let (address, asked) = cook().await;
     let app = App { kitchen: Arc::new(kitchen(&address, 500)), admin: Some(1), ..app() };
@@ -335,6 +349,8 @@ async fn a_photo_of_a_meal_is_passed_on_and_not_kept() {
     assert_eq!((status, answer.to_string().contains("last photo")), (429, true));
     let (_, words) = show(json!({ "text": "tea" })).await;
     assert_eq!((&words["left"], &words["photos_left"], words.get("name")), (&json!(1), &json!(0), None), "words still work");
+    let four = json!({ "photos": ["/9j/A", "/9j/B", "/9j/C", "/9j/D"] });
+    assert!(show(four).await.1.to_string().contains("Not more than 3 photos"));
     let kept: String = app.db().query_row("SELECT group_concat(mark || meal) FROM food_known", [], |row| row.get(0)).unwrap();
     assert!(!kept.contains("BBBB") && kept.contains("Dal with rice"));
     let (_, credits) = call(&app, "GET", "/v1/credits", &one, json!({})).await;

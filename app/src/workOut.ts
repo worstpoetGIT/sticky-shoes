@@ -32,8 +32,9 @@ export function useMayAsk(signedIn = true) {
   return useSyncExternalStore(subscribe, () => noted(OPEN) === 'yes');
 }
 
-export async function workOut(text: string, photo?: string): Promise<WorkedOut> {
-  const answer = await askServer<WorkedOut>('/food', photo ? { text, photo } : { text }).finally(() => void lookAtCredits());
+/** Several photos are of the same meal, and one question */
+export async function workOut(text: string, photos: string[] = []): Promise<WorkedOut> {
+  const answer = await askServer<WorkedOut>('/food', photos.length > 1 ? { text, photos } : photos.length ? { text, photo: photos[0] } : { text }).finally(() => void lookAtCredits());
   if (!(answer.likely > 0)) throw new Error('Google sees no food in that.');
   return answer;
 }

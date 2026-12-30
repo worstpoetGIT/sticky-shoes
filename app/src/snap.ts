@@ -1,4 +1,4 @@
-// A photo of a meal, for the one question to Google. It is made small, without the place and time it was taken, and nobody keeps it: neither
+// Photos of a meal, up to three for the one question to Google. They are made small, without the place and time they were taken, and nobody keeps them: neither
 // this phone nor our server.
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,9 +11,15 @@ export type Snap = { data: string; address: string };
 /** Google looks at no more than this, on the longer side */
 const LONGEST = 1024;
 
-/** Where the chosen photo is. Null: changed their mind */
-async function choose(from: 'camera' | 'photos' | 'files'): Promise<string | null> {
-  if (from === 'files') return (await File.pickFileAsync({ mimeTypes: 'image/*' })).result?.uri ?? null;
+/** Of one meal, also on our server */
+export const MOST_PHOTOS = 3;
+
+/** Where the chosen photos are. None: changed their mind */
+async function choose(from: 'camera' | 'photos' | 'files', most: number): Promise<string[]> {
+  if (from === 'files') {
+    const uri = (await File.pickFileAsync({ mimeTypes: 'image/*' })).result?.uri;
+    return uri ? [uri] : [];
+  }
   if (from === 'camera') {
     const { granted, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
     if (!granted) {
@@ -22,13 +28,17 @@ async function choose(from: 'camera' | 'photos' | 'files'): Promise<string | nul
     }
   }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
-  const { assets } = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options));
-  return assets?.[0]?.uri ?? null;
+  const several = { ...options, allowsMultipleSelection: most > 1, selectionLimit: most, orderedSelection: true };
+  const { assets } = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(several));
+  return (assets ?? []).slice(0, most).map(({ uri }) => uri);
 }
 
-export async function snap(from: 'camera' | 'photos' | 'files'): Promise<Snap | null> {
-  const address = await choose(from);
-  if (!address) return null;
-  const data = await smaller(address, LONGEST);
-  return { data, address: `data:image/jpeg;base64,${data}` };
+export async function snap(from: 'camera' | 'photos' | 'files', most = 1): Promise<Snap[]> {
+  const all: Snap[] = [];
+  // One after the other: large ones side by side would need a lot of memory
+  for (const address of await choose(from, most)) {
+    const data = await smaller(address, LONGEST);
+    all.push({ data, address: `data:image/jpeg;base64,${data}` });
+  }
+  return all;
 }

@@ -195,17 +195,12 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   wakeIn(watch: string, seconds: number): Promise<void>;
   cancelWake(): Promise<void>;
   refreshIn(seconds: number): Promise<void>;
-  /** The figures of the wrap and its video, see Clips.swift. Only on the iPhone so far. */
+  /** The figures of the wrap, see Clips.swift. Only on the iPhone so far. */
   bundled?(name: string): string | null;
   clipOpen(name: string, loops: boolean): number;
   /** Addresses of pictures for Skia.Image.MakeImageFromNativeBuffer. Whoever takes one gives it back with Skia.NativeBuffer.Release. */
   clipTake(id: number, most: number): number[];
-  clipNext(id: number): number;
   clipClose(id: number): void;
-  filmOpen(name: string, width: number, height: number, perSecond: number): void;
-  filmAdd(picture: number, index: number): void;
-  filmDone(): Promise<string>;
-  filmStop(): void;
   stepsCounted(from: number, to: number): Promise<{ steps: number; metres: number; minutes: Walked[] }>;
   liveStart(name: string, symbol: string, card: Card): Promise<void>;
   liveUpdate(card: Card): Promise<void>;

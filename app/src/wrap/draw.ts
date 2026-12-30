@@ -1,5 +1,5 @@
 // The slides of the wrap, drawn anew for every picture: words, numbers, ground, stamps and rings by themselves, and into them the figures of
-// the clips. One function for the screen, for the shared video and for the tests, which run without a phone. On a paper 360 wide.
+// the clips. One function for the screen, for the picture that is shared and for the tests, which run without a phone. On a paper 360 wide.
 import type { SkCanvas, SkFont, SkImage, Skia as Api, SkPaint, SkRuntimeEffect, SkTypeface } from '@shopify/react-native-skia';
 import { LINES } from '../signed.ts';
 import type { Told } from './facts';
@@ -8,8 +8,8 @@ import { clamp, type Figure, inOut, LAPS, lapsAt, lerp, out, ownTime, pace, PUSH
 type Skia = typeof Api;
 export type Faces = { peace: SkTypeface; sans: SkTypeface; thin: SkTypeface };
 export type Tools = { skia: Skia; faces: Faces; cut: SkRuntimeEffect; icon: SkImage | null };
-/** A picture out of a clip: on its left the colours, on its right the shape */
-export type Cut = { image: SkImage; width: number; height: number };
+/** A picture out of a clip: on its left the colours, on its right the shape. `still`: a whole painting without ground, as large as it was painted. */
+export type Cut = { image: SkImage; width: number; height: number; still?: boolean };
 
 /** Where a figure is in its original picture, `of` how wide that is. The same numbers as when the clips were made. */
 const BOX: Record<Figure, { of: number; x: number; y: number; w: number; h: number }> = {
@@ -205,6 +205,12 @@ export function drawWrap(tools: Tools, canvas: SkCanvas, told: Told[], index: nu
   /** `w`: how wide its whole original picture is here */
   const figure = (name: Figure, picture: Cut | null, x: number, y: number, w: number) => {
     if (!picture) return;
+    if (picture.still) {
+      const paint = skia.Paint();
+      paint.setAlphaf(there);
+      canvas.drawImageRectCubic(picture.image, { x: 0, y: 0, width: picture.width, height: picture.height }, { x, y, width: w, height: (w * picture.height) / picture.width }, 1 / 3, 1 / 3, paint);
+      return;
+    }
     const box = BOX[name];
     const size = w / box.of;
     const half = picture.width / 2;

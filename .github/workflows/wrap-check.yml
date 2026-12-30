@@ -1,4 +1,4 @@
-# Plays the wrap once in an iPhone simulator, with invented numbers, and makes its video there. To look at both before anybody installs them.
+# Plays the wrap once in an iPhone simulator, with invented numbers, and makes the picture of its last slide. To look at both before anybody installs them.
 name: Wrap check
 
 on:
@@ -71,7 +71,7 @@ jobs:
           cp "$DATA"/Documents/wrap-check.* out/ || true
           xcrun simctl spawn "$ID" log show --last 12m --style compact --predicate 'process == "StickyShoes" AND messageType >= 16' > out/log.txt || true
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i sticky && cp ~/Library/Logs/DiagnosticReports/*ticky* out/ || true
-          grep -q "^filmed" out/wrap-check.txt
+          grep -q "^pictured" out/wrap-check.txt
 
       - uses: actions/upload-artifact@v7
         if: always()

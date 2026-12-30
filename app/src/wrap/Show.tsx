@@ -1,4 +1,4 @@
-import { Canvas, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
+import { Canvas, Picture, Skia, type SkCanvas, type SkPicture } from '@shopify/react-native-skia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFrameCallback, useSharedValue, type FrameInfo } from 'react-native-reanimated';
@@ -10,7 +10,7 @@ import type { Told } from './facts';
 import { pictureAt, PUSH, RATE, secondsOf } from './time';
 
 /** So many pictures wait on the side of the screen, and as many are fetched at once */
-const READY = 8;
+const READY = 6;
 /** Pictures that the screen may still need for a moment after the next one is there */
 const KEEP = 3;
 
@@ -80,6 +80,29 @@ function hold(held: boolean) {
   if (stage) stage.held = held;
 }
 
+/** Where the bars are, below the camera of the phone */
+export const barsAt = (top: number) => Math.max(top, 10) + 2;
+const BAR = { high: 3, apart: 4, edge: 12 };
+/** One bar for every slide: those before are full, and the one of now fills up while it runs */
+function drawBars(canvas: SkCanvas, count: number, index: number, part: number, width: number, y: number) {
+  'worklet';
+  const long = (width - 2 * BAR.edge - (count - 1) * BAR.apart) / count;
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  for (let bar = 0; bar < count; bar++) {
+    const x = BAR.edge + bar * (long + BAR.apart);
+    const whole = { rect: { x, y, width: long, height: BAR.high }, rx: BAR.high / 2, ry: BAR.high / 2 };
+    paint.setColor(Float32Array.of(1, 1, 1, bar < index ? 1 : 0.32));
+    canvas.drawRRect(whole, paint);
+    if (bar !== index) continue;
+    canvas.save();
+    canvas.clipRect({ x, y, width: long * Math.min(1, part), height: BAR.high }, 1, true);
+    paint.setColor(Float32Array.of(1, 1, 1, 1));
+    canvas.drawRRect(whole, paint);
+    canvas.restore();
+  }
+}
+
 export type Playing = { index: number; go: (by: number) => void; hold: (held: boolean) => void; over: boolean };
 
 /**
@@ -88,7 +111,7 @@ export type Playing = { index: number; go: (by: number) => void; hold: (held: bo
  */
 export function Show({ tools, told, children }: { tools: Tools; told: Told[]; children: (playing: Playing) => React.ReactNode }) {
   const { width, height } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const paper = useMemo(() => paperOf(width, height, bottom), [width, height, bottom]);
   const picture = useSharedValue<SkPicture>(useMemo(nothing, []));
   const [index, setIndex] = useState(0);
@@ -195,9 +218,12 @@ export function Show({ tools, told, children }: { tools: Tools; told: Told[]; ch
 
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording({ x: 0, y: 0, width, height });
+    canvas.save();
     canvas.scale(paper.scale, paper.scale);
     canvas.translate((width / paper.scale - 360) / 2, 0);
     drawWrap(tools, canvas, told, stage.index, t, stage.now, stage.before, paper, stage.alone);
+    canvas.restore();
+    drawBars(canvas, told.length, stage.index, t / secondsOf(slide), width, barsAt(top));
     const drawn = recorder.finishRecordingAsPicture();
     old.push(picture.value);
     picture.value = drawn;
@@ -207,7 +233,7 @@ export function Show({ tools, told, children }: { tools: Tools; told: Told[]; ch
       stage.over = true;
       scheduleOnRN(ended, stage.run);
     }
-  }, [tools, told, paper, width, height]);
+  }, [tools, told, paper, width, height, top]);
   useFrameCallback(draw);
 
   return (

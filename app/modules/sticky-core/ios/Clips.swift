@@ -6,7 +6,7 @@ import ExpoModulesCore
 final class Clip {
   private static var open: [Int: Clip] = [:]
   private static var count = 0
-  private static let ahead = 10
+  private static let ahead = 6
 
   static func open(_ name: String, loops: Bool) throws -> Int {
     guard let address = bundled("wrap-\(name).mp4") else { throw wrapProblem("The picture of \(name) is missing.") }
@@ -49,7 +49,8 @@ final class Clip {
     let asset = AVURLAsset(url: address)
     guard let track = asset.tracks(withMediaType: .video).first, let reader = try? AVAssetReader(asset: asset) else { return false }
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+      // As they are in the file: less than half the memory of finished colours, which the graphics chip makes of them
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
       kCVPixelBufferMetalCompatibilityKey as String: true,
       kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
     ])
@@ -85,17 +86,6 @@ final class Clip {
     return some
   }
 
-  /// The next one, and waits for it. 0 when there is none any more.
-  func next() -> Double {
-    changed.lock()
-    defer { changed.unlock() }
-    while ready.isEmpty && !over && !closed { if !changed.wait(until: Date(timeIntervalSinceNow: 5)) { break } }
-    guard !ready.isEmpty else { return 0 }
-    let one = address(ready.removeFirst())
-    changed.broadcast()
-    return one
-  }
-
   /// Addresses are far below the largest whole number that JavaScript can count to
   private func address(_ picture: CVPixelBuffer) -> Double { Double(UInt(bitPattern: Unmanaged.passRetained(picture).toOpaque())) }
 
@@ -106,63 +96,6 @@ final class Clip {
     changed.broadcast()
     changed.unlock()
   }
-}
-
-/// The wrap as a video to share: picture by picture, each at exactly its time, however long the phone needs for it
-final class WrapFilm {
-  static var current: WrapFilm?
-
-  private let writer: AVAssetWriter
-  private let input: AVAssetWriterInput
-  private let frames: AVAssetWriterInputPixelBufferAdaptor
-  private let perSecond: Int32
-
-  init(name: String, width: Int, height: Int, perSecond: Int) throws {
-    let address = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).mp4")
-    try? FileManager.default.removeItem(at: address)
-    self.perSecond = Int32(perSecond)
-    writer = try AVAssetWriter(outputURL: address, fileType: .mp4)
-    writer.shouldOptimizeForNetworkUse = true
-    input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-      AVVideoCodecKey: AVVideoCodecType.h264,
-      AVVideoWidthKey: width,
-      AVVideoHeightKey: height,
-      AVVideoColorPropertiesKey: [
-        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
-      ],
-      AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 8_000_000, AVVideoExpectedSourceFrameRateKey: perSecond],
-    ])
-    input.expectsMediaDataInRealTime = false
-    frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
-    guard writer.canAdd(input) else { throw wrapProblem("The video could not be made.") }
-    writer.add(input)
-    guard writer.startWriting() else { throw wrapProblem(writer.error?.localizedDescription ?? "The video could not be made.") }
-    writer.startSession(atSourceTime: .zero)
-  }
-
-  func add(_ address: Double, index: Int) throws {
-    guard let raw = UnsafeRawPointer(bitPattern: UInt(address)) else { throw wrapProblem("A picture is missing.") }
-    let picture = Unmanaged<CVPixelBuffer>.fromOpaque(raw).takeUnretainedValue()
-    var waited = 0
-    while !input.isReadyForMoreMediaData && writer.status == .writing && waited < 2500 {
-      Thread.sleep(forTimeInterval: 0.002)
-      waited += 1
-    }
-    guard input.isReadyForMoreMediaData, frames.append(picture, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: perSecond)) else {
-      throw wrapProblem(writer.error?.localizedDescription ?? "The video was stopped. Keep the app open until it is ready.")
-    }
-  }
-
-  func finish() async throws -> String {
-    input.markAsFinished()
-    await writer.finishWriting()
-    guard writer.status == .completed else { throw wrapProblem(writer.error?.localizedDescription ?? "The video could not be made.") }
-    return writer.outputURL.absoluteString
-  }
-
-  func cancel() { writer.cancelWriting() }
 }
 
 func wrapProblem(_ said: String) -> NSError { NSError(domain: "Wrap", code: 1, userInfo: [NSLocalizedDescriptionKey: said]) }

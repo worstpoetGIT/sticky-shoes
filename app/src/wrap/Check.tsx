@@ -1,11 +1,11 @@
-// Only for the simulator, see .github/workflows/wrap-check.yml: the wrap with invented numbers, once on the screen and once as a video.
+// Only for the simulator, see .github/workflows/wrap-check.yml: the wrap with invented numbers, and the picture of its last slide.
 import { File, Paths } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import type { Tools } from './draw';
 import type { Told } from './facts';
-import { filmWrap } from './film';
+import { lastSlide } from './last';
 import { Show } from './Show';
 import { toolsOf } from './tools';
 
@@ -28,7 +28,7 @@ const say = (line: string) => {
 
 export function Check() {
   const [tools, setTools] = useState<Tools | null>(null);
-  const filmed = useRef(false);
+  const done = useRef(false);
   const late = useSharedValue({ all: 0, long: 0 });
   useFrameCallback(({ timeSincePreviousFrame }) => {
     'worklet';
@@ -36,21 +36,20 @@ export function Check() {
     late.value = { all: all + 1, long: long + ((timeSincePreviousFrame ?? 0) > 34 ? 1 : 0) };
   });
   useEffect(() => void toolsOf().then((made) => { say('ready'); setTools(made); }, (error) => say(`failed: ${error}`)), []);
-  const film = async () => {
-    if (filmed.current || !tools) return;
-    filmed.current = true;
+  const picture = async () => {
+    if (done.current || !tools) return;
+    done.current = true;
     say(`shown: ${JSON.stringify(late.value)}`);
     const began = Date.now();
     try {
-      const video = await filmWrap(tools, TOLD, 'wrap-check', () => {}, () => false);
-      new File(video!).copy(new File(Paths.document, 'wrap-check.mp4'));
-      say(`filmed in ${Math.round((Date.now() - began) / 1000)} s`);
+      new File(await lastSlide(tools, TOLD, 'wrap-check')).copy(new File(Paths.document, 'wrap-check.png'));
+      say(`pictured in ${Date.now() - began} ms`);
     } catch (error) {
       say(`failed: ${error}`);
     }
     say('done');
   };
-  return <View style={styles.all}>{tools && <Show tools={tools} told={TOLD}>{({ over }) => <Then when={over} what={film} />}</Show>}</View>;
+  return <View style={styles.all}>{tools && <Show tools={tools} told={TOLD}>{({ over }) => <Then when={over} what={picture} />}</Show>}</View>;
 }
 
 function Then({ when, what }: { when: boolean; what: () => void }) {

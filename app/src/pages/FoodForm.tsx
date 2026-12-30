@@ -4,7 +4,7 @@ import { inside, type Dish, type Eaten } from '../foods';
 import { feel } from '../haptics';
 import { Icon, PlateIcon } from '../icons';
 import { inWords, mealOf, needsNobody, partsOf, type Part } from '../sentence';
-import { snap, type Snap } from '../snap';
+import { MOST_PHOTOS, snap, type Snap } from '../snap';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Field, Grid, Label, Note, Section, Status, Tile, Touch } from '../ui';
@@ -37,7 +37,9 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
   const [weighed, setWeighed] = useState('');
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState('');
-  const [photo, setPhoto] = useState<Snap>();
+  const [photos, setPhotos] = useState<Snap[]>([]);
+  const photo = photos.length > 0;
+  const room = MOST_PHOTOS - photos.length;
   /** Google did not help with these words: then the numbers of this phone count */
   const [alone, setAlone] = useState(false);
   const latest = useRef(text);
@@ -72,12 +74,12 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
     setWeighed(typed);
     take(answer, answer.grams > 0 && Number(typed) > 0 ? Number(typed) / answer.grams : 1);
   };
-  const askGoogle = async (shot = photo) => {
+  const askGoogle = async () => {
     Keyboard.dismiss();
     setBusy(true);
     setWhy('');
     try {
-      const answer = await workOut(text.trim(), shot?.data);
+      const answer = await workOut(text.trim(), photos.map(({ data }) => data));
       // Something else was typed in the meantime
       if (latest.current === text) {
         setTold(answer);
@@ -97,27 +99,29 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
   const show = async (from: 'camera' | 'photos' | 'files') => {
     Keyboard.dismiss();
     try {
-      const shot = await snap(from);
-      if (!shot) return;
-      setPhoto(shot);
+      const shots = await snap(from, room);
+      if (!shots.length) return;
+      // Asked only when all of them are there: every question counts
+      setPhotos([...photos, ...shots].slice(0, MOST_PHOTOS));
       setTold(undefined);
       setReading(false);
       setOwn({});
-      await askGoogle(shot);
+      setWhy('');
     } catch (error) {
       feel.failed();
       setWhy(error instanceof Error ? error.message : String(error));
     }
   };
-  const forget = () => {
-    setPhoto(undefined);
+  const forget = (one: Snap) => {
+    const left = photos.filter((other) => other !== one);
+    setPhotos(left);
     setTold(undefined);
     setOwn({});
     setWhy('');
-    setReading(true);
+    if (!left.length) setReading(true);
   };
   /** Google knows better than the table of this phone. Not for "2 eggs", and not when the numbers were typed. */
-  const better = mayAsk && !told && !alone && !photo && own.calories === undefined && text.trim().length > 1 && !needsNobody(text, parts);
+  const better = mayAsk && !told && !alone && own.calories === undefined && (photo || (text.trim().length > 1 && !needsNobody(text, parts)));
   const save = () => {
     if (better) return void askGoogle();
     const words = (photo && told?.name) || text.trim().replace(/\s+/g, ' ');
@@ -129,7 +133,7 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
     setAsking(undefined);
     setTold(undefined);
     setWhy('');
-    setPhoto(undefined);
+    setPhotos([]);
     setAlone(false);
     setReading(true);
   };
@@ -150,16 +154,19 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
           multiline
           submitBehavior="blurAndSubmit"
         />
+        {mayAsk && <Text style={styles.dim}>(not more than {MOST_PHOTOS} photos are allowed)</Text>}
         {photo && (
-          <View style={styles.shot}>
-            <Image source={{ uri: photo.address }} style={styles.photo} accessibilityLabel="Your photo of the meal" />
-            <View style={styles.beside}>
-              {told?.name && <Text style={styles.name}>{told.name}</Text>}
-              <Button small title="Remove photo" onPress={forget} style={styles.other} />
-            </View>
+          <View style={styles.shots}>
+            {photos.map((one, index) => (
+              <View key={`${index} ${one.address.length}`} style={styles.shot}>
+                <Image source={{ uri: one.address }} style={styles.photo} accessibilityLabel={`Photo ${index + 1} of the meal`} />
+                <Button small title="Remove" onPress={() => forget(one)} />
+              </View>
+            ))}
           </View>
         )}
-        {mayAsk && !photo && (
+        {photo && told?.name && <Text style={styles.name}>{told.name}</Text>}
+        {mayAsk && room > 0 && (
           <View style={styles.sources}>
             <Touch name="Take a photo of the meal" onPress={() => void show('camera')} disabled={busy} radius={16} style={styles.source}><Icon shape="camera" tint={color.orange} size={24} /><Text style={styles.sourceName}>Photo</Text></Touch>
             <Touch name="Choose a photo of the meal" onPress={() => void show('photos')} disabled={busy} radius={16} style={styles.source}><Icon shape="album" tint={color.orange} size={24} /><Text style={styles.sourceName}>Album</Text></Touch>
@@ -256,9 +263,9 @@ const styles = StyleSheet.create({
   dim: { color: color.dim, fontSize: 13, fontWeight: '400' },
   likely: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unsure: { color: color.orange, fontSize: 13 },
-  shot: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  shots: { flexDirection: 'row', gap: 12 },
+  shot: { gap: 2, alignItems: 'center' },
   photo: { width: 96, height: 96, borderRadius: 14 },
-  beside: { flex: 1, gap: 4 },
   name: { color: color.text, fontSize: 16, fontWeight: '700' },
   sources: { flexDirection: 'row', gap: 6, marginLeft: -8 },
   source: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 7 },

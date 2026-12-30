@@ -97,7 +97,7 @@ workflows:
           xcrun simctl spawn "$ID" log show --last 12m --style compact --predicate 'process == "StickyShoes" AND messageType >= 16' > "$OUT/log.txt" || true
           cp ~/Library/Logs/DiagnosticReports/*ticky* "$OUT/" 2>/dev/null || true
           cat "$OUT/wrap-check.txt"
-          grep -q "^filmed" "$OUT/wrap-check.txt"
+          grep -q "^pictured" "$OUT/wrap-check.txt"
     artifacts:
       - '*.ipa'
       - 'out/*'
