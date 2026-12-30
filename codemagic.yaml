@@ -1,0 +1,103 @@
+# The same as .github/workflows/ios.yml and wrap-check.yml, for when GitHub has no Mac to lend: builds the iPhone app UNSIGNED, then plays
+# the wrap once in a simulator, with invented numbers. No certificates or Apple ID are used here, and nothing is published.
+workflows:
+  iphone:
+    name: iPhone app (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 100
+    environment:
+      xcode: 26.6
+      node: 24
+      cocoapods: default
+    scripts:
+      - name: Rust
+        script: |
+          set -e
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal -t aarch64-apple-ios -t aarch64-apple-ios-sim
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$CM_ENV"
+          mkdir -p "$CM_BUILD_DIR/out"
+          xcodebuild -version
+      - name: Build the Rust core
+        script: |
+          set -e
+          scripts/build-core-ios.sh
+          cd core
+          IPHONEOS_DEPLOYMENT_TARGET=16.4 cargo build --release --locked --target aarch64-apple-ios-sim
+      - name: Generate the Xcode project
+        script: |
+          set -e
+          cd app
+          npm ci
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+      - name: Build
+        script: |
+          set -o pipefail
+          cd app/ios
+          xcodebuild -workspace StickyShoes.xcworkspace -scheme StickyShoes -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$CM_BUILD_DIR/out/build.log" | grep -E "error:|warning: .*StickyCore|\*\* BUILD|^ld:" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" "$CM_BUILD_DIR/out/build.log"
+      - name: Package
+        script: |
+          set -e
+          APP=app/ios/build/Build/Products/Release-iphoneos/StickyShoes.app
+          test -s "$APP/main.jsbundle"
+          test "$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")" = com.stickyshoes.watch
+          find "$APP" -name "opening.m*" | tee /dev/stderr | wc -l | grep -qx "[[:space:]]*2"
+          find "$APP" -name "wrap-*.mp4" | tee /dev/stderr | wc -l | grep -qx "[[:space:]]*7"
+          # What only the simulator needs is not in it
+          if grep -q "wrap-check.txt" "$APP/main.jsbundle"; then echo "The check is in the app"; exit 1; fi
+          xcrun strip -x -S "$APP/StickyShoes"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -9 -qry StickyShoes-unsigned.ipa Payload
+          test -d "$APP/PlugIns/StickyShoesLive.appex"
+          rm -rf Payload/StickyShoes.app/PlugIns
+          zip -9 -qry StickyShoes-no-lock-screen-unsigned.ipa Payload
+          ls -l ./*.ipa
+          shasum -a 256 ./*.ipa
+      - name: Build for the simulator
+        ignore_failure: true
+        script: |
+          set -o pipefail
+          cp core/target/aarch64-apple-ios-sim/release/libstickyshoes_core.a app/modules/sticky-core/ios/
+          # What was translated without the word below must not be used again
+          rm -rf "${TMPDIR:-/tmp}"/metro-* "${TMPDIR:-/tmp}"/haste-map-* app/node_modules/.cache app/.expo
+          cd app/ios
+          export EXPO_PUBLIC_WRAP_CHECK=1
+          xcodebuild -workspace StickyShoes.xcworkspace -scheme StickyShoes -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee "$CM_BUILD_DIR/out/build-sim.log" | grep -E "error:|\*\* BUILD|^ld:" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" "$CM_BUILD_DIR/out/build-sim.log"
+      - name: Play the wrap
+        ignore_failure: true
+        script: |
+          OUT="$CM_BUILD_DIR/out"
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          found = [(r, d) for r, all in json.load(sys.stdin)['devices'].items() if 'iOS-26' in r for d in all if 'iPhone' in d['name'] and 'Pro' in d['name'] and 'Max' not in d['name']]
+          print(sorted(found, key=lambda f: f[0])[-1][1]['udid'])")
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" app/ios/build-sim/Build/Products/Release-iphonesimulator/StickyShoes.app
+          xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/screen.mp4" &
+          FILM=$!
+          sleep 3
+          xcrun simctl launch "$ID" com.stickyshoes.watch
+          DATA=$(xcrun simctl get_app_container "$ID" com.stickyshoes.watch data)
+          for i in $(seq 1 90); do
+            sleep 5
+            grep -qs "^done\|^failed" "$DATA/Documents/wrap-check.txt" && break
+            test $i = 20 && kill -INT $FILM
+          done
+          kill -INT $FILM 2>/dev/null || true
+          sleep 4
+          cp "$DATA"/Documents/wrap-check.* "$OUT/" || true
+          xcrun simctl spawn "$ID" log show --last 12m --style compact --predicate 'process == "StickyShoes" AND messageType >= 16' > "$OUT/log.txt" || true
+          cp ~/Library/Logs/DiagnosticReports/*ticky* "$OUT/" 2>/dev/null || true
+          cat "$OUT/wrap-check.txt"
+          grep -q "^filmed" "$OUT/wrap-check.txt"
+    artifacts:
+      - '*.ipa'
+      - 'out/*'
