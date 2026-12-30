@@ -7,7 +7,7 @@ import { EmailCode } from './EmailCode';
 
 export const SignIn = () => (
   <View style={styles.page}>
-    <Image source={require('../../assets/icon.png')} style={styles.icon} />
+    <Image source={require('../../assets/icon-small.png')} style={styles.icon} />
     <Text style={styles.title}>Sticky Shoes</Text>
     <EmailCode
       note="New here or coming back, it is the same: we send you a code, no password. Your data is kept on the Sticky Shoes server, with a copy on this phone."

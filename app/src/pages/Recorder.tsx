@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { feel } from '../haptics';
 import { NativeFilm, type Filming } from '../native';
 import { keepFile } from '../send';
 import { handOver } from '../share';
-import { Text } from '../Text';
-import { color } from '../theme';
+import { ENDING } from '../signed';
+import { Ending, Signed } from '../Signed';
 import { Button, Note } from '../ui';
 
 /** What is filmed is made for a whole screen, so it is drawn that wide and then made smaller */
@@ -14,7 +14,7 @@ export const DRAWN = { width: 393, height: Math.round((393 * 16) / 9) };
 
 /**
  * Films what is in it into a video of 9:16, and hands that to the phone. `children` gets how often it began: the film starts at the
- * beginning. `first`: so many milliseconds until everything is where it belongs.
+ * beginning, and ends with our icon. `first`: so many milliseconds until everything is where it belongs.
  */
 export function Recorder({ name, seconds, first = 0, note, children }: { name: string; seconds: number; first?: number; note: string; children: (began: number) => ReactNode }) {
   const window = useWindowDimensions();
@@ -22,6 +22,7 @@ export function Recorder({ name, seconds, first = 0, note, children }: { name: s
   const camera = useRef<Filming>(null);
   const [left, setLeft] = useState(0);
   const [again, setAgain] = useState(0);
+  const [ending, setEnding] = useState(false);
 
   // All of it is on the screen, with the button below. As wide as an iPhone, or a little less.
   const width = Math.floor(Math.min(window.width - 32, ((window.height - top - bottom - 230) * 9) / 16));
@@ -35,10 +36,12 @@ export function Recorder({ name, seconds, first = 0, note, children }: { name: s
 
   const share = async (keep = false) => {
     setAgain((count) => count + 1);
-    setLeft(seconds);
+    setLeft(seconds + ENDING);
+    let last: ReturnType<typeof setTimeout> | undefined;
     try {
       await new Promise((go) => setTimeout(go, first));
-      const film = await camera.current!.record(seconds, name);
+      last = setTimeout(() => setEnding(true), seconds * 1000);
+      const film = await camera.current!.record(seconds + ENDING, name);
       setLeft(0);
       feel.done();
       await handOver(film, keep);
@@ -46,6 +49,9 @@ export function Recorder({ name, seconds, first = 0, note, children }: { name: s
       setLeft(0);
       feel.failed();
       Alert.alert('That did not work', error instanceof Error ? error.message : String(error));
+    } finally {
+      clearTimeout(last);
+      setEnding(false);
     }
   };
 
@@ -55,10 +61,8 @@ export function Recorder({ name, seconds, first = 0, note, children }: { name: s
         <NativeFilm ref={camera} style={{ width, height, backgroundColor: '#000000' }}>
           <View style={[DRAWN, styles.drawn, { transform: [{ scale: width / DRAWN.width }] }]}>
             {children(again)}
-            <View style={styles.from}>
-              <Image source={require('../../assets/icon.png')} style={styles.icon} />
-              <Text style={styles.name}>Sticky Shoes</Text>
-            </View>
+            <View style={styles.signed}><Signed size={22} text={9} /></View>
+            {ending && <Ending />}
           </View>
         </NativeFilm>
       </View>
@@ -72,7 +76,6 @@ export function Recorder({ name, seconds, first = 0, note, children }: { name: s
 const styles = StyleSheet.create({
   frame: { alignSelf: 'center', overflow: 'hidden', borderRadius: 18 },
   drawn: { transformOrigin: 'top left' },
-  from: { position: 'absolute', left: 0, right: 0, bottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  icon: { width: 18, height: 18, borderRadius: 4 },
-  name: { color: color.dim, fontSize: 11.5, fontWeight: '600' },
+  /** All the time, below what is filmed. As high as SIGNED_HIGH says. */
+  signed: { position: 'absolute', left: 0, right: 0, bottom: 10 },
 });

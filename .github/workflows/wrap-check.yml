@@ -1,0 +1,82 @@
+# Plays the wrap once in an iPhone simulator, with invented numbers, and makes its video there. To look at both before anybody installs them.
+name: Wrap check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Start the simulator
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          found = [(r, d) for r, all in json.load(sys.stdin)['devices'].items() if 'iOS-26' in r for d in all if 'iPhone' in d['name'] and 'Pro' in d['name'] and 'Max' not in d['name']]
+          print(sorted(found, key=lambda f: f[0])[-1][1]['udid'])")
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+
+      - name: Build the Rust core for the simulator
+        run: |
+          rustup update stable --no-self-update && rustup default stable && rustup target add aarch64-apple-ios-sim
+          cd core
+          IPHONEOS_DEPLOYMENT_TARGET=16.4 cargo build --release --locked --target aarch64-apple-ios-sim
+          cp target/aarch64-apple-ios-sim/release/libstickyshoes_core.a ../app/modules/sticky-core/ios/
+
+      - name: Generate the project
+        working-directory: app
+        run: npm ci && npx expo prebuild --platform ios --no-install && cd ios && pod install
+
+      - name: Build
+        working-directory: app/ios
+        env:
+          EXPO_PUBLIC_WRAP_CHECK: "1"
+        run: |
+          set -o pipefail
+          xcodebuild -workspace StickyShoes.xcworkspace -scheme StickyShoes -configuration Release -destination "id=$ID" \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: .*StickyCore|\*\* BUILD|^ld:" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" "$RUNNER_TEMP/build.log"
+
+      - name: Play
+        run: |
+          xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" app/ios/build/Build/Products/Release-iphonesimulator/StickyShoes.app
+          mkdir out
+          xcrun simctl io "$ID" recordVideo --codec h264 --force out/screen.mp4 &
+          FILM=$!
+          sleep 3
+          xcrun simctl launch "$ID" com.stickyshoes.watch
+          DATA=$(xcrun simctl get_app_container "$ID" com.stickyshoes.watch data)
+          for i in $(seq 1 90); do
+            sleep 5
+            grep -qs "^done\|^failed" "$DATA/Documents/wrap-check.txt" && break
+            test $i = 20 && kill -INT $FILM
+          done
+          kill -INT $FILM 2>/dev/null || true
+          sleep 4
+          cat "$DATA/Documents/wrap-check.txt"
+          cp "$DATA"/Documents/wrap-check.* out/ || true
+          xcrun simctl spawn "$ID" log show --last 12m --style compact --predicate 'process == "StickyShoes" AND messageType >= 16' > out/log.txt || true
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i sticky && cp ~/Library/Logs/DiagnosticReports/*ticky* out/ || true
+          grep -q "^filmed" out/wrap-check.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wrap
+          path: |
+            out/
+            ${{ runner.temp }}/build.log

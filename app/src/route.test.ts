@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { duration, heights, look, shapeOf, tempo, tempoOf, tidy, together, type RoutePoint } from './route.ts';
+import { duration, heights, look, shapeOf, tempo, tempoOf, tidy, together, TURN, turnOf, type RoutePoint } from './route.ts';
 
 /** A square of 1 km, a point every 10 m */
 const square: RoutePoint[] = Array.from({ length: 401 }, (_, index) => {
@@ -54,4 +54,24 @@ test('the pace of several together', () => {
   assert.equal(tempoOf(undefined, all), '5:30 /km');
   assert.equal(tempoOf('speed', [{ km: 20, minutes: 60 }]), '20.0 km/h');
   assert.equal(tempoOf('pace', [{ km: 0, minutes: 30 }]), '');
+});
+
+test('a path up a mountain and back lies across the page, whatever its direction, and a round one stays as it is', () => {
+  const wide = (points: RoutePoint[]) => {
+    const shape = shapeOf(points, 160);
+    const across = look(shape, 300, turnOf(shape), 1).map(({ x }) => x);
+    return (Math.max(...across) - Math.min(...across)) / 300;
+  };
+  for (let degrees = 0; degrees < 180; degrees += 15) {
+    const [north, east] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+    // 3 km up, a little to the side, and down again
+    const hike = Array.from({ length: 200 }, (_, index): RoutePoint => {
+      const along = 0.027 * (index < 100 ? index / 100 : (200 - index) / 100);
+      const aside = 0.0012 * Math.sin(index / 9);
+      return [10 + along * north - aside * east, 20 + along * east + aside * north, 100 + along * 9000, index * 30];
+    });
+    assert.ok(wide(hike) > 0.79, `${degrees} degrees: only ${wide(hike).toFixed(2)} of the page`);
+  }
+  const round = Array.from({ length: 200 }, (_, index): RoutePoint => [10 + 0.01 * Math.sin(index / 31.8), 20 + 0.01 * Math.cos(index / 31.8), 50, index * 10]);
+  assert.equal(turnOf(shapeOf(round, 160)), TURN);
 });

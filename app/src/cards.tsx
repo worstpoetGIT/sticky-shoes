@@ -4,6 +4,7 @@ import { ACTIVITIES, FIRST_EIGHT } from './activities';
 import { watchless, type Data } from './data';
 import type { Shape } from './icons';
 import { wrapNow, yearsOf } from './insights';
+import { canWrap } from './wrap/can';
 import { arranged } from './order';
 import { color } from './theme';
 import { GAP } from './photo';
@@ -55,7 +56,7 @@ function possible(data: Data, list: List, used?: string[]): string[] {
     const plan = planOf(data);
     const year = wrapNow(data.today);
     // The wrap is only there around the new year
-    const not = [...(plan && typeof plan !== 'string' ? [] : ['target']), ...(year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
+    const not = [...(plan && typeof plan !== 'string' ? [] : ['target']), ...(canWrap && year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
     return all.filter((id) => !not.includes(id));
   }
   if (list === 'history') return all;

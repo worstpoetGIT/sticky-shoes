@@ -11,7 +11,7 @@ export type Part = 'Week' | 'Month';
 export type Range = { from: string; to: string };
 
 /** Shorter ones are mostly started by accident */
-const LEAST_MINUTES = 5;
+export const LEAST_MINUTES = 5;
 /** Days that are needed to say something, and to compare */
 const ENOUGH: Record<Part, number> = { Week: 3, Month: 7 };
 /** A smaller change than this is as before */
@@ -119,7 +119,7 @@ export type Insight = {
 
 const workoutsIn = ({ activity }: Data, { from, to }: Range) => activity.filter(({ day, minutes }) => day >= from && day <= to && minutes >= LEAST_MINUTES);
 const liftedIn = ({ lifts }: Data, { from, to }: Range) => volumeOf(lifts.filter(({ day }) => day >= from && day <= to).flatMap(({ sets }) => sets));
-const measured = ({ days }: Data, day: string) => days[day] !== undefined && days[day].steps !== null;
+export const measured = ({ days }: Data, day: string) => days[day] !== undefined && days[day].steps !== null;
 const closed = (data: Data, day: string) => {
   const { goals, calories, exercise, stand } = data.days[day];
   return (calories ?? 0) >= goals.move && (exercise ?? 0) >= goals.exercise && (stand ?? 0) >= goals.stand;

@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { routeOf, useData } from '../data';
 import { cellOf, EDGE, fit } from '../photo';
 import { keepFile } from '../send';
 import { sharePicture } from '../share';
-import { Text } from '../Text';
+import { Signed } from '../Signed';
 import { color } from '../theme';
 import { Button, Choice, Head, InPhoto } from '../ui';
 import { Reel } from './Reel';
@@ -60,10 +60,7 @@ function Picture({ id }: { id?: string }) {
             <InPhoto value={photo}>
               <View onLayout={measured} style={styles.all}>
                 {id ? <Session id={id} open={nothing} close={nothing} /> : <Today open={nothing} />}
-                <View style={styles.from}>
-                  <Image source={require('../../assets/icon.png')} style={styles.icon} />
-                  <Text style={styles.name}>Sticky Shoes</Text>
-                </View>
+                <View style={styles.from}><Signed /></View>
               </View>
             </InPhoto>
           </View>
@@ -79,7 +76,5 @@ const styles = StyleSheet.create({
   frame: { alignSelf: 'center', overflow: 'hidden', borderRadius: 18 },
   sheet: { backgroundColor: color.page, justifyContent: 'center', paddingHorizontal: EDGE },
   all: { gap: 12 },
-  from: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  icon: { width: 22, height: 22, borderRadius: 5 },
-  name: { color: color.dim, fontSize: 13, fontWeight: '600' },
+  from: { paddingTop: 10 },
 });

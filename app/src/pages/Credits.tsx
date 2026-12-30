@@ -44,7 +44,7 @@ export function Credits({ close }: { close: () => void }) {
         ))}
       </Grid>
       {!paying ? (
-        <Button title="I added credits" onPress={() => setPaying(true)} />
+        <Button title="Correct the balance" onPress={() => setPaying(true)} />
       ) : (
         <>
           <Card style={styles.wide}>
@@ -55,7 +55,7 @@ export function Credits({ close }: { close: () => void }) {
         </>
       )}
       {problem !== '' && <Status failed>{problem}</Status>}
-      <Note>Google shows the balance only on its own page and gives it to no app. Our server knows what every answer cost and takes it off. If the two are ever apart, tap "I added credits" and type what Google shows.</Note>
+      <Note>Google shows the balance only on its own page and gives it to no app. Our server knows what every answer cost and takes it off. What was bought with the same key somewhere else it cannot know. After that, and after adding credits, tap "Correct the balance" and type what Google shows.</Note>
     </>
   );
 }

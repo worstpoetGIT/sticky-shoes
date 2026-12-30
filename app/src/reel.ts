@@ -1,5 +1,5 @@
 // The video of a workout: what is on it at which moment. Sums only, so that it can be tested without a phone.
-import { look, type Seen, type Shape } from './route.ts';
+import { look, TURN as USUAL, turnOf, type Seen, type Shape } from './route.ts';
 
 /** In seconds: the whole of it, when the path is complete, and when the numbers begin to come */
 export const REEL = 12;
@@ -13,7 +13,7 @@ const soft = (value: number) => within(value) ** 2 * (3 - 2 * within(value));
 
 /** The path as far as it is drawn at a moment. The last point lies between two of its points, so that it does not jump. */
 export function pathAt(shape: Shape, size: number, seconds: number): Seen[] {
-  const all = look(shape, size, TURN.from + (TURN.to - TURN.from) * soft(seconds / REEL), 1);
+  const all = look(shape, size, turnOf(shape) - USUAL + TURN.from + (TURN.to - TURN.from) * soft(seconds / REEL), 1);
   const far = soft(seconds / DRAWN) * (all.length - 1);
   const whole = Math.floor(far);
   const [last, next] = [all[whole], all[Math.min(all.length - 1, whole + 1)]];

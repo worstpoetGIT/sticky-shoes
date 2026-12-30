@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withDecay,
 import Svg, { Path } from 'react-native-svg';
 import { lettered } from './letters';
 import { log } from './log';
-import { heights, look, shapeOf, type RoutePoint, type Seen } from './route';
+import { heights, look, shapeOf, turnOf, type RoutePoint, type Seen } from './route';
 import { Text } from './Text';
 import { color } from './theme';
 
@@ -48,6 +48,7 @@ function wallOf(points: RoutePoint[]) {
   const find = (z: number) => shape.reduce((best, point, index) => (Math.abs(point.z - z) < Math.abs(shape[best].z - z) ? index : best), 0);
   return {
     shape,
+    first: turnOf(shape),
     // Every corner's place in the gradient: bright at the path, gone at the ground
     shades: shape.flatMap(() => [{ x: 0, y: 0 }, { x: 0, y: 1 }]),
     high: heights(points),
@@ -55,15 +56,13 @@ function wallOf(points: RoutePoint[]) {
     lowest: find(0),
   };
 }
-/** How far it is turned at first, in radians */
-const TURN = 0.45;
 const Shade = () => <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} colors={['rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']} />;
 
 /** The same as a picture that stands still, three pixels for every point, to share it */
 export function RouteStill({ points, size }: { points: RoutePoint[]; size: number }) {
   const [picture, setPicture] = useState<string>();
-  const { shape, shades, high, highest, lowest } = useMemo(() => wallOf(points), [points]);
-  const seen = useMemo(() => look(shape, size, TURN, 1), [shape, size]);
+  const { shape, first, shades, high, highest, lowest } = useMemo(() => wallOf(points), [points]);
+  const seen = useMemo(() => look(shape, size, first, 1), [shape, size]);
   useEffect(() => {
     let there = true;
     const end = seen[seen.length - 1];
@@ -94,7 +93,8 @@ export function RouteStill({ points, size }: { points: RoutePoint[]; size: numbe
 
 /** The path as a wall that is as high as the ground was. Slide sideways to turn it. Drawn by the graphics chip. */
 export function Route({ points, size, upright }: { points: RoutePoint[]; size: number; upright: boolean }) {
-  const turn = useSharedValue(TURN);
+  const { shape, first, shades, high, highest, lowest } = useMemo(() => wallOf(points), [points]);
+  const turn = useSharedValue(first);
   const from = useSharedValue(0);
   const up = useSharedValue(upright ? 1 : 0);
   useEffect(() => {
@@ -118,7 +118,6 @@ export function Route({ points, size, upright }: { points: RoutePoint[]; size: n
     },
   });
 
-  const { shape, shades, high, highest, lowest } = useMemo(() => wallOf(points), [points]);
   const seen = useDerivedValue(() => look(shape, size, turn.value, up.value));
   const wall = useDerivedValue(() => seen.value.flatMap(({ x, top, foot }) => [{ x, y: top }, { x, y: foot }]));
   const line = usePathValue((path) => {

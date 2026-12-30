@@ -61,6 +61,25 @@ export function shapeOf(points: RoutePoint[], most: number): Shape {
   return flat.map(({ x, y }, index) => ({ x: x / far, y: y / far, z: high ? (high[index] - low) / (top - low) : 0 }));
 }
 
+/** How far a path is turned at first, in radians */
+export const TURN = 0.45;
+
+/**
+ * From where a path is seen at first: its long side lies across, so that every path fills the page. A long one, like up a mountain and
+ * down again, was only half as wide from the usual side. One that is as good as widest from there stays.
+ */
+export function turnOf(shape: Shape): number {
+  const wide = (turn: number) => {
+    const across = shape.map(({ x, y }) => x * Math.cos(turn) - y * Math.sin(turn));
+    return Math.max(...across) - Math.min(...across);
+  };
+  if (shape.length < 2) return TURN;
+  // Half a round is all there is, the nearest first
+  const turns = Array.from({ length: 61 }, (_, index) => TURN + (index % 2 ? 1 : -1) * Math.ceil(index / 2) * (Math.PI / 60));
+  const best = turns.reduce((found, turn) => (wide(turn) > wide(found) + 1e-6 ? turn : found), TURN);
+  return wide(TURN) >= 0.95 * wide(best) ? TURN : best;
+}
+
 /** On the screen: `top` is the path, `foot` the ground under it */
 export type Seen = { x: number; top: number; foot: number };
 

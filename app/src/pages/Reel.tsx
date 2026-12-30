@@ -8,6 +8,7 @@ import { volumeOf, type LiftSet } from '../lifts';
 import { HEADING } from '../letters';
 import { numberAt, pathAt, REEL, wallAt } from '../reel';
 import { duration, heights, shapeOf, tempo, type RoutePoint } from '../route';
+import { ENDING, SIGNED_HIGH } from '../signed';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { DRAWN, Recorder } from './Recorder';
@@ -40,7 +41,7 @@ function saidOf(item: Activity, points: RoutePoint[], sets: LiftSet[]): Said[] {
 /** A workout as a video of 9:16: its path draws itself while it turns, and its numbers come one after the other */
 export function Reel({ item, points, sets }: { item: With<Activity>; points: RoutePoint[]; sets: LiftSet[] }) {
   return (
-    <Recorder name={`sticky-shoes-${item.day}`} seconds={REEL} note={`A video of ${REEL} seconds.${points.length > 1 ? ' It shows the shape of your path, but no map and no names of places.' : ''}`}>
+    <Recorder name={`sticky-shoes-${item.day}`} seconds={REEL} note={`A video of ${REEL + ENDING} seconds.${points.length > 1 ? ' It shows the shape of your path, but no map and no names of places.' : ''}`}>
       {(began) => <Moving key={began} item={item} points={points} sets={sets} />}
     </Recorder>
   );
@@ -98,11 +99,11 @@ function Wall({ seen }: { seen: ReturnType<typeof pathAt> }) {
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: color.page, paddingHorizontal: EDGE, paddingTop: 34, paddingBottom: 48, gap: 6 },
+  page: { backgroundColor: color.page, paddingHorizontal: EDGE, paddingTop: 20, paddingBottom: SIGNED_HIGH, gap: 6 },
   middle: { justifyContent: 'center', gap: 34 },
   title: { color: color.text, fontFamily: HEADING, fontSize: 34 },
   date: { color: color.dim, fontSize: 15, fontWeight: '600' },
-  numbers: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   number: { width: '50%', paddingRight: 10 },
   name: { color: color.dim, fontSize: 13, fontWeight: '600' },
   value: { color: color.text, fontSize: 27, fontWeight: '800' },
