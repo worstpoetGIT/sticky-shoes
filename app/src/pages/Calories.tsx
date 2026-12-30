@@ -6,7 +6,7 @@ import { dayStart, moveDay } from '../calc';
 import { sayLogged, tickShake, useData } from '../data';
 import { keeps, type Burned, type Kind } from '../energy';
 import { feel } from '../haptics';
-import { inWords, plateOf, tallyOf, weekOf, type Portion, type Tally } from '../tally';
+import { deficitOf, deficitsOf, inWords, plateOf, tallyOf, weekOf, type DayDeficit, type Portion, type Tally } from '../tally';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Note, Section, Touch } from '../ui';
@@ -116,7 +116,7 @@ export function TodaysCalories() {
           />
         )}
       </Card>
-      {!tally.done && tally.eaten > 0 && <Note>Tap it after your last meal. Then you see what is left over in your body.</Note>}
+      {!tally.done && tally.eaten > 0 && <Note>Tap it after your last meal. Then you see your real deficit of the day.</Note>}
       {forgotten && (
         <Card style={styles.wide}>
           <Text style={styles.name}>Was all your food of yesterday logged?</Text>
@@ -225,6 +225,97 @@ export function Maintenance() {
   );
 }
 
+const JUDGED = { good: color.green, little: color.red, over: color.orange };
+const named = (kcal: number) => (kcal < 0 ? 'surplus' : 'deficit');
+const TALL = 92;
+
+/** One day: up from the line is a deficit, down from it a surplus */
+function DayBar({ one, most, up, chosen, onPress }: { one: DayDeficit; most: number; up: number; chosen: boolean; onPress: () => void }) {
+  const { day, is, kcal, judged } = one;
+  const name = dayStart(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const high = Math.max(3, (Math.abs(kcal) / most) * TALL);
+  return (
+    <Touch
+      name={`${name}. ${is === 'whole' ? `${number(Math.abs(kcal))} kcal ${named(kcal)}` : is === 'today' ? 'not over yet' : is === 'part' ? 'not all food logged' : 'no food logged'}`}
+      radius={12}
+      onPress={onPress}
+      style={styles.day}
+    >
+      <View style={{ height: up + (is === 'whole' && kcal < 0 ? high : 0), width: '100%', alignItems: 'center' }}>
+        {is === 'whole' ? (
+          <>
+            <Text style={[styles.over, { bottom: undefined, top: kcal < 0 ? up - 18 : up - high - 18 }]}>{number(Math.abs(kcal))}</Text>
+            <View style={[styles.column, { top: kcal < 0 ? up : up - high, height: high, backgroundColor: JUDGED[judged!], opacity: chosen ? 1 : 0.75 }]} />
+          </>
+        ) : <Text style={[styles.over, { top: up - 20 }]}>{is === 'today' ? '…' : is === 'part' ? '?' : '–'}</Text>}
+      </View>
+      <View style={{ flex: 1 }} />
+      <Text style={[styles.small, chosen && { color: color.text, fontWeight: '700' }]}>{dayStart(day).toLocaleDateString('en-GB', { weekday: 'short' })}</Text>
+    </Touch>
+  );
+}
+
+/** Burned minus eaten: of today with its sum, of every one of the last seven days, and all of them together */
+export function YourDeficit() {
+  const data = useData();
+  const tally = tallyOf(data);
+  const week = deficitsOf(data);
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!tally || !week) return null;
+  const now = deficitOf(tally);
+  const most = Math.max(500, ...week.days.map(({ kcal }) => Math.abs(kcal)));
+  const up = 20 + Math.max(24, ...week.days.map(({ kcal }) => (Math.max(0, kcal) / most) * TALL));
+  const down = Math.max(0, ...week.days.map(({ kcal }) => (Math.max(0, -kcal) / most) * TALL));
+  const one = week.days.find(({ day }) => day === picked);
+  return (
+    <>
+      <Section big>Your deficit</Section>
+      {now && now.is !== 'done' && (
+        <Card style={styles.wide}>
+          <View accessible>
+            <Text style={[styles.big, { color: now.kcal >= 0 === tally.aim <= 0 ? color.green : color.text }]}>≈ {number(Math.abs(now.kcal))}</Text>
+            <Text style={styles.name}>kcal {named(now.kcal)} today, if you {now.is === 'goal' ? 'eat up to your goal' : 'stop eating now'}</Text>
+          </View>
+          <View style={styles.rows}>
+            <Row name="You burn" value={`≈ ${number(now.burned)}`} tint={color.red} />
+            <Row name={now.is === 'goal' ? 'Your food goal' : 'You ate'} value={`− ${number(now.eaten)}`} tint={color.orange} />
+            <Row strong name={now.kcal < 0 ? 'Surplus' : 'Deficit'} value={`≈ ${number(Math.abs(now.kcal))}`} />
+          </View>
+        </Card>
+      )}
+      <Card style={styles.wide}>
+        <Text style={styles.kind}>Last 7 days</Text>
+        <View style={[styles.days, { height: up + down + 26 }]}>
+          <View style={[styles.line, { top: up }]} />
+          {week.days.map((day) => <DayBar key={day.day} one={day} most={most} up={up} chosen={day.day === picked} onPress={() => setPicked(day.day === picked ? null : day.day)} />)}
+        </View>
+        <View style={styles.signs}>
+          {([[color.green, tally.aim > 0 ? 'as planned' : 'deficit'], [color.orange, 'surplus'], [color.red, 'too little food']] as const)
+            .filter(([tint]) => week.days.some(({ judged }) => judged && JUDGED[judged] === tint))
+            .map(([tint, said]) => <View key={said} style={styles.sign}><View style={[styles.spot, { backgroundColor: tint }]} /><Text style={styles.small}>{said}</Text></View>)}
+        </View>
+        {one && (
+          <View style={styles.picked}>
+            <Text style={styles.name}>{dayStart(one.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+            <Text style={styles.text}>
+              {one.is === 'whole' ? `You ate ${number(one.eaten)} and burned about ${number(one.burned)}: ≈ ${number(Math.abs(one.kcal))} kcal ${named(one.kcal)}.${one.judged === 'little' ? ' That was too little food.' : ''}`
+                : one.is === 'today' ? 'Not over yet. Tap “That was all for today” after your last meal.'
+                : one.is === 'part' ? `${number(one.eaten)} kcal logged. Was that all you ate?`
+                : 'No food logged, so nobody knows.'}
+            </Text>
+            {one.is === 'part' && <Button small title="Yes, that was all" onPress={() => { sayLogged(one.day, true); feel.done(); }} />}
+          </View>
+        )}
+        <Text style={styles.text}>
+          {week.count === 0 ? 'No day is closed yet. Tap one with a “?” if all of its food is logged.'
+            : `${week.count === 1 ? 'One day' : `${week.count} days`} together: ≈ ${number(Math.abs(week.kcal))} kcal ${named(week.kcal)}. ${week.kilos < 0.05 ? 'That changes your weight hardly at all.' : `That is roughly ${week.kilos.toFixed(week.kilos < 0.1 ? 2 : 1)} kg of body fat ${week.kcal < 0 ? 'more' : 'less'}.`}`}
+        </Text>
+      </Card>
+      {week.days.some(({ is }) => is === 'part') && <Note>“?” means that not all food of that day is logged. Such a day has no number, because it would be wrong.</Note>}
+    </>
+  );
+}
+
 /** What decides whether the weight goes the right way */
 export function ThisWeek() {
   const data = useData();
@@ -278,6 +369,15 @@ const styles = StyleSheet.create({
   value: { color: color.text, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   sum: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.off, paddingTop: 12 },
   total: { fontSize: 20 },
+  days: { flexDirection: 'row', gap: 4 },
+  day: { flex: 1, alignItems: 'center' },
+  line: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: color.off },
+  column: { position: 'absolute', width: '62%', borderRadius: 6 },
+  over: { position: 'absolute', color: color.text, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  signs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 },
+  sign: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  spot: { width: 9, height: 9, borderRadius: 5 },
+  picked: { gap: 8, alignItems: 'flex-start' },
   shake: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.card, borderRadius: 22, padding: 16 },
   tick: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: color.off, alignItems: 'center', justifyContent: 'center' },
   ticked: { backgroundColor: color.green, borderColor: color.green },

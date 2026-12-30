@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { lastDays, moveDay } from './calc.ts';
 import type { Data, Settings } from './data';
 import type { Eaten } from './foods.ts';
-import { FIBRE, inWords, plateOf, tallyOf, weekOf } from './tally.ts';
+import { deficitOf, deficitsOf, FIBRE, inWords, plateOf, tallyOf, weekOf } from './tally.ts';
 
 /** A Thursday */
 const TODAY = '2026-07-02';
@@ -29,9 +29,9 @@ test('during the day: what is left, and where the weight would stay', () => {
 });
 
 test('after the last meal: what the day did', () => {
-  assert.deepEqual([say(2300, done).big, say(2300, done).name, say(2300, done).good], ['≈ 230', 'kcal taken from your reserves', true]);
+  assert.deepEqual([say(2300, done).big, say(2300, done).name, say(2300, done).good], ['≈ 230', 'kcal deficit today', true]);
   assert.match(say(2300, done).text, /^You ate 2,300 and burn about 2,530 until midnight\. .*mostly fat/);
-  assert.deepEqual([say(2700, done).big, say(2700, done).name, say(2700, done).good], ['≈ 170', 'kcal left over', null]);
+  assert.deepEqual([say(2700, done).big, say(2700, done).name, say(2700, done).good], ['≈ 170', 'kcal surplus today', null]);
   assert.deepEqual([say(1500, done).good, /too little/.test(say(1500, done).text)], [false, true]);
   assert.equal(say(2500, { ...done, target: { weight: 0 } }).big, 'In balance');
   assert.deepEqual([say(2300, { ...done, target: { weight: 85, months: 6 } }).good, say(2800, { ...done, target: { weight: 85, months: 6 } }).good], [false, true]);
@@ -54,6 +54,27 @@ test('the week counts whole days only', () => {
   // Far under the goal of 2320 on every day
   assert.deepEqual([1900, 2100, 2200].map((kcal) => weekOf(with_([0, kcal, kcal, kcal]))!.room), [420, 220, 0]);
   assert.equal(weekOf(with_([2300, 2300, 2300, 2300], [moveDay(TODAY, -3), TODAY]))!.days, 2);
+});
+
+test('the deficit: burned minus eaten, never a huge one in the morning', () => {
+  const of = (...all: Parameters<typeof data>) => deficitOf(tallyOf(data(...all))!);
+  // Nothing eaten yet, and half of it: both end up at the goal
+  assert.deepEqual([of([]), of(1100)?.kcal], [{ kcal: 210, burned: 2530, eaten: 2320, is: 'goal' }, 210]);
+  assert.deepEqual([of(2400)?.kcal, of(2400)?.is, of(2700)?.kcal], [130, 'now', -170]);
+  assert.deepEqual([of(2300, done)?.kcal, of(2300, done)?.is, of(2300, done, 900)?.kcal], [230, 'done', 430]);
+  assert.equal(of(1100, { target: { weight: 0 } }), null);
+});
+
+test('the deficit of every day, and only of days that are all logged', () => {
+  const all = data([]);
+  const week = (logged: string[] | undefined, ...calories: number[]) => deficitsOf({ ...all, settings: { ...all.settings, logged }, food: calories.flatMap((kcal, back) => (kcal ? [{ id: `${back}`, day: moveDay(TODAY, -back), time: 0, name: 'x', calories: kcal }] : [])) })!;
+  // Today is open, then a good day, too much, too little, nothing, and one that nobody closed
+  const said = week([1, 2, 3].map((back) => moveDay(TODAY, -back)), 900, 2300, 2900, 1500, 0, 800);
+  assert.deepEqual(said.days.map(({ is }) => is), ['none', 'part', 'none', 'whole', 'whole', 'whole', 'today']);
+  assert.deepEqual(said.days.slice(3, 6).map(({ kcal, judged }) => [kcal, judged]), [[1030, 'little'], [-370, 'over'], [230, 'good']]);
+  assert.deepEqual([said.count, said.kcal, said.kilos], [3, 890, 0.12]);
+  assert.deepEqual([week([TODAY], 2300).days[6].is, week([TODAY], 2300).kcal], ['whole', 230]);
+  assert.equal(deficitsOf({ ...all, days: {} }), null);
 });
 
 const meal = (protein: number, fibre: number | undefined, fat: number, carbs: number): Eaten => ({ name: 'Meal', calories: 4 * protein + 9 * fat + 4 * carbs, protein, fat, carbs, ...(fibre !== undefined && { fibre }) });

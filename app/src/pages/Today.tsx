@@ -17,7 +17,7 @@ import { asleepIn } from '../naps';
 import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, InPhoto, Note, ShareButton, Touch } from '../ui';
 import { giveUpListening, measureStress, syncWatch, useWatch } from '../watch';
-import { inWords, tallyOf } from '../tally';
+import { deficitOf, inWords, tallyOf } from '../tally';
 import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
@@ -58,7 +58,7 @@ function SyncChip({ open }: { open: Open }) {
 }
 
 /** What is left to eat, and after the last meal what the day did. The same numbers as in Food. */
-function CaloriesCard({ open }: { open: Open }) {
+export function CaloriesCard({ open }: { open: Open }) {
   const data = useData();
   const tally = tallyOf(data);
   const { calories, protein } = together(data.food.filter((item) => item.day === data.today));
@@ -70,6 +70,7 @@ function CaloriesCard({ open }: { open: Open }) {
     </View>
   );
   const said = tally && inWords(tally);
+  const deficit = tally && deficitOf(tally);
   return (
     <Touch name={said ? `Calories. ${said.big} ${said.name}` : 'Calories'} radius={22} onPress={() => open('food', 'Goals')} style={styles.opens}>
       <CardTitle shape="food" tint={color.orange}>Calories</CardTitle>
@@ -80,6 +81,7 @@ function CaloriesCard({ open }: { open: Open }) {
       <View>
         {said && line('Eaten', number(tally.eaten), color.orange)}
         {tally && line(tally.done ? 'Burned' : 'You burn', `≈${number(tally.done ? tally.burned.all : tally.hold)}`, color.red)}
+        {deficit && deficit.is !== 'done' && line(`${deficit.kcal < 0 ? 'Surplus' : 'Deficit'}${deficit.is === 'goal' ? ' at goal' : ''}`, `≈${number(Math.abs(deficit.kcal))}`, color.green)}
         {protein !== undefined && line('Protein', `${protein}${wanted ? `/${wanted}` : ''} g`, color.blue)}
       </View>
       <Button strong small title="+ Log food" onPress={() => open('food')} />

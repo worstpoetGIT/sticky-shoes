@@ -83,15 +83,51 @@ export function inWords({ done, eaten, goal, hold, burned, aim }: Tally): Said {
   const big = `≈ ${said(Math.abs(apart))}`;
   if (aim === 0 && judged === 'good') return { big: 'In balance', name: 'eaten about as much as burned', text: `${sums} Your weight stays the same.`, good: true };
   if (apart <= 0) {
-    const name = 'kcal taken from your reserves';
+    const name = 'kcal deficit today';
     if (aim < 0) return judged === 'good'
       ? { big, name, text: `${sums} Your body takes the rest from its reserves, mostly fat. ${goal - eaten >= FURTHER ? `You could have eaten ${said(goal - eaten)} more and still lose weight.` : 'That is how you lose weight.'}`, good: true }
       : { big, name, text: `${sums} That was too little: under ${said(burned.rest)} you lose muscle and strength too. Eat more tomorrow.`, good: false };
     return { big, name, text: `${sums} ${aim > 0 ? 'Too little to gain weight. Eat more tomorrow.' : 'A day like this now and then is fine.'}`, good: aim > 0 ? false : null };
   }
-  const name = 'kcal left over';
+  const name = 'kcal surplus today';
   if (aim > 0) return { big, name, text: `${sums} ${judged === 'good' ? 'Your body builds with the rest. That is how you gain weight.' : 'That is more than your body can build with, and turns into fat.'}`, good: judged === 'good' };
   return { big, name, text: `${sums} Your body keeps the rest. One day does not matter: the week counts.`, good: null };
+}
+
+const tens = (value: number) => Math.round(value / 10) * 10;
+
+/**
+ * Burned minus eaten. Above 0 is a deficit, below it a surplus. While somebody still eats: where the day ends up at the food goal, and past
+ * the goal if nothing more is eaten. Never what it would be right now, which is huge every morning and means nothing. Null without a goal.
+ */
+export type Deficit = { kcal: number; burned: number; eaten: number; is: 'done' | 'goal' | 'now' };
+export function deficitOf({ done, eaten, goal, hold, burned }: Tally): Deficit | null {
+  if (done) return { kcal: tens(burned.all - eaten), burned: burned.all, eaten, is: 'done' };
+  if (!goal) return null;
+  const until = Math.max(goal, eaten);
+  return { kcal: tens(hold - until), burned: hold, eaten: until, is: eaten < goal ? 'goal' : 'now' };
+}
+
+/** `part`: something was logged, but nobody said that it was all. Then a number would be wrong, and there is none. */
+export type DayDeficit = { day: string; is: 'whole' | 'part' | 'none' | 'today'; kcal: number; eaten: number; burned: number; judged: Judged | null };
+/** The last seven days with today, the oldest first, and what the whole ones add up to. Null until our app knows what the body burns. */
+export function deficitsOf(data: Data): { days: DayDeficit[]; count: number; kcal: number; kilos: number } | null {
+  const all = keeps(data);
+  if (!all) return null;
+  const { today, days, food, settings } = data;
+  const eaten = eatenBy(food);
+  const whole = wholeDays(data, all.normal.rest);
+  const aim = aimOfPlan(data);
+  const list = lastDays(today, 7).map((day): DayDeficit => {
+    const ate = Math.round(eaten[day] ?? 0);
+    const closed = whole.has(day) || (day === today && !!settings.logged?.includes(day) && days[day]?.calories != null);
+    if (!closed) return { day, is: day === today ? 'today' : ate > 0 ? 'part' : 'none', kcal: 0, eaten: ate, burned: 0, judged: null };
+    const burned = burnedOn(data, kindOf(data, day), days[day].calories!)!;
+    return { day, is: 'whole', kcal: tens(burned.all - ate), eaten: ate, burned: burned.all, judged: judge(ate, burned, aim) };
+  });
+  const known = list.filter((one) => one.is === 'whole');
+  const kcal = known.reduce((sum, one) => sum + one.kcal, 0);
+  return { days: list, count: known.length, kcal, kilos: Math.round((Math.abs(kcal) / KCAL_PER_KG) * 100) / 100 };
 }
 
 /** This week so far, from the days of which all food is known. Null without any. Kcal a day, and kilos a week at this pace. `room`: so much more a day would still be as planned, when it goes too fast. */

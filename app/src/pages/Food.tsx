@@ -14,7 +14,7 @@ import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { MealIdeas, Suggested, Wanted } from './Body';
-import { Maintenance, Plate, ThisWeek, TodaysCalories, Shake } from './Calories';
+import { Maintenance, Plate, ThisWeek, TodaysCalories, Shake, YourDeficit } from './Calories';
 import { EveryDay, Goal, TargetWeight } from './forms';
 import { inside } from './Meal';
 import { Menu, MenuToday } from './Menu';
@@ -39,6 +39,7 @@ function FoodGoals({ open }: { open: Open }) {
   return (
     <>
       <TodaysCalories />
+      <YourDeficit />
       <Maintenance />
       <ThisWeek />
       <Plate />
