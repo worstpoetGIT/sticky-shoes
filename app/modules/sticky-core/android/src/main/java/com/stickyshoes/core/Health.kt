@@ -87,8 +87,8 @@ object Health {
     val zone = ZoneId.systemDefault().rules
     val (start, end) = zone.getOffset(from) to zone.getOffset(to)
     val phone = Device(type = Device.TYPE_PHONE)
-    val counted = Metadata.autoRecorded(entry.id, version, phone)
-    val typed = Metadata.manualEntry(entry.id, version, phone)
+    val counted = Metadata.autoRecorded(clientRecordId = entry.id, clientRecordVersion = version, device = phone)
+    val typed = Metadata.manualEntry(clientRecordId = entry.id, clientRecordVersion = version, device = phone)
     return when (entry.kind) {
       "steps" -> StepsRecord(from, start, to, end, count = entry.value.toLong().coerceIn(1, 1_000_000), metadata = counted)
       "distance" -> DistanceRecord(from, start, to, end, distance = Length.meters(entry.value), metadata = counted)
@@ -99,7 +99,7 @@ object Health {
         from, start, to, end, metadata = typed, name = entry.title, energy = Energy.kilocalories(entry.kcal), protein = entry.protein?.let(Mass::grams),
         totalFat = entry.fat?.let(Mass::grams), totalCarbohydrate = entry.carbs?.let(Mass::grams), dietaryFiber = entry.fibre?.let(Mass::grams),
       )
-      "workout" -> ExerciseSessionRecord(from, start, to, end, metadata = Metadata.activelyRecorded(entry.id, version, phone), exerciseType = sport(entry.type), title = entry.title)
+      "workout" -> ExerciseSessionRecord(from, start, to, end, metadata = Metadata.activelyRecorded(clientRecordId = entry.id, clientRecordVersion = version, device = phone), exerciseType = sport(entry.type), title = entry.title)
       else -> null
     }
   }
