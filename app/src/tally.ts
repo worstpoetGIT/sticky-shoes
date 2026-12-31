@@ -3,9 +3,10 @@ import { eatenBy, KCAL_PER_KG, mean, wholeDays } from './burn.ts';
 import { dayStart, lastDays } from './calc.ts';
 import type { Data } from './data';
 import { burnedOn, keeps, kindOf, type Burned, type Kind } from './energy.ts';
-import { NUTRIENTS, proteinOf, together, type Nutrients } from './foods.ts';
+import { MEALS, mealAt, NUTRIENTS, proteinOf, together, type MealName, type Nutrients } from './foods.ts';
 import { mondayOf } from './learn.ts';
-import { eatGoal, planOf } from './weight.ts';
+import { isIt, SHARE, type Is } from './verdict.ts';
+import { eatGoal, extraToday, planOf } from './weight.ts';
 
 const said = (value: number) => Math.round(value).toLocaleString('en');
 
@@ -60,7 +61,7 @@ export function tallyOf(data: Data): Tally | null {
     done,
     eaten: Math.round(eatenBy(data.food)[data.today] ?? 0),
     goal: eatGoal(data),
-    hold: usual.all,
+    hold: usual.all + extraToday(data),
     burned: done && move != null ? burnedOn(data, kind, move)! : usual,
     aim: aimOfPlan(data),
   };
@@ -165,18 +166,22 @@ export type Portion = {
   text: string;
 };
 
-/** Is it good food? In the order that matters for losing fat and keeping muscle. Calories come before all of them. */
-export function plateOf(data: Data): Portion[] {
+const goalToday = (data: Data) => {
   const tally = tallyOf(data);
-  const goal = tally?.goal || tally?.hold || eatGoal(data);
-  const protein = proteinOf(data.settings);
-  if (!goal || !protein) return [];
-  const items = data.food.filter(({ day }) => day === data.today);
-  const eaten: Nutrients = together(items);
-  const done = !!tally?.done;
+  return tally?.goal || tally?.hold || eatGoal(data);
+};
+const eatenToday = (data: Data) => data.food.filter(({ day }) => day === data.today);
+
+/** What is in the food, in the order that matters for losing fat and keeping muscle. `share`: of a day, for a single meal. */
+export function plateOf(data: Data, items = eatenToday(data), share = 1, done = !!tallyOf(data)?.done): Portion[] {
   const fives = (value: number) => Math.round(value / 5) * 5;
+  const goal = goalToday(data) * share;
+  const protein = share === 1 ? proteinOf(data.settings) : fives(proteinOf(data.settings) * share);
+  const fibre = Math.round(FIBRE * share);
+  if (!goal || !protein) return [];
+  const eaten: Nutrients = together(items);
   const [least, most] = [fives((goal * FAT.least) / 9), fives((goal * FAT.most) / 9)];
-  const carbs = Math.max(0, fives((goal - 4 * protein - 9 * ((least + most) / 2) - 2 * FIBRE) / 4));
+  const carbs = Math.max(0, fives((goal - 4 * protein - 9 * ((least + most) / 2) - 2 * fibre) / 4));
   const at = (name: (typeof NUTRIENTS)[number]) => ({ grams: Math.round(eaten[name] ?? 0), more: items.some((item) => item[name] === undefined) });
   const reach = (name: 'Protein' | 'Fibre', key: 'protein' | 'fibre', to: number, tip: string): Portion => {
     const { grams, more } = at(key);
@@ -187,7 +192,7 @@ export function plateOf(data: Data): Portion[] {
   const sugar = at('carbs');
   return [
     reach('Protein', 'protein', protein, 'Eggs, fish, chicken, yogurt, tofu and lentils have a lot.'),
-    reach('Fibre', 'fibre', FIBRE, 'Beans, lentils, oats, vegetables and fruit have a lot.'),
+    reach('Fibre', 'fibre', fibre, 'Beans, lentils, oats, vegetables and fruit have a lot.'),
     {
       name: 'Fat', ...fat, to: most,
       good: fat.grams > most ? false : fat.grams >= least ? true : done ? false : null,
@@ -199,4 +204,28 @@ export function plateOf(data: Data): Portion[] {
       text: sugar.grams > 1.15 * carbs ? 'More than planned. Fine as long as your calories fit' : done ? 'Fine' : `About ${Math.max(0, carbs - sugar.grams)} g left for energy`,
     },
   ];
+}
+
+export type Meal = { name: MealName; kcal: number; aim: number; is: Is; portions: Portion[] };
+/** What came before moves a meal, but a big breakfast is no reason to starve at noon */
+const ROOM = { least: 0.6, most: 1.4 };
+/**
+ * Is it good food? Every meal of today for itself, by what the body burns, what it weighs and what was eaten before: what is left of the day
+ * is shared by the meals that are left. Nothing in it: not eaten yet, or not written down. `times`: when the meals are.
+ */
+export function mealsToday(data: Data, times: Record<MealName, number>): (Meal | { name: MealName; aim: number })[] {
+  const goal = goalToday(data);
+  if (!goal) return [];
+  let left = goal;
+  let shares = 1;
+  return MEALS.map((name) => {
+    const items = eatenToday(data).filter(({ time }) => mealAt(new Date(time).getHours() * 60 + new Date(time).getMinutes(), times) === name);
+    const share = Math.min(ROOM.most * SHARE[name], Math.max(ROOM.least * SHARE[name], ((left / goal) * SHARE[name]) / shares));
+    const aim = Math.round((goal * share) / 10) * 10;
+    const kcal = Math.round(together(items).calories);
+    left -= kcal;
+    shares -= SHARE[name];
+    if (!items.length) return { name, aim };
+    return { name, kcal, aim, is: isIt(kcal, aim), portions: plateOf(data, items, share, true) };
+  });
 }

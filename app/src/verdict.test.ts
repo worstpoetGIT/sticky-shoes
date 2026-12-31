@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { lastDays } from './calc.ts';
+import { MEALS } from './foods.ts';
+import { isIt, SHARE, verdictOf } from './verdict.ts';
+
+test('too little, right and too much of a meal', () => {
+  assert.deepEqual([300, 449, 450, 600, 690, 691].map((kcal) => isIt(kcal, 600)), ['little', 'little', 'good', 'good', 'good', 'much']);
+  assert.equal(MEALS.reduce((sum, meal) => sum + SHARE[meal] * 100, 0), 100);
+});
+
+test('the words change from meal to meal, and stay the same for one', () => {
+  for (const is of ['little', 'good', 'much'] as const) {
+    const say = (day: string, meal: (typeof MEALS)[number]) => verdictOf({ is, meal, day, losing: true, brutal: true });
+    const all = lastDays('2031-05-08', 9).flatMap((day) => MEALS.map((meal) => say(day, meal)));
+    all.slice(1).forEach((line, at) => assert.notEqual(line, all[at]));
+    assert.equal(say('2031-05-08', 'lunch'), say('2031-05-08', 'lunch'));
+  }
+});
+
+test('the brutal words are only for whoever asked for them, and only when they want to lose weight', () => {
+  const body = /belly|fat|wedding|married|belt|feet|waist/;
+  const days = lastDays('2031-05-08', 30);
+  const said = (losing: boolean, brutal: boolean) => days.flatMap((day) => MEALS.map((meal) => verdictOf({ is: 'much', meal, day, losing, brutal })));
+  assert.ok(said(true, true).some((line) => body.test(line)));
+  for (const [losing, brutal] of [[true, false], [false, true], [false, false]]) assert.ok(said(losing, brutal).every((line) => !body.test(line)));
+});

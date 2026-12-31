@@ -2,7 +2,7 @@
 // are there all the same. See coach.ts for what goes there.
 import { useEffect, useSyncExternalStore } from 'react';
 import { adviceFor, hasWish, questionOf, reasonFor, type Ideas } from './coach';
-import { lookAtCredits } from './credits';
+import { asked } from './credits';
 import { getData, saveSettings, useData } from './data';
 import { log } from './log';
 import { askServer } from './server';
@@ -48,7 +48,7 @@ export async function askIdeas() {
     set({ failed: true });
   }
   set({ busy: false });
-  void lookAtCredits();
+  asked();
 }
 
 /** Once for every change: what failed is only asked again by hand, or when the app starts anew */

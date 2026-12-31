@@ -4,7 +4,6 @@ import { remove, saveFood, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
 import { mealAt, proteinOf, together } from '../foods';
 import { mealTimes } from '../reminders';
-import { plateOf } from '../tally';
 import { useMinute } from '../useMinute';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
@@ -57,8 +56,6 @@ function Log({ open }: { open: Open }) {
   const today = data.food.filter((item) => item.day === data.today);
   const { calories, protein, fat, carbs, fibre } = together(today);
   const wanted = proteinOf(data.settings);
-  // Then they stand below with a bar each, and not twice
-  const judged = plateOf(data).length > 0;
 
   const edit = (item: (typeof data.food)[number]) => {
     setSlid(undefined);
@@ -92,10 +89,10 @@ function Log({ open }: { open: Open }) {
           <Section>TODAY</Section>
           <Grid>
             <Fact name="Eaten" tint={color.orange} value={number(calories)} unit="kcal" under={goal > 0 ? `of ${number(goal)}` : ''} />
-            {!judged && protein !== undefined && <Fact name="Protein" tint={wanted && protein >= wanted ? color.green : color.soft} value={number(protein)} unit="g" under={wanted ? `of ${wanted}` : ''} />}
-            {!judged && fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
-            {!judged && carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
-            {!judged && fibre !== undefined && <Fact name="Fibre" value={number(fibre)} unit="g" />}
+            {protein !== undefined && <Fact name="Protein" tint={wanted && protein >= wanted ? color.green : color.soft} value={number(protein)} unit="g" under={wanted ? `of ${wanted}` : ''} />}
+            {fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
+            {carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
+            {fibre !== undefined && <Fact name="Fibre" value={number(fibre)} unit="g" />}
           </Grid>
           <Grid>
             {today.map((item) => (

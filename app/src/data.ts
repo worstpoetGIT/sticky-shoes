@@ -93,6 +93,8 @@ export type Settings = {
   foodPlan?: FoodPlan;
   /** The notifications that are turned on */
   reminders?: Reminders;
+  /** Words about the body too, when a meal was too much. Not there: only for whoever builds the app. */
+  brutal?: boolean;
   water: number;
   sleep: number;
   food: number;

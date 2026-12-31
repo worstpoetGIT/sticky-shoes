@@ -1,26 +1,19 @@
-// What the questions to Google still cost, for whoever pays. The server tells it to nobody else, see server/src/food.rs.
+// What is left of the credits at Google, exactly as its own page says it. Only for whoever pays: the server knows who that is, see
+// server/src/food.rs, and nobody else gets to see any of this.
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { note, noted } from './db';
 import { log } from './log';
 import { askServer, Refused } from './server';
 
-/** Money in millionths of a dollar */
-export type Credits = {
-  paid: number;
-  spent: number;
-  /** The last 30 days */
-  month: number;
-  models: { name: string; asked: number; late: number; cost: number; today: number }[];
-};
-const KEPT = 'credits';
-const SEEN = 'credits_seen';
-let state: Credits | null = JSON.parse(noted(KEPT) || 'null');
-let opener = () => {};
+/** `left`: as Google wrote it, with its own money sign */
+type Credits = { left?: string };
+const KEPT = 'credits_google';
+let state: { mine: Credits | null; open: boolean } = { mine: JSON.parse(noted(KEPT) || 'null'), open: false };
 const listeners = new Set<() => void>();
-const set = (next: Credits | null) => {
-  state = next;
-  note(KEPT, next ? JSON.stringify(next) : '');
+const set = (next: Partial<typeof state>) => {
+  state = { ...state, ...next };
+  if ('mine' in next) note(KEPT, state.mine ? JSON.stringify(state.mine) : '');
   listeners.forEach((tell) => tell());
 };
 const subscribe = (tell: () => void) => {
@@ -29,45 +22,32 @@ const subscribe = (tell: () => void) => {
 };
 export const useCredits = () => useSyncExternalStore(subscribe, () => state);
 
-export async function lookAtCredits() {
+export const openCredits = () => set({ open: true });
+export const closeCredits = () => set({ open: false });
+export const keepCredits = (left: string) => state.mine && set({ mine: { left } });
+
+/** When Google's page is worth another look, in milliseconds */
+let due = 0;
+export const isDue = () => Date.now() >= due;
+/** Whether it worked or not, not again right away */
+export const looked = () => void (due = Date.now() + 15 * 60_000);
+/** A question was asked. Google needs a few minutes to take it off. */
+export const asked = () => void (due = Math.min(due, Date.now() + 4 * 60_000));
+
+async function amIThePayer() {
   try {
-    set(await askServer<Credits>('/credits'));
+    await askServer('/credits');
+    if (!state.mine) set({ mine: {} });
   } catch (error) {
-    if (error instanceof Refused && error.status < 500) return state && set(null);
+    if (error instanceof Refused && error.status < 500) return state.mine && set({ mine: null, open: false });
     log(`Credits: ${error}`);
   }
 }
-export async function tellBalance(dollars: number) {
-  await askServer('/credits', { dollars });
-  note(SEEN, new Date().toISOString());
-  await lookAtCredits();
-}
-
-/** When Google's own page was last read, in words. Null: never. */
-export function seenAtGoogle() {
-  const then = new Date(noted(SEEN) || NaN);
-  if (Number.isNaN(then.getTime())) return null;
-  const time = then.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return `${then.toDateString() === new Date().toDateString() ? 'today' : `on ${then.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`} at ${time}`;
-}
-
-export const dollars = (millionths: number) => `$${(Math.max(0, millionths) / 1e6).toFixed(2)}`;
-export const askedToday = ({ models }: Credits) => models.reduce((sum, { today }) => sum + today, 0);
-/** For the top of every page. No amount before Google itself has told one. */
-export const inShort = ({ paid, spent }: Credits) => (seenAtGoogle() ? dollars(paid - spent) : 'Credits');
-
-export const openCredits = () => opener();
-/** Looks every minute while the app is open. Everyone but the one who pays is asked only once. */
-export function useLiveCredits(signedIn: boolean, open: () => void) {
-  opener = open;
+export function useWhoPays(signedIn: boolean) {
   useEffect(() => {
-    if (!signedIn) return set(null);
-    void lookAtCredits();
-    const timer = setInterval(() => state && AppState.currentState === 'active' && void lookAtCredits(), 60_000);
-    const awake = AppState.addEventListener('change', (now) => now === 'active' && state && void lookAtCredits());
-    return () => {
-      clearInterval(timer);
-      awake.remove();
-    };
+    if (!signedIn) return set({ mine: null, open: false });
+    void amIThePayer();
+    const awake = AppState.addEventListener('change', (now) => now === 'active' && state.mine && void amIThePayer());
+    return () => awake.remove();
   }, [signedIn]);
 }

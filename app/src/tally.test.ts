@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { lastDays, moveDay } from './calc.ts';
 import type { Data, Settings } from './data';
 import type { Eaten } from './foods.ts';
-import { deficitOf, deficitsOf, FIBRE, inWords, plateOf, tallyOf, weekOf } from './tally.ts';
+import { deficitOf, deficitsOf, FIBRE, inWords, mealsToday, plateOf, tallyOf, weekOf } from './tally.ts';
 
 /** A Thursday */
 const TODAY = '2026-07-02';
@@ -98,4 +98,35 @@ test('what is not known is said', () => {
   const some = plate([meal(40, undefined, 20, 60), meal(40, 9, 20, 60)]);
   assert.deepEqual([some.Fibre.grams, some.Fibre.more, some.Protein.more], [9, true, false]);
   assert.deepEqual(plateOf(data([], { profile: { born: 0, height: 0, weight: 0, sex: '' }, target: { weight: 0 } })), []);
+});
+
+test('every meal is looked at for itself', () => {
+  const times = { breakfast: 480, lunch: 780, dinner: 1140 };
+  const all = data([{ ...meal(20, 4, 10, 40) }, { ...meal(60, 12, 30, 105) }, { ...meal(5, 1, 5, 20) }], { protein: 150 });
+  all.food = all.food.map((item, at) => ({ ...item, time: new Date(2026, 6, 2, [8, 13, 14][at], 10).getTime() }));
+  const [breakfast, lunch, dinner] = mealsToday(all, times);
+  // A quarter of 2320 is 580. Of the 1990 that are left, lunch gets 40 parts of 75, and dinner all the rest.
+  assert.deepEqual([breakfast.name, breakfast.aim, 'is' in breakfast && [breakfast.kcal, breakfast.is]], ['breakfast', 580, [330, 'little']]);
+  assert.deepEqual([lunch.aim, 'is' in lunch && [lunch.kcal, lunch.is, lunch.portions[0].grams]], [1060, [1075, 'good', 65]]);
+  assert.deepEqual(dinner, { name: 'dinner', aim: 920 });
+});
+
+test('a big breakfast makes the rest of the day smaller, and never tiny', () => {
+  const times = { breakfast: 480, lunch: 780, dinner: 1140 };
+  const all = data([meal(60, 5, 90, 200)], { protein: 150 });
+  all.food = all.food.map((item) => ({ ...item, time: new Date(2026, 6, 2, 8, 10).getTime() }));
+  const [breakfast, lunch, dinner] = mealsToday(all, times);
+  assert.equal('is' in breakfast && breakfast.is, 'much');
+  assert.deepEqual([lunch.aim, dinner.aim], [560, 490], 'six tenths of what is usual');
+});
+
+test('who burns more today may eat more today, in the same number everywhere, and a quiet morning takes nothing away', () => {
+  const of = (move: number, change: Partial<Settings> = {}) => tallyOf(data(1100, change, move))!;
+  assert.deepEqual([of(100).goal, of(500).goal, of(100).hold], [2320, 2320, 2530]);
+  // Half of what is above a usual day counts, and never more than 350
+  assert.deepEqual([of(700).goal, of(700).hold], [2420, 2630]);
+  assert.deepEqual([of(3000).goal, of(3000).hold], [2670, 2880]);
+  assert.equal(of(700, { food: 2300 }).goal, 2300, 'one’s own goal stays');
+  // By the weight of these days
+  assert.ok(of(500, { profile: { born: 1996, height: 180, weight: 95, sex: 'male' } }).hold > 2530);
 });

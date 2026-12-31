@@ -2,7 +2,7 @@
 import { KCAL_PER_KG, steadyWeight } from './burn.ts';
 import { dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data, Settings } from './data';
-import { burnedOn, ENOUGH_DAYS, usualMoving } from './energy.ts';
+import { burnedOn, ENOUGH_DAYS, kindOf, usualMoving } from './energy.ts';
 
 /** A target is for the long run: something to live with, not to get through */
 export const MONTHS = [3, 6, 9, 12, 18, 24] as const;
@@ -126,10 +126,19 @@ export function pathOf(data: Data) {
 export const dayOf = (plan: Plan, { today, settings }: Data, week?: number): DayPlan =>
   ((week === undefined ? isGymDay(today, settings) : settings.gymDays.includes(week)) && plan.gym) || plan.normal;
 
+/** Who has already burned more today than on a usual day may eat more today. Less so far says nothing yet: the day is not over. */
+export function extraToday(data: Data): number {
+  const move = data.days[data.today]?.calories;
+  const kind = kindOf(data);
+  // What is usual has to be known first, and one's own food goal stays as it was typed
+  if (move == null || data.settings.food || usualMoving(data)[kind] === null) return 0;
+  return Math.max(0, burnedOn(data, kind, move)!.all - burnedOn(data, kind)!.all);
+}
+
 /** What to eat on a day of the week, or today: by the plan, else one's own goal. 0 is none. */
 export function eatGoal(data: Data, week?: number): number {
   const plan = planOf(data);
-  if (plan && typeof plan !== 'string') return dayOf(plan, data, week).eat;
+  if (plan && typeof plan !== 'string') return dayOf(plan, data, week).eat + (week === undefined ? extraToday(data) : 0);
   const { food, foodGym, gymDays } = data.settings;
   return (food && foodGym && (week === undefined ? isGymDay(data.today, data.settings) : gymDays.includes(week)) && foodGym) || food;
 }

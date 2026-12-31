@@ -1,92 +1,90 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { askedToday, dollars, lookAtCredits, seenAtGoogle, tellBalance, useCredits } from '../credits';
-import { feel } from '../haptics';
-import { Text } from '../Text';
+import { AppState, Modal, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
+import { amountIn, PAGE, placeOf, READER } from '../balance';
+import { closeCredits, isDue, keepCredits, looked, useCredits } from '../credits';
 import { color } from '../theme';
-import { Button, Card, Fact, Field, Grid, Head, Label, Note, Status } from '../ui';
-import { FromGoogle } from './FromGoogle';
+import { Button, Head } from '../ui';
 
-/** "gemini-3.5-flash-lite" as people say it */
-const nameOf = (model: string) => model.replace(/^gemini-/, '').split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+/** So long the page may take when nobody sees it */
+const PATIENCE = 30_000;
 
-/** One answer costs less than a cent */
-const cents = (millionths: number) => (millionths > 0 && millionths < 10_000 ? 'under $0.01' : dollars(millionths));
-
-/** Only for whoever pays Google */
-export function Credits({ close }: { close: () => void }) {
-  const credits = useCredits();
-  const [typed, setTyped] = useState('');
-  const [problem, setProblem] = useState('');
-  const [paying, setPaying] = useState(false);
-  // Google is looked at with every visit to this page, once somebody has signed in there
-  const [google, setGoogle] = useState<'idle' | 'looking' | 'open'>(() => (seenAtGoogle() ? 'looking' : 'idle'));
-  const [why, setWhy] = useState('');
-  useEffect(() => void lookAtCredits(), []);
-  if (!credits) return <Head title="Credits"><Button small title="Done" onPress={close} /></Head>;
-  const { paid, spent, month, models } = credits;
-  const at = seenAtGoogle();
-  const read = (left: number) =>
-    tellBalance(Math.max(0, left)).then(() => {
-      setWhy('');
-      setProblem('');
-      setGoogle('idle');
-      feel.done();
-    }, (error) => {
-      setWhy(error instanceof Error ? error.message : String(error));
-      setGoogle('idle');
-    });
-  const failed = (said: string) => {
-    setWhy(said);
-    setGoogle('idle');
-  };
-  const save = () =>
-    tellBalance(Number(typed)).then(() => {
-      setTyped('');
-      setProblem('');
-      setPaying(false);
-      feel.done();
-    }, (error) => setProblem(error instanceof Error ? error.message : String(error)));
+/** Google's own page with the credits. `onAsked`: Google wants to know first who it is. */
+function Google({ onRead, onAsked }: { onRead?: () => void; onAsked?: () => void }) {
+  const [round, setRound] = useState(0);
   return (
-    <>
-      <Head title="Credits"><Button small title="Done" onPress={close} /></Head>
-      <Card style={styles.wide}>
-        <Label>Left for Gemini</Label>
-        <Text style={styles.left}>{at ? dollars(paid - spent) : '–'}</Text>
-        <Text style={styles.soft}>
-          {google === 'looking' ? 'Looking at Google…' : at ? `Google showed this ${at}. Every answer since then is taken off.` : 'Not read from Google yet.'}
-        </Text>
-      </Card>
-      <Grid>
-        <Fact name="Today" value={String(askedToday(credits))} unit={askedToday(credits) === 1 ? 'question' : 'questions'} tint={color.orange} />
-        <Fact name="Last 30 days" value={cents(month)} tint={color.orange} />
-        {models.map(({ name, asked, late, cost }) => (
-          <Fact key={name} name={nameOf(name)} value={String(asked)} unit="asked" under={`${cents(cost)}${late ? `, ${late} too slow` : ''}, in 30 days`} />
-        ))}
-      </Grid>
-      {google === 'looking' && <FromGoogle key="look" seen={false} onRead={read} onAsked={() => failed('Google wants you to sign in again.')} onFailed={failed} close={() => setGoogle('idle')} />}
-      {google === 'open' && <FromGoogle key="open" seen onRead={read} onAsked={() => {}} onFailed={failed} close={() => setGoogle('idle')} />}
-      {google !== 'looking' && <Button strong={!at || why !== ''} title={at && !why ? 'Look at Google again' : 'Get it from Google'} onPress={() => setGoogle(at && !why ? 'looking' : 'open')} />}
-      {why !== '' && <Status failed>{why}</Status>}
-      {!paying ? (
-        why !== '' && <Button title="Type it instead" onPress={() => setPaying(true)} />
-      ) : (
-        <>
-          <Card style={styles.wide}>
-            <Label>The balance Google AI Studio shows now, in dollars</Label>
-            <Field autoFocus value={typed} onChangeText={(text) => setTyped(text.replace(',', '.').replace(/[^\d.]/g, ''))} placeholder="10.00" keyboardType="decimal-pad" maxLength={7} />
-          </Card>
-          <Button strong title="Save" onPress={() => void save()} disabled={!(Number(typed) > 0)} />
-        </>
-      )}
-      {problem !== '' && <Status failed>{problem}</Status>}
-      <Note>Google shows the credits only on its own page. Sign in there once, and our app reads the number from that page whenever you open this one. The sign-in stays on this phone: our app sees neither your password nor your account.</Note>
-    </>
+    <WebView
+      key={round}
+      source={{ uri: PAGE }}
+      originWhitelist={['https://*']}
+      injectedJavaScript={READER}
+      onMessage={({ nativeEvent }) => {
+        const amount = placeOf(nativeEvent.url) === 'billing' ? amountIn(nativeEvent.data) : null;
+        if (!amount) return;
+        keepCredits(amount);
+        onRead?.();
+      }}
+      onNavigationStateChange={({ url }) => placeOf(url) === 'sign-in' && onAsked?.()}
+      onContentProcessDidTerminate={() => setRound((now) => now + 1)}
+      style={styles.google}
+    />
+  );
+}
+
+/**
+ * One tap on the credits, and Google's page is there. The sign-in stays between Google and the phone: our app sees neither the password nor
+ * the account. Now and then the page is also looked at out of sight, so that the amount on top of our pages is the real one.
+ */
+export function Credits() {
+  const { mine, open } = useCredits();
+  const { top } = useSafeAreaInsets();
+  const [looking, setLooking] = useState(false);
+  const seen = !!mine?.left;
+
+  useEffect(() => {
+    if (!seen || open) return setLooking(false);
+    const look = () => {
+      if (AppState.currentState !== 'active' || !isDue()) return;
+      looked();
+      setLooking(true);
+    };
+    // Not while the opening walks
+    const first = setTimeout(look, 10_000);
+    const again = setInterval(look, 60_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(again);
+    };
+  }, [seen, open]);
+  useEffect(() => {
+    if (!looking) return;
+    const timer = setTimeout(() => setLooking(false), PATIENCE);
+    return () => clearTimeout(timer);
+  }, [looking]);
+
+  if (!mine) return null;
+  if (open)
+    return (
+      <Modal animationType="slide" onRequestClose={closeCredits}>
+        <View style={[styles.full, { paddingTop: top }]}>
+          <View style={styles.head}><Head title="Credits"><Button small title="Done" onPress={closeCredits} /></Head></View>
+          <Google />
+        </View>
+      </Modal>
+    );
+  if (!looking) return null;
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.hidden}>
+      <Google onRead={() => setLooking(false)} onAsked={() => setLooking(false)} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wide: { width: '100%' },
-  left: { color: color.green, fontSize: 52, fontWeight: '800', letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
-  soft: { color: color.dim, fontSize: 14 },
+  full: { flex: 1, backgroundColor: color.page },
+  head: { paddingHorizontal: 16 },
+  google: { flex: 1, backgroundColor: 'transparent' },
+  // As wide as a phone, so that Google draws it as usual, but not to be seen
+  hidden: { position: 'absolute', left: 0, top: 0, width: 390, height: 700, opacity: 0.01, zIndex: -1 },
 });

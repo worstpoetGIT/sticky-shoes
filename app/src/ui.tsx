@@ -1,6 +1,6 @@
 import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { inShort, openCredits, useCredits } from './credits';
+import { openCredits, useCredits } from './credits';
 import { Glass } from './Glass';
 import { feel } from './haptics';
 import { Icon, type Shape } from './icons';
@@ -52,7 +52,7 @@ function Outside() {
 
 /** `fit`: a title that may be long gets smaller, not wider */
 export const Head = ({ over, title, fit = false, children }: { over?: string; title: string; fit?: boolean; children?: ReactNode }) => {
-  const credits = useCredits();
+  const { mine } = useCredits();
   const photo = useContext(InPhoto);
   return (
   <View style={[styles.head, !photo && !over && styles.lower]}>
@@ -64,9 +64,9 @@ export const Head = ({ over, title, fit = false, children }: { over?: string; ti
     {!photo && (
       <View style={styles.corner}>
         <Outside />
-        {credits && (
-          <Pressable accessibilityLabel={`Credits left: ${inShort(credits)}`} hitSlop={{ top: 12, bottom: 12, left: 5, right: 12 }} onPressIn={feel.tick} onPress={openCredits}>
-            <Text style={styles.creditsText}>{inShort(credits)}</Text>
+        {mine && (
+          <Pressable accessibilityLabel={mine.left ? `Credits left: ${mine.left}` : 'Credits'} hitSlop={{ top: 12, bottom: 12, left: 5, right: 12 }} onPressIn={feel.tick} onPress={openCredits}>
+            <Text style={styles.creditsText}>{mine.left ?? 'Credits'}</Text>
           </Pressable>
         )}
       </View>

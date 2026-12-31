@@ -1,5 +1,5 @@
 // Asks our server what is in a meal, see server/src/food.rs. Only the words go there, or a photo with them.
-import { lookAtCredits } from './credits';
+import { asked } from './credits';
 import { note, noted } from './db';
 import { useEffect, useSyncExternalStore } from 'react';
 import { log } from './log';
@@ -34,7 +34,7 @@ export function useMayAsk(signedIn = true) {
 
 /** Several photos are of the same meal, and one question */
 export async function workOut(text: string, photos: string[] = []): Promise<WorkedOut> {
-  const answer = await askServer<WorkedOut>('/food', photos.length > 1 ? { text, photos } : photos.length ? { text, photo: photos[0] } : { text }).finally(() => void lookAtCredits());
+  const answer = await askServer<WorkedOut>('/food', photos.length > 1 ? { text, photos } : photos.length ? { text, photo: photos[0] } : { text }).finally(() => asked());
   if (!(answer.likely > 0)) throw new Error('Google sees no food in that.');
   return answer;
 }

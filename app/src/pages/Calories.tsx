@@ -1,16 +1,20 @@
 // Eating and burning in plain words, on the first page of Food: what is left today, whether it is good food, and what keeps the weight
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { burnOf } from '../burn';
 import { dayStart, moveDay } from '../calc';
+import { useCredits } from '../credits';
 import { sayLogged, tickShake, useData } from '../data';
 import { keeps, type Burned, type Kind } from '../energy';
+import type { MealName } from '../foods';
 import { feel } from '../haptics';
-import { deficitOf, deficitsOf, inWords, plateOf, tallyOf, weekOf, type DayDeficit, type Portion, type Tally } from '../tally';
+import { mealTimes } from '../reminders';
+import { aimOfPlan, deficitOf, deficitsOf, inWords, mealsToday, tallyOf, weekOf, type DayDeficit, type Portion, type Tally } from '../tally';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Note, Section, Touch } from '../ui';
-import { planOf } from '../weight';
+import { verdictOf } from '../verdict';
+import { extraToday, planOf } from '../weight';
 import { hadShake, scoopOf, wantsShake } from '../shake';
 import { number } from './Today';
 
@@ -85,6 +89,7 @@ export function TodaysCalories() {
   }
   const { big, name, text, good } = inWords(tally);
   const deficit = deficitOf(tally);
+  const extra = extraToday(data);
   const tint = good ? color.green : good === false ? color.red : color.text;
   const before = moveDay(today, -1);
   const forgotten = !!logged?.length && before > logged[0] && !logged.includes(before) && food.some(({ day }) => day === before);
@@ -103,6 +108,7 @@ export function TodaysCalories() {
             <Row name="Burned until midnight" value={`≈ ${number(tally.burned.all)}`} tint={color.red} />
           </View>
         ) : <Scale {...tally} />}
+        {deficit && deficit.is !== 'done' && extra > 0 && <Row name="You moved more today" about="so you may eat more" value={`+ ${number(extra)}`} tint={color.orange} />}
         {deficit && deficit.is !== 'done' && <Row name={`${deficit.kcal < 0 ? 'Surplus' : 'Deficit'} ${deficit.is === 'goal' ? 'at your goal' : 'if you stop now'}`} value={`≈ ${number(Math.abs(deficit.kcal))}`} tint={color.green} />}
         <Text style={styles.text}>{text}</Text>
         {tally.done ? (
@@ -132,34 +138,68 @@ export function TodaysCalories() {
 
 const PLATE: Record<Portion['name'], string> = { Protein: color.blue, Fibre: color.green, Fat: color.orange, Carbs: color.violet };
 
-/** Is it good food: four bars, each with what to do about it */
+const MEAL: Record<MealName, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+const TONE = { little: color.orange, good: color.green, much: color.red };
+const APART = 12;
+
+/** Is it good food: a card for every meal, to be swiped, with an honest word about it. It begins with the last one that was eaten. */
 export function Plate() {
   const data = useData();
-  const all = plateOf(data);
-  if (!all.length || !data.food.some(({ day }) => day === data.today)) return null;
-  const more = all.filter((one) => one.more).map(({ name }) => name.toLowerCase());
+  const { mine } = useCredits();
+  const [wide, setWide] = useState(0);
+  const all = mealsToday(data, mealTimes(data.settings.reminders));
+  const last = all.findLastIndex((one) => 'is' in one);
+  if (last < 0) return null;
+  const losing = aimOfPlan(data) < 0;
   return (
     <>
       <Section big>Is it good food?</Section>
-      <Card style={[styles.wide, styles.roomy]}>
-        {all.map(({ name, grams, to, good, text }) => (
-          <View key={name} accessible style={styles.portion}>
-            <View style={styles.between}>
-              <Text style={[styles.name, { color: PLATE[name] }]}>{name}</Text>
-              <Text style={styles.value}>{number(grams)}<Text style={styles.small}> of {name === 'Fat' ? 'up to ' : name === 'Carbs' ? 'about ' : ''}{number(to)} g</Text></Text>
-            </View>
-            <View style={styles.thin}><View style={[styles.full, { width: `${Math.min(100, to ? (grams / to) * 100 : 0)}%`, backgroundColor: PLATE[name] }]} /></View>
-            <Text style={[styles.small, good !== null && { color: good ? color.green : color.orange }]}>{good ? '✓ ' : ''}{text}</Text>
-          </View>
-        ))}
-      </Card>
-      <Note>
-        {more.length > 0 ? `Some of today was logged without ${more.join(' or ')}, so there was more of it than this. ` : ''}
-        Calories decide whether you lose fat. Protein keeps your muscles, and fibre keeps you full. How you share out fat and carbs hardly matters.
-      </Note>
+      <View style={styles.row} onLayout={({ nativeEvent }) => setWide(nativeEvent.layout.width)}>
+        {wide > 0 && (
+          <ScrollView
+            key={`${last} ${wide}`}
+            horizontal
+            nestedScrollEnabled
+            directionalLockEnabled
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            disableIntervalMomentum
+            snapToInterval={wide + APART}
+            contentOffset={{ x: last * (wide + APART), y: 0 }}
+            contentContainerStyle={styles.meals}
+          >
+            {all.map((one) => (
+              <Card key={one.name} style={[styles.wide, styles.roomy, { width: wide }]}>
+                <View style={styles.between}>
+                  <Text style={styles.mealName}>{MEAL[one.name]}</Text>
+                  <Text style={styles.value}>{'is' in one ? number(one.kcal) : '–'}<Text style={styles.small}> of about {number(one.aim)} kcal</Text></Text>
+                </View>
+                {'is' in one ? (
+                  <>
+                    <Text style={[styles.verdict, { color: TONE[one.is] }]}>{verdictOf({ is: one.is, meal: one.name, day: data.today, losing, brutal: data.settings.brutal ?? !!mine })}</Text>
+                    {one.portions.map((portion) => <Bar key={portion.name} {...portion} />)}
+                    {one.portions.some(({ more }) => more) && <Text style={styles.small}>Some of it was logged without every number, so there was more in it than this.</Text>}
+                  </>
+                ) : <Text style={styles.small}>Nothing logged for {one.name} yet.</Text>}
+              </Card>
+            ))}
+          </ScrollView>
+        )}
+      </View>
     </>
   );
 }
+
+const Bar = ({ name, grams, to, good, text }: Portion) => (
+  <View accessible style={styles.portion}>
+    <View style={styles.between}>
+      <Text style={[styles.name, { color: PLATE[name] }]}>{name}</Text>
+      <Text style={styles.value}>{number(grams)}<Text style={styles.small}> of {name === 'Fat' ? 'up to ' : name === 'Carbs' ? 'about ' : ''}{number(to)} g</Text></Text>
+    </View>
+    <View style={styles.thin}><View style={[styles.full, { width: `${Math.min(100, to ? (grams / to) * 100 : 0)}%`, backgroundColor: PLATE[name] }]} /></View>
+    <Text style={[styles.small, good !== null && { color: good ? color.green : color.orange }]}>{good ? '✓ ' : ''}{text}</Text>
+  </View>
+);
 
 const Row = ({ name, about, value, tint = color.text, strong = false }: { name: string; about?: string; value: string; tint?: string; strong?: boolean }) => (
   <View style={[styles.between, strong && styles.sum]} accessible>
@@ -336,6 +376,10 @@ export function ThisWeek() {
 const styles = StyleSheet.create({
   wide: { width: '100%', padding: 16, gap: 12 },
   roomy: { gap: 16 },
+  row: { width: '100%' },
+  meals: { gap: APART },
+  mealName: { color: color.text, fontSize: 22, fontWeight: '800' },
+  verdict: { fontSize: 17, lineHeight: 23, fontWeight: '700' },
   kind: { color: color.dim, fontSize: 14, fontWeight: '600' },
   big: { color: color.text, fontSize: 44, lineHeight: 52, fontWeight: '700', fontVariant: ['tabular-nums'] },
   name: { color: color.text, fontSize: 17, fontWeight: '600' },

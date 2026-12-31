@@ -107,7 +107,7 @@ function near(a: string, b: string) {
 }
 
 /** The best ones first. `typing`: the last word may not be finished. */
-function find(typed: string[], typing: boolean) {
+function search(typed: string[], typing: boolean) {
   const { entries, often } = read();
   const known = typed.map((word, at) => {
     if (typing && at === typed.length - 1 && word.length > 2) {
@@ -160,6 +160,18 @@ function find(typed: string[], typing: boolean) {
   return found.sort((a, b) => b.score - a.score || a.dish.name.length - b.dish.name.length);
 }
 /** Below this it is something else */
+/** With every letter all of a long text is read again, but only the words of now are new */
+const known = new Map<string, ReturnType<typeof search>>();
+function find(typed: string[], typing: boolean) {
+  const key = `${typing} ${typed.join(' ')}`;
+  let found = known.get(key);
+  if (!found) {
+    if (known.size > 3000) known.clear();
+    known.set(key, (found = search(typed, typing)));
+  }
+  return found;
+}
+
 const ENOUGH = 0.56;
 
 // MARK: The sentence

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
+import { useCredits } from '../credits';
 import { exportText, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
 import { music } from '../core';
@@ -33,7 +34,9 @@ export function Settings({ open }: { open: Open }) {
   useEffect(() => void accountId().then((id) => setAdded(id !== ''), () => {}), []);
 
   const [hears, setHears] = useState(music.allowed);
-  const watched = !watchless(useData().settings);
+  const { settings } = useData();
+  const { mine } = useCredits();
+  const watched = !watchless(settings);
   const counting = useCounting();
 
   // iOS asks only once
@@ -118,6 +121,12 @@ export function Settings({ open }: { open: Open }) {
         <Tile title="Notifications" value={notified === undefined ? '' : notified === 'yes' ? 'On' : 'Off'} onPress={() => open('reminders')} />
         <Tile title="Yum Yum" value={yum.email ? 'Connected' : 'Connect your recipes'} onPress={() => open('yumyum', 'settings')} />
         <Tile title="Export my data" onPress={() => void save()} />
+        <Toggle
+          title="Brutal honesty"
+          about="When a meal was too much, our app says so without mercy, also about your belly. Only while you want to lose weight."
+          on={settings.brutal ?? !!mine}
+          onChange={(brutal) => saveSettings({ brutal })}
+        />
       </Grid>
       <Section>ACCOUNT</Section>
       <Grid>

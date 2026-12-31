@@ -24,7 +24,7 @@ export function EatenDays({ open }: { open: Open }) {
           const items = food.filter((item) => item.day === day);
           const name = dayStart(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
           return items.length ? (
-            <Tile key={day} title={name} value={`${number(together(items).calories)} kcal · ${items.map((item) => item.name).join(', ')}`} onPress={() => open('eaten', day)} />
+            <Tile key={day} title={name} value={`${number(together(items).calories)} kcal · ${items.map(({ name }) => (name.length > 60 ? `${name.slice(0, 60).trimEnd()}…` : name)).join(', ')}`} onPress={() => open('eaten', day)} />
           ) : (
             <Tile key={day} title={name} value="Nothing logged" tint={color.off} />
           );

@@ -266,6 +266,17 @@ async fn cook() -> (String, Arc<Mutex<Vec<String>>>) {
 }
 
 #[tokio::test]
+async fn a_meal_may_be_a_long_story() {
+    let (address, asked) = cook().await;
+    let app = App { kitchen: Arc::new(kitchen(&address, 500)), ..app() };
+    let one = sign_in(&app, "one@example.com").await;
+    let story = format!("rice{}", " and more rice".repeat(1000));
+    assert_eq!(call(&app, "POST", "/v1/food", &one, json!({ "text": story })).await.0, 200);
+    assert!(asked.lock().unwrap()[0].ends_with(&story), "every word of it is asked");
+    assert_eq!(call(&app, "POST", "/v1/food", &one, json!({ "text": "rice ".repeat(4001) })).await.0, 400, "more than ten pages");
+}
+
+#[tokio::test]
 async fn a_meal_is_worked_out_once_and_three_times_a_day() {
     let (address, asked) = cook().await;
     let app = App { kitchen: Arc::new(kitchen(&address, 500)), admin: Some(1), ..app() };

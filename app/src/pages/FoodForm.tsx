@@ -150,7 +150,6 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
           autoCorrect={false}
-          maxLength={200}
           multiline
           submitBehavior="blurAndSubmit"
         />

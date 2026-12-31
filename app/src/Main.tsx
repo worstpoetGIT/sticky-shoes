@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdvice } from './advice';
 import { askOnce } from './asking';
 import { syncByItself } from './auto';
-import { useLiveCredits } from './credits';
+import { useWhoPays } from './credits';
 import { Footer } from './Footer';
 import { ChartIcon, FoodIcon, GearIcon, RingsIcon, TargetIcon } from './icons';
 import { Layer, Pager } from './Pager';
@@ -55,7 +55,7 @@ import { color } from './theme';
 import { useWatch } from './watch';
 import { useLiveWeather } from './weather';
 
-type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'credits' | 'body' | 'eaten';
+type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'apps' | 'faces' | 'stress' | 'readiness' | 'weight' | 'arrange' | 'meal' | 'lifts' | 'insights' | 'wrap' | 'correct' | 'maps' | 'weather' | 'find' | 'gym' | 'menu' | 'reminders' | 'photo' | 'yumyum' | 'body' | 'eaten';
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 /** The same order as in Dock.swift */
@@ -129,7 +129,6 @@ function Detail({ name, detail, open, close }: { name: Page; detail?: string; op
   if (name === 'weather') return <Weather close={close} />;
   if (name === 'eaten') return <Eaten day={detail!} close={close} />;
   if (name === 'body') return <Body close={close} />;
-  if (name === 'credits') return <Credits close={close} />;
   if (name === 'find') return <Find close={close} />;
   if (name === 'maps') return <Maps close={close} />;
   if (name === 'faces') return <WatchFaces close={close} />;
@@ -187,7 +186,7 @@ export function Main() {
     });
   }, [select]);
 
-  useLiveCredits(signedIn, () => open('credits'));
+  useWhoPays(signedIn);
   useLiveWeather(signedIn && setUp === 'yes', () => open('weather'));
   useAdvice(signedIn);
 
@@ -281,6 +280,7 @@ export function Main() {
       <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />
       {/* The only one that takes the whole screen */}
       {pages.filter(({ name }) => name === 'wrap').map(layer)}
+      <Credits />
     </View>
   );
 }

@@ -31,7 +31,10 @@ test('a gym day burns more, and half of that is there to be eaten', () => {
   assert.deepEqual([normal, gym, months], [{ burn: 2530, move: 500, eat: 2320 }, { burn: 2710, move: 850, eat: 2500 }, 6]);
   // 22 December 2026 is a Tuesday
   assert.deepEqual([eatGoal(all), eatGoal(all, 5), eatGoal(all, 0)], [2320, 2500, 2320]);
-  assert.equal(eatGoal(data({ gymDays: [2], gymOff: ['2026-12-22'] })), 2320, 'not today');
+  const off = data({ gymDays: [2], gymOff: ['2026-12-22'] });
+  const quiet = { ...off, days: { ...off.days, '2026-12-22': { ...off.days['2026-12-22'], calories: 500 } } };
+  assert.equal(eatGoal(quiet), 2320, 'not today');
+  assert.equal(eatGoal(off), 2500, 'unless the watch has already counted a day like in the gym');
   assert.equal(eatGoal(data({ gymDays: [2] })), 2500);
   // However much it was, it is no reason to eat for two
   assert.equal(eatGoal(data({ gymDays: [2] }, lived([2], 500, 2200))), 2670);
