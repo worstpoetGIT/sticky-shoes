@@ -33,6 +33,8 @@ pub struct App {
     secret: Arc<[u8]>,
     /// Only those who already have an account can sign in
     closed: bool,
+    /// So many accounts there can be in all. Whoever has one signs in as often as they like.
+    members: i64,
     google: Arc<google::Google>,
     kitchen: Arc<food::Kitchen>,
     /// Who sees what the questions cost
@@ -114,9 +116,13 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     }
     let mail = mail::Mail::new(&env::var("SMTP_URL")?, &env::var("MAIL_FROM")?)?;
     let closed = env::var("SIGN_UP").is_ok_and(|value| value == "closed");
-    let app = App { db: Arc::new(Mutex::new(db::open(&path)?)), mail: Arc::new(mail), secret: secret.into_bytes().into(), closed, google: Arc::new(google::Google::from_env()), kitchen: Arc::new(food::Kitchen::from_env()), admin: env::var("ADMIN").ok().and_then(|id| id.parse().ok()) };
+    let members = match env::var("MEMBERS") {
+        Ok(value) if !value.is_empty() => value.parse().map_err(|_| "MEMBERS has to be a number")?,
+        _ => 5,
+    };
+    let app = App { db: Arc::new(Mutex::new(db::open(&path)?)), mail: Arc::new(mail), secret: secret.into_bytes().into(), closed, members, google: Arc::new(google::Google::from_env()), kitchen: Arc::new(food::Kitchen::from_env()), admin: env::var("ADMIN").ok().and_then(|id| id.parse().ok()) };
     let listener = tokio::net::TcpListener::bind(env::var("LISTEN").unwrap_or_else(|_| "127.0.0.1:8091".into())).await?;
-    println!("listening on {}, sign-up {}", listener.local_addr()?, if closed { "closed" } else { "open" });
+    println!("listening on {}, sign-up {}, at most {members} accounts", listener.local_addr()?, if closed { "closed" } else { "open" });
     axum::serve(listener, routes(app)).with_graceful_shutdown(stop_signal()).await?;
     Ok(())
 }

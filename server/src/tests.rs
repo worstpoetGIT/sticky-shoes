@@ -12,6 +12,7 @@ fn app() -> App {
         mail: Arc::new(mail::Mail::Kept(Mutex::default())),
         secret: Arc::from(&b"0123456789abcdef0123456789abcdef"[..]),
         closed: false,
+        members: 5,
         google: Arc::new(google::Google::new(None, "", 0, 0)),
         kitchen: Arc::new(kitchen("", 0)),
         admin: None,
@@ -91,6 +92,31 @@ async fn with_sign_up_closed_only_known_people_get_a_code() {
     assert_eq!(sent(&app), 2);
     let people: i64 = app.db().query_row("SELECT count(*) FROM users", [], |row| row.get(0)).unwrap();
     assert_eq!(people, 1);
+}
+
+#[tokio::test]
+async fn there_are_only_so_many_places_and_whoever_has_one_keeps_it() {
+    let app = App { members: 3, ..app() };
+    let people = |app: &App| app.db().query_row("SELECT count(*) FROM users", [], |row| row.get::<_, i64>(0)).unwrap();
+    let one = sign_in(&app, "one@example.com").await;
+    sign_in(&app, "two@example.com").await;
+    // Two are sent a code for the last place, and only the first of them gets it
+    call(&app, "POST", "/v1/code", "", json!({ "email": "three@example.com" })).await;
+    let three = last_code(&app);
+    call(&app, "POST", "/v1/code", "", json!({ "email": "four@example.com" })).await;
+    let four = last_code(&app);
+    assert_eq!(call(&app, "POST", "/v1/login", "", json!({ "email": "three@example.com", "code": three })).await.0, 200);
+    let (status, answer) = call(&app, "POST", "/v1/login", "", json!({ "email": "four@example.com", "code": four })).await;
+    assert_eq!((status, people(&app)), (403, 3), "{answer}");
+    // From now on nobody new is even sent a code, and the answer does not tell
+    assert_eq!(call(&app, "POST", "/v1/code", "", json!({ "email": "five@example.com" })).await, (200, json!({ "sent": true })));
+    assert_eq!(last_code(&app), four);
+    // Out and in again, as often as they like
+    assert_eq!(call(&app, "POST", "/v1/logout", &one, json!({})).await.0, 204);
+    for _ in 0..2 {
+        sign_in(&app, "one@example.com").await;
+    }
+    assert_eq!(people(&app), 3);
 }
 
 #[tokio::test]

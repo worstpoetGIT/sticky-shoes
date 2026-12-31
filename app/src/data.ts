@@ -13,7 +13,7 @@ import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
 import { nutrientsOf, type Eaten, type Meal } from './foods';
-import { hadShake, scoopOf, shakeId } from './shake';
+import { MOST_SCOOPS, scoopOf, shakeId, shakeWith } from './shake';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
@@ -51,7 +51,8 @@ export type Day = {
 /** Belongs to the day it ended on. `asleep` leaves out the minutes awake. */
 export type Night = WatchNight & { day: string; asleep: number; breathing?: number };
 export type Water = { day: string; time: number; ml: number };
-export type Food = Eaten & { day: string; time: number };
+/** `scoops`: only of the protein shake, see shake.ts */
+export type Food = Eaten & { day: string; time: number; scoops?: number };
 export type Activity = {
   day: string;
   time: number;
@@ -233,12 +234,13 @@ export function addWater(ml: number) {
 }
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = (item: Eaten, old?: With<Food>) =>
-  save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name: item.name, calories: item.calories, ...nutrientsOf(item) });
-/** Today's protein shake, or taken back. One id for the day: two taps, or two phones, are still one shake. */
-export function tickShake() {
-  const had = hadShake(data);
-  if (had === 'tick') return remove('food', shakeId(data.today));
-  if (had === null) save('food', shakeId(data.today), { ...stamp(), ...scoopOf(data) });
+  save('food', old?.id ?? newId(), { ...(old ? { day: old.day, time: old.time } : stamp()), name: item.name, calories: item.calories, ...nutrientsOf(item), ...(old?.scoops && { scoops: old.scoops }) });
+/** Today's scoops of protein. One id for the day: on two phones it is still one shake. */
+export function setScoops(scoops: number) {
+  const old = data.food.find(({ id }) => id === shakeId(data.today));
+  if (scoops < 1) return old && remove('food', old.id);
+  if (scoops > MOST_SCOOPS) return;
+  save('food', shakeId(data.today), { ...(old ? { day: old.day, time: old.time } : stamp()), ...shakeWith(scoopOf(data), scoops) });
 }
 export const saveLifts = (day: string, sets: LiftSet[]) =>
   save('activity', LIFTS + day, sets.length ? ({ day, sets } satisfies Lifts) : null);

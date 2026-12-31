@@ -17,6 +17,7 @@ export type CardOf = { name: string; shape: Shape; tint: string; wide?: true };
 export const TODAY: Record<string, CardOf> = {
   wrap: { name: 'Your wrap', shape: 'star', tint: color.orange },
   rings: { name: 'Rings', shape: 'flame', tint: color.red, wide: true },
+  forecast: { name: 'Weight forecast', shape: 'scale', tint: color.cyan, wide: true },
   readiness: { name: 'Recovery score', shape: 'bolt', tint: color.green },
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
   training: { name: 'Training load', shape: 'lift', tint: color.violet },

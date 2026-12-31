@@ -9,7 +9,10 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.NotificationManagerCompat
+import androidx.health.connect.client.PermissionController
 import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -63,6 +66,25 @@ class StickyCoreModule : Module() {
     AsyncFunction("stepsCounted") Coroutine { from: Double, to: Double ->
       withContext(Dispatchers.IO) { Steps.counted(context, from, to) }
     }
+
+    Function("healthAvailable") { Health.available(context) }
+    AsyncFunction("healthAllow") { promise: Promise ->
+      val activity = appContext.currentActivity as? ComponentActivity
+      if (activity == null) {
+        promise.resolve(false)
+      } else {
+        activity.runOnUiThread {
+          var asking: ActivityResultLauncher<Set<String>>? = null
+          asking = activity.activityResultRegistry.register("sticky.health", PermissionController.createRequestPermissionResultContract()) { granted ->
+            asking?.unregister()
+            promise.resolve(granted.any { it in Health.permissions })
+          }
+          asking.launch(Health.permissions)
+        }
+      }
+    }
+    AsyncFunction("healthWrite") Coroutine { entries: List<HealthEntry>, version: Double -> withContext(Dispatchers.IO) { Health.write(context, entries, version) } }
+    AsyncFunction("healthRemove") Coroutine { gone: List<HealthGone> -> withContext(Dispatchers.IO) { Health.remove(context, gone) } }
 
     AsyncFunction("liveStart") { name: String, _: String, card: LiveCard -> Live.start(context, name, card) }
     AsyncFunction("liveUpdate") { card: LiveCard -> Live.show(context, card) }

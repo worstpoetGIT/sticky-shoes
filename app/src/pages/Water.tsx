@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { addWater, remove, saveSettings, useData } from '../data';
@@ -9,6 +9,22 @@ import { color } from '../theme';
 import { Button, Card, CardTitle, HALF, InPhoto, Touch } from '../ui';
 import { Wheel } from '../Wheel';
 import { number } from './Today';
+
+/** The two buttons of the water card, and of the protein shake */
+export const MoreOrLess = ({ Drawing, less, more, none, full = false, onLess, onMore }: {
+  Drawing: (props: { minus?: boolean }) => ReactNode;
+  less: string;
+  more: string;
+  none: boolean;
+  full?: boolean;
+  onLess: () => void;
+  onMore: () => void;
+}) => (
+  <View style={styles.drinks}>
+    <Touch name={less} radius={24} disabled={none} onPress={onLess} style={styles.drink}><Drawing minus /></Touch>
+    <Touch name={more} radius={24} disabled={full} onPress={onMore} style={styles.drink}><Drawing /></Touch>
+  </View>
+);
 
 /** Today's water. A tap on it opens a wheel in the card itself, for any other amount than the preset. */
 export function WaterCard() {
@@ -35,10 +51,7 @@ export function WaterCard() {
         {!photo && (
           <>
             <Text style={styles.small}>+ adds {number(bottle)} ml</Text>
-            <View style={styles.drinks}>
-              <Touch name="Take the last water back" radius={24} disabled={!last} onPress={() => last && remove('water', last.id)} style={styles.drink}><Drink minus /></Touch>
-              <Touch name={`Add ${bottle} ml of water`} radius={24} onPress={() => addWater(bottle)} style={styles.drink}><Drink /></Touch>
-            </View>
+            <MoreOrLess Drawing={Drink} less="Take the last water back" more={`Add ${bottle} ml of water`} none={!last} onLess={() => last && remove('water', last.id)} onMore={() => addWater(bottle)} />
           </>
         )}
       </Touch>

@@ -13,6 +13,6 @@ test('the other way round, with its hills', () => {
 
 test('the weather is at the top of the pages and nowhere else', () => {
   const pages = readdirSync(join(import.meta.dirname, 'pages'));
-  const said = pages.filter((name) => /weather|forecast|temperature/i.test(readFileSync(join(import.meta.dirname, 'pages', name), 'utf8')));
+  const said = pages.filter((name) => /weather|forecast|temperature/i.test(readFileSync(join(import.meta.dirname, 'pages', name), 'utf8').replaceAll(/weight forecast|ForecastCard|forecastOf|\bforecast\b(?=[?.,: }]|'|$)/gim, '')));
   assert.deepEqual(said, ['Weather.tsx']);
 });

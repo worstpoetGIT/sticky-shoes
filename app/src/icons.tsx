@@ -1,3 +1,5 @@
+import { SCALE } from './scaleShape';
+import { CUP, LID } from './shakerShape';
 import Svg, { Circle, ClipPath, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { color } from './theme';
 
@@ -78,7 +80,7 @@ export const GearIcon = () => (
 );
 
 const shapes = {
-  scale: <Path d="M6 3.5H18A2.5 2.5 0 0 1 20.5 6V18A2.5 2.5 0 0 1 18 20.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5ZM7.5 10A5.2 5.2 0 0 1 16.5 10L14.5 12.5H9.5ZM12 12.5L13.5 9.2" />,
+  scale: null,
   steps: null,
   bell: <Path d="M12 3.2A5.8 5.8 0 0 0 6.2 9C6.2 14 4 15.5 4 17H20C20 15.5 17.8 14 17.8 9A5.8 5.8 0 0 0 12 3.2ZM10 20.3H14" />,
   share: <Path d="M12 15V3.2M8 7L12 3L16 7M8.5 10.5H5.5V21H18.5V10.5H15.5" />,
@@ -107,6 +109,7 @@ const shapes = {
   swim: <><Circle cx={16.5} cy={7.5} r={1.8} /><Path d="M4 12l6-5 5 6M2.5 17c2 0 2-1.3 4-1.3s2 1.3 4 1.3 2-1.3 4-1.3 2 1.3 4 1.3 2-1.3 3-1.3" /></>,
   stretch: <><Circle cx={12} cy={5} r={1.8} /><Path d="M12 9v5M4 11l8-2 8 2M5 19l7-5 7 5M5 19h14" /></>,
   racket: <><Circle cx={10} cy={9} r={6} /><Path d="M14.5 13.5L20 19.5" /><Circle cx={19} cy={7} r={1} /></>,
+  shaker: null,
   skate: <Path d="M7 3v9l9 2c2 .5 2 3 2 3H5V3M4 21h15" />,
 };
 export type Shape = keyof typeof shapes;
@@ -133,6 +136,16 @@ export const Drink = ({ minus = false }: { minus?: boolean }) => (
   </Svg>
 );
 
+/** A protein shaker with + or -, next to the glass */
+export const Shaker = ({ minus = false }: { minus?: boolean }) => (
+  <Svg width="100%" height="100%" viewBox="0 0 168 96" fill="none">
+    <Path d={LID} fill="#fff" fillRule="evenodd" />
+    <Path d={CUP} fill="#fff" fillRule="evenodd" />
+    <Circle cx={114} cy={48} r={16} fill="#fff" />
+    <Path d={minus ? 'M106 48H122' : 'M106 48H122M114 40V56'} stroke="#26262b" strokeWidth={4.5} strokeLinecap="round" />
+  </Svg>
+);
+
 export const Icon = ({ shape, tint, size = 22 }: { shape: Shape; tint: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={tint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
     {shape === 'steps' ? (
@@ -141,6 +154,13 @@ export const Icon = ({ shape, tint, size = 22 }: { shape: Shape; tint: string; s
         <Ellipse cx={7.8} cy={16} rx={2.3} ry={2} />
         <Ellipse cx={16.5} cy={11} rx={3.3} ry={5} />
         <Ellipse cx={16.2} cy={19} rx={2.3} ry={2} />
+      </G>
+    ) : shape === 'scale' ? (
+      <Path d={SCALE} fill={tint} stroke="none" fillRule="evenodd" />
+    ) : shape === 'shaker' ? (
+      <G fill={tint} stroke="none" transform="translate(-6.4 -1.8) scale(0.2875)">
+        <Path d={LID} fillRule="evenodd" />
+        <Path d={CUP} fillRule="evenodd" />
       </G>
     ) : (
       shapes[shape]

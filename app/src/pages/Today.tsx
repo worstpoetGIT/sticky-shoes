@@ -25,7 +25,7 @@ import { useClock } from './Running';
 import { WrapCard } from './Insights';
 import { LiftsCard } from './Lifts';
 import { WaterCard } from './Water';
-import { WeightCard } from './Weight';
+import { ForecastCard, WeightCard } from './Weight';
 
 export const number = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString('en'));
 export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -272,6 +272,7 @@ export function Today({ open }: { open: Open }) {
           lifts: <LiftsCard open={open} />,
           calories: <CaloriesCard open={open} />,
           weight: <WeightCard open={open} />,
+          forecast: <ForecastCard open={open} />,
           target: <TargetCard open={open} />,
           steps: (
             <Card style={styles.tile}>

@@ -54,6 +54,11 @@ public class StickyCoreModule: Module {
     AsyncFunction("refreshIn") { (seconds: Double) in Alarm.shared.refresh(seconds: seconds) }.runOnQueue(.main)
     AsyncFunction("cancelWake") { Alarm.shared.cancel() }.runOnQueue(.main)
 
+    Function("healthAvailable") { Health.available() }
+    AsyncFunction("healthAllow") { () async throws -> Bool in try await Health.allow() }
+    AsyncFunction("healthWrite") { (entries: [HealthEntry], version: Double) in try await Health.write(entries, version: version) }
+    AsyncFunction("healthRemove") { (gone: [HealthGone]) in try await Health.remove(gone) }
+
     AsyncFunction("liveStart") { (name: String, symbol: String, state: LiveState) in
       try await Live.start(name: name, symbol: symbol, state: state)
     }

@@ -89,7 +89,7 @@ pub async fn send_code(State(app): State<App>, headers: HeaderMap, Json(body): J
         if !allow(&db, &format!("email:{email}"), 3, 15 * MINUTE)? {
             return Err(Problem(StatusCode::TOO_MANY_REQUESTS, "Too many codes. Try again in 15 minutes."));
         }
-        if app.closed && db.query_row("SELECT 1 FROM users WHERE email = ?1", [&email], |_| Ok(())).optional()?.is_none() {
+        if !welcome(&app, &db, &email)? {
             return Ok(sent());
         }
         db.execute(
@@ -102,6 +102,12 @@ pub async fn send_code(State(app): State<App>, headers: HeaderMap, Json(body): J
         Problem(StatusCode::BAD_GATEWAY, "The email could not be sent. Try again.")
     })?;
     Ok(sent())
+}
+
+/// Whoever has an account, and anyone new as long as sign-up is open and there is a place left
+fn welcome(app: &App, db: &Connection, email: &str) -> Result<bool, Problem> {
+    let known = db.query_row("SELECT 1 FROM users WHERE email = ?1", [email], |_| Ok(())).optional()?.is_some();
+    Ok(known || (!app.closed && db.query_row("SELECT count(*) FROM users", [], |row| row.get::<_, i64>(0))? < app.members))
 }
 
 /// The same whether or not the account exists, also when no one new can sign up
@@ -133,6 +139,10 @@ pub async fn login(State(app): State<App>, Json(body): Json<Login>) -> Result<Js
     }
     let token = hex(random::<32>());
     let step = db.transaction()?;
+    // Asked again: the last place may have been taken since the code was sent
+    if !welcome(&app, &step, &email)? {
+        return Err(Problem(StatusCode::FORBIDDEN, "All places are taken. Nobody new can sign up right now."));
+    }
     step.execute("DELETE FROM codes WHERE email = ?1", [&email])?;
     step.execute("DELETE FROM sessions WHERE used < ?1", [now() - SESSION_LIFE])?;
     step.execute("INSERT OR IGNORE INTO users (email, created) VALUES (?1, ?2)", params![email, now()])?;

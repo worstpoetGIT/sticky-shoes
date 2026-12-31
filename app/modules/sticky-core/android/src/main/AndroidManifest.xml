@@ -8,7 +8,25 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+  <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
+  <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
+  <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
+  <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+  <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+  <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+  <queries><package android:name="com.google.android.apps.healthdata" /></queries>
   <application>
+    <!-- What Health Connect opens when somebody asks why. Without it, it does not even ask for permission. -->
+    <activity android:name=".HealthWhy" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent-filter>
+    </activity>
+    <activity-alias android:name=".HealthUsage" android:exported="true" android:targetActivity=".HealthWhy" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
     <service android:name=".TrackService" android:exported="false" android:foregroundServiceType="location" />
     <receiver android:name=".SessionTaps" android:exported="false" />
     <receiver android:name=".NoticeTime" android:exported="false" />

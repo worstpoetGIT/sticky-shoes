@@ -1,4 +1,5 @@
 // The Rust core, see core/src/ffi.rs
+import type { HealthEntry, HealthKind } from './health';
 import type { Walked } from './phoneDay';
 import type { Lead } from './lead';
 import type { NativeModule } from 'expo';
@@ -230,6 +231,13 @@ export declare class StickyCore extends NativeModule<{ wake: (event: { why: stri
   noticeTapped(): string | null;
   noticesSkipped(): string[];
   noticesSaved(days: string[]): void;
+  /** Apple Health, or Health Connect on Android. See health.ts. */
+  healthAvailable(): boolean;
+  /** Asks for it. False: nothing of it was allowed. */
+  healthAllow(): Promise<boolean>;
+  /** `version` grows with every time: what is new takes the place of what is old */
+  healthWrite(entries: HealthEntry[], version: number): Promise<void>;
+  healthRemove(gone: { id: string; kind: HealthKind }[]): Promise<void>;
 }
 
 /** After the app is closed iOS gives it about 30 more seconds, but only when asked */

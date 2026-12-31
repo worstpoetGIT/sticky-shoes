@@ -39,6 +39,7 @@ function FoodGoals({ open }: { open: Open }) {
       <Wanted settings={settings} open={open} />
       <Suggested open={open} />
       <TodaysCalories />
+      <Plate />
       <Maintenance />
     </>
   );
@@ -80,9 +81,8 @@ function Log({ open }: { open: Open }) {
         }}
         onCancel={editing && (() => setEditing(undefined))}
       />
-      {!editing && <Shake />}
       {!editing && (
-        <Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
+        <Grid><Shake /><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
       )}
       {!editing && today.length > 0 && (
         <>
@@ -110,7 +110,6 @@ function Log({ open }: { open: Open }) {
             ))}
           </Grid>
           <Note>Slide an entry to the left to edit or delete it.</Note>
-          <Plate />
         </>
       )}
       {!editing && <MenuToday />}

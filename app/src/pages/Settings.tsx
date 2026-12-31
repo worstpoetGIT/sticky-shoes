@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { useCredits } from '../credits';
+import { useBrutal } from '../credits';
 import { exportText, saveSettings, useData, watchless } from '../data';
 import { feel } from '../haptics';
+import { canHealth, HEALTH, turnHealth, useHealth } from '../healthSync';
 import { music } from '../core';
 import { turnCounting, useCounting } from '../counting';
 import { sendFile } from '../send';
@@ -35,9 +36,10 @@ export function Settings({ open }: { open: Open }) {
 
   const [hears, setHears] = useState(music.allowed);
   const { settings } = useData();
-  const { mine } = useCredits();
+  const brutal = useBrutal(settings.brutal);
   const watched = !watchless(settings);
   const counting = useCounting();
+  const health = useHealth();
 
   // iOS asks only once
   const allowMusic = (yes: boolean) => {
@@ -121,10 +123,24 @@ export function Settings({ open }: { open: Open }) {
         <Tile title="Notifications" value={notified === undefined ? '' : notified === 'yes' ? 'On' : 'Off'} onPress={() => open('reminders')} />
         <Tile title="Yum Yum" value={yum.email ? 'Connected' : 'Connect your recipes'} onPress={() => open('yumyum', 'settings')} />
         <Tile title="Export my data" onPress={() => void save()} />
+        {canHealth && !watched && (
+          <Toggle
+            title={HEALTH}
+            about={
+              health.why ? `Did not work: ${health.why}`
+              : health.on ? `Kept up to date by our app${health.last ? `, last at ${new Date(health.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}.`
+              : `Off. On: your ${Platform.OS === 'ios' ? '' : 'steps, '}workouts, water, food and weight go into ${HEALTH} too.`
+            }
+            on={health.on}
+            onChange={(on) => void turnHealth(on).then((allowed) => {
+              if (!allowed) Alert.alert('Nothing was allowed', Platform.OS === 'ios' ? 'You can allow it in the Health app: tap your picture, then Apps, then Sticky Shoes.' : 'You can allow it in Health Connect, under App permissions.');
+            }, fail)}
+          />
+        )}
         <Toggle
           title="Brutal honesty"
-          about="When a meal was too much, our app says so without mercy, also about your belly. Only while you want to lose weight."
-          on={settings.brutal ?? !!mine}
+          about="When you eat too much, our app says so without mercy, also about your belly. Only while you want to lose weight."
+          on={brutal}
           onChange={(brutal) => saveSettings({ brutal })}
         />
       </Grid>

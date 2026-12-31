@@ -6,6 +6,7 @@ import { useAdvice } from './advice';
 import { askOnce } from './asking';
 import { syncByItself } from './auto';
 import { useWhoPays } from './credits';
+import { keepHealth } from './healthSync';
 import { Footer } from './Footer';
 import { ChartIcon, FoodIcon, GearIcon, RingsIcon, TargetIcon } from './icons';
 import { Layer, Pager } from './Pager';
@@ -187,6 +188,9 @@ export function Main() {
   }, [select]);
 
   useWhoPays(signedIn);
+  useEffect(() => {
+    if (mayWork && signedIn && setUp === 'yes') keepHealth();
+  }, [mayWork, signedIn, setUp]);
   useLiveWeather(signedIn && setUp === 'yes', () => open('weather'));
   useAdvice(signedIn);
 

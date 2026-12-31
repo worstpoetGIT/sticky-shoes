@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { burnOf } from '../burn';
 import { dayStart, moveDay } from '../calc';
-import { useCredits } from '../credits';
-import { sayLogged, tickShake, useData } from '../data';
+import { useBrutal } from '../credits';
+import { sayLogged, setScoops, useData } from '../data';
 import { keeps, type Burned, type Kind } from '../energy';
 import type { MealName } from '../foods';
 import { feel } from '../haptics';
@@ -12,11 +12,13 @@ import { mealTimes } from '../reminders';
 import { aimOfPlan, deficitOf, deficitsOf, inWords, mealsToday, tallyOf, weekOf, type DayDeficit, type Portion, type Tally } from '../tally';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Button, Card, Note, Section, Touch } from '../ui';
+import { Shaker } from '../icons';
+import { Button, Card, CardTitle, Note, Section, Touch } from '../ui';
 import { verdictOf } from '../verdict';
 import { extraToday, planOf } from '../weight';
-import { hadShake, scoopOf, wantsShake } from '../shake';
+import { MOST_SCOOPS, scoopOf, scoopsToday, shakeWith, wantsShake } from '../shake';
 import { number } from './Today';
+import { MoreOrLess } from './Water';
 
 const KIND: Record<Kind, string> = { normal: 'Normal day', gym: 'Gym day' };
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -52,29 +54,26 @@ function Scale({ eaten, goal, hold, burned: { rest } }: Tally) {
   );
 }
 
-/** One tick for the protein shake of the evening. It is food, so it counts in the calories and the protein. */
+/** A tap for every scoop of protein, as for the water. It is food, so it counts in the calories and the protein. */
 export function Shake() {
   const data = useData();
   if (!wantsShake(data)) return null;
-  const had = hadShake(data);
-  const { calories, protein } = scoopOf(data);
+  const scoops = scoopsToday(data);
+  const one = scoopOf(data);
+  const { calories, protein = 0 } = scoops ? shakeWith(one, scoops) : one;
   return (
-    <Touch
-      name={`Protein shake today, ${had ? 'yes' : 'no'}`}
-      disabled={had === 'log'}
-      radius={22}
-      onPress={() => {
-        if (!had) feel.done();
-        tickShake();
-      }}
-      style={styles.shake}
-    >
-      <View style={[styles.tick, had && styles.ticked]}>{had && <Text style={styles.check}>✓</Text>}</View>
-      <View style={styles.named}>
-        <Text style={styles.name}>Protein shake</Text>
-        <Text style={styles.small}>{had === 'log' ? 'Already in your food log' : `${had ? 'Counted' : 'Had it this evening? Tap'}: ${protein ?? 0} g protein, ${number(calories)} kcal`}</Text>
-      </View>
-    </Touch>
+    <Card style={styles.shake}>
+      <CardTitle shape="shaker" tint={color.blue}>Protein shake</CardTitle>
+      {scoops === null ? <Text style={styles.small}>Already in your food log</Text> : (
+        <>
+          <View>
+            <Text style={styles.scoops}>{scoops}<Text style={styles.small}> {scoops === 1 ? 'scoop' : 'scoops'}</Text></Text>
+            <Text style={styles.small}>{scoops ? '' : 'One has '}{number(protein)} g protein, {number(calories)} kcal</Text>
+          </View>
+          <MoreOrLess Drawing={Shaker} less="One scoop less" more="One scoop more" none={scoops === 0} full={scoops === MOST_SCOOPS} onLess={() => setScoops(scoops - 1)} onMore={() => setScoops(scoops + 1)} />
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -145,7 +144,7 @@ const APART = 12;
 /** Is it good food: a card for every meal, to be swiped, with an honest word about it. It begins with the last one that was eaten. */
 export function Plate() {
   const data = useData();
-  const { mine } = useCredits();
+  const brutal = useBrutal(data.settings.brutal);
   const [wide, setWide] = useState(0);
   const all = mealsToday(data, mealTimes(data.settings.reminders));
   const last = all.findLastIndex((one) => 'is' in one);
@@ -176,7 +175,7 @@ export function Plate() {
                 </View>
                 {'is' in one ? (
                   <>
-                    <Text style={[styles.verdict, { color: TONE[one.is] }]}>{verdictOf({ is: one.is, meal: one.name, day: data.today, losing, brutal: data.settings.brutal ?? !!mine })}</Text>
+                    <Text style={[styles.verdict, { color: TONE[one.is] }]}>{verdictOf({ is: one.is, meal: one.name, day: data.today, losing, brutal })}</Text>
                     {one.portions.map((portion) => <Bar key={portion.name} {...portion} />)}
                     {one.portions.some(({ more }) => more) && <Text style={styles.small}>Some of it was logged without every number, so there was more in it than this.</Text>}
                   </>
@@ -410,10 +409,8 @@ const styles = StyleSheet.create({
   sign: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   spot: { width: 9, height: 9, borderRadius: 5 },
   picked: { gap: 8, alignItems: 'flex-start' },
-  shake: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.card, borderRadius: 22, padding: 16 },
-  tick: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: color.off, alignItems: 'center', justifyContent: 'center' },
-  ticked: { backgroundColor: color.green, borderColor: color.green },
-  check: { color: '#000000', fontSize: 17, lineHeight: 21, fontWeight: '700' },
+  shake: { justifyContent: 'space-between' },
+  scoops: { color: color.text, fontSize: 29, fontWeight: '700' },
   portion: { gap: 5 },
   thin: { height: 6, borderRadius: 3, backgroundColor: '#1c1c1e', overflow: 'hidden' },
   full: { height: 6, borderRadius: 3 },

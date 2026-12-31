@@ -11,7 +11,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'ActivityKit', 'AVFoundation', 'BackgroundTasks', 'CoreBluetooth', 'CoreLocation', 'MapKit', 'MediaPlayer', 'UserNotifications', 'WidgetKit'
+  s.frameworks = 'ActivityKit', 'AVFoundation', 'BackgroundTasks', 'CoreBluetooth', 'CoreLocation', 'HealthKit', 'MapKit', 'MediaPlayer', 'UserNotifications', 'WidgetKit'
 
   s.source_files = '*.{h,swift}'
   # The film of the opening, its sound, and the figures of the wrap

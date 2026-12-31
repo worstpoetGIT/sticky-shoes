@@ -1,3 +1,5 @@
+import { useBrutal } from '../credits';
+import { ENOUGH, forecastOf, wordsOf } from '../forecast';
 import { StyleSheet, View } from 'react-native';
 import { burnOf, dayChange, SPAN, WEIGHED, weekChange } from '../burn';
 import { dayStart } from '../calc';
@@ -38,6 +40,29 @@ export function WeightCard({ open }: { open: Open }) {
         </Text>
         <Text style={styles.small}>{calibration(data)}</Text>
       </View>
+    </Touch>
+  );
+}
+
+const TONE = { down: color.green, up: color.green, there: color.green, same: color.green, stuck: color.orange, more: color.orange, less: color.orange, fatter: color.red, thinner: color.red, starving: color.red };
+/** Where the weight goes at the pace of the last seven days, with an honest word about it */
+export function ForecastCard({ open }: { open: Open }) {
+  const data = useData();
+  const brutal = useBrutal(data.settings.brutal);
+  const forecast = forecastOf(data);
+  const starving = forecast?.way === 'starving';
+  return (
+    <Touch name="Weight forecast" radius={22} onPress={() => open('weight')} style={styles.forecast}>
+      <CardTitle shape="scale" tint={color.cyan}>Weight forecast</CardTitle>
+      {!forecast ? (
+        <Text style={styles.small}>Say “That was all for today” in Food, under Goals, on {ENOUGH} days of a week. Then our app tells you where your weight is going.</Text>
+      ) : (
+        <>
+          <Text style={styles.big}>{starving ? 'Eat more' : `${forecast.kilos} kg`}<Text style={styles.small}>{starving ? '' : ` ${forecast.way === 'there' ? 'around' : 'by'} ${forecast.date}`}</Text></Text>
+          <Text style={[styles.said, { color: TONE[forecast.way] }]}>{wordsOf(forecast, data.today, brutal)}</Text>
+          <Text style={styles.small}>From {forecast.days} whole days of the last 7. An estimate, not a promise.</Text>
+        </>
+      )}
     </Touch>
   );
 }
@@ -101,6 +126,8 @@ export function Weight({ open, close }: { open: Open; close: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  forecast: { width: '100%', backgroundColor: color.card, borderRadius: 22, padding: 16, gap: 8 },
+  said: { fontSize: 17, lineHeight: 23, fontWeight: '700' },
   card: { ...HALF, minHeight: 142, justifyContent: 'space-between', backgroundColor: color.card, borderRadius: 22, padding: 14, gap: 8 },
   big: { color: color.text, fontSize: 29, fontWeight: '700' },
   small: { color: color.dim, fontSize: 13, fontWeight: '400' },

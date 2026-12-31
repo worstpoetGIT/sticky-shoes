@@ -13,7 +13,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stickyshoes.watch",
-      "buildNumber": "35",
+      "buildNumber": "36",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -30,12 +30,17 @@
         ],
         "NSSupportsLiveActivities": true,
         "NSAppleMusicUsageDescription": "Lets the music page of your watch show and control what plays in Apple Music.",
-        "NSMotionUsageDescription": "Sticky Shoes counts your steps: all day long without a watch, and with one during a session on the phone."
+        "NSMotionUsageDescription": "Sticky Shoes counts your steps: all day long without a watch, and with one during a session on the phone.",
+        "NSHealthUpdateUsageDescription": "Writes your workouts, water, food and weight into Apple Health, if you turn it on in Settings.",
+        "NSHealthShareUsageDescription": "Sticky Shoes only writes into Apple Health. It reads nothing from it."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "android": {
       "package": "com.stickyshoes.app",
-      "versionCode": 35,
+      "versionCode": 36,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",
@@ -118,6 +123,14 @@
             "./assets/fonts/OpenSauceOne-ExtraBold.ttf",
             "./assets/fonts/OpenSauceOne-Black.ttf"
           ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ]
     ]

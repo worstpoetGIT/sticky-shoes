@@ -22,6 +22,12 @@ const subscribe = (tell: () => void) => {
 };
 export const useCredits = () => useSyncExternalStore(subscribe, () => state);
 
+/** Words about the body too, for whoever turned them on. Whoever builds the app has them on from the beginning. */
+export const useBrutal = (brutal?: boolean) => {
+  const { mine } = useCredits();
+  return brutal ?? !!mine;
+};
+
 export const openCredits = () => set({ open: true });
 export const closeCredits = () => set({ open: false });
 export const keepCredits = (left: string) => state.mine && set({ mine: { left } });

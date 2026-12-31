@@ -26,4 +26,7 @@ dependencies {
   implementation "androidx.core:core-ktx:1.16.0"
   // Counts the steps of the day by itself, also while the app is closed
   implementation "com.google.android.gms:play-services-fitness:21.2.0"
+  // What other apps on the phone get from ours, when somebody turns it on
+  implementation "androidx.health.connect:connect-client:1.1.0"
+  implementation "androidx.activity:activity-ktx:1.10.1"
 }
