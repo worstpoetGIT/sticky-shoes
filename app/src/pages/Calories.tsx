@@ -84,6 +84,7 @@ export function TodaysCalories() {
     return <Note>{typeof plan === 'string' ? plan : 'Fill in About you in Goals, and wear your watch for three whole days. Then our app knows what you burn.'}</Note>;
   }
   const { big, name, text, good } = inWords(tally);
+  const deficit = deficitOf(tally);
   const tint = good ? color.green : good === false ? color.red : color.text;
   const before = moveDay(today, -1);
   const forgotten = !!logged?.length && before > logged[0] && !logged.includes(before) && food.some(({ day }) => day === before);
@@ -102,6 +103,7 @@ export function TodaysCalories() {
             <Row name="Burned until midnight" value={`≈ ${number(tally.burned.all)}`} tint={color.red} />
           </View>
         ) : <Scale {...tally} />}
+        {deficit && deficit.is !== 'done' && <Row name={`${deficit.kcal < 0 ? 'Surplus' : 'Deficit'} ${deficit.is === 'goal' ? 'at your goal' : 'if you stop now'}`} value={`≈ ${number(Math.abs(deficit.kcal))}`} tint={color.green} />}
         <Text style={styles.text}>{text}</Text>
         {tally.done ? (
           <Button small title="I ate something else" onPress={() => sayLogged(today, false)} />
@@ -255,14 +257,13 @@ function DayBar({ one, most, up, chosen, onPress }: { one: DayDeficit; most: num
   );
 }
 
-/** Burned minus eaten: of today with its sum, of every one of the last seven days, and all of them together */
+/** Burned minus eaten: of every one of the last seven days, and all of them together */
 export function YourDeficit() {
   const data = useData();
   const tally = tallyOf(data);
   const week = deficitsOf(data);
   const [picked, setPicked] = useState<string | null>(null);
   if (!tally || !week) return null;
-  const now = deficitOf(tally);
   const most = Math.max(500, ...week.days.map(({ kcal }) => Math.abs(kcal)));
   const up = 20 + Math.max(24, ...week.days.map(({ kcal }) => (Math.max(0, kcal) / most) * TALL));
   const down = Math.max(0, ...week.days.map(({ kcal }) => (Math.max(0, -kcal) / most) * TALL));
@@ -270,19 +271,6 @@ export function YourDeficit() {
   return (
     <>
       <Section big>Your deficit</Section>
-      {now && now.is !== 'done' && (
-        <Card style={styles.wide}>
-          <View accessible>
-            <Text style={[styles.big, { color: now.kcal >= 0 === tally.aim <= 0 ? color.green : color.text }]}>≈ {number(Math.abs(now.kcal))}</Text>
-            <Text style={styles.name}>kcal {named(now.kcal)} today, if you {now.is === 'goal' ? 'eat up to your goal' : 'stop eating now'}</Text>
-          </View>
-          <View style={styles.rows}>
-            <Row name="You burn" value={`≈ ${number(now.burned)}`} tint={color.red} />
-            <Row name={now.is === 'goal' ? 'Your food goal' : 'You ate'} value={`− ${number(now.eaten)}`} tint={color.orange} />
-            <Row strong name={now.kcal < 0 ? 'Surplus' : 'Deficit'} value={`≈ ${number(Math.abs(now.kcal))}`} />
-          </View>
-        </Card>
-      )}
       <Card style={styles.wide}>
         <Text style={styles.kind}>Last 7 days</Text>
         <View style={[styles.days, { height: up + down + 26 }]}>
@@ -299,7 +287,7 @@ export function YourDeficit() {
             <Text style={styles.name}>{dayStart(one.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
             <Text style={styles.text}>
               {one.is === 'whole' ? `You ate ${number(one.eaten)} and burned about ${number(one.burned)}: ≈ ${number(Math.abs(one.kcal))} kcal ${named(one.kcal)}.${one.judged === 'little' ? ' That was too little food.' : ''}`
-                : one.is === 'today' ? 'Not over yet. Tap “That was all for today” after your last meal.'
+                : one.is === 'today' ? 'Not over yet. Tap “That was all for today” in Food, under Goals, after your last meal.'
                 : one.is === 'part' ? `${number(one.eaten)} kcal logged. Was that all you ate?`
                 : 'No food logged, so nobody knows.'}
             </Text>
@@ -339,7 +327,7 @@ export function ThisWeek() {
           </Text>
         </Card>
       ) : (
-        <Note>Finish a day with “That was all for today”, and your week begins to count.</Note>
+        <Note>Finish a day with “That was all for today” in Food, under Goals, and your week begins to count.</Note>
       )}
     </>
   );

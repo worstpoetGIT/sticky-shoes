@@ -40,8 +40,8 @@ test('nothing that moves uses something that is not there yet, itself neither', 
   const below = "export const f = () => { 'worklet'; return g(); }; const g = () => { 'worklet'; return 1; };";
   const good = "const g = () => { 'worklet'; return 1; }; export const f = () => { 'worklet'; return g(); };";
   assert.deepEqual([self, below, good].map((code) => tooEarly(code, join(here, 'x.tsx'))), [['g'], ['g'], []]);
-  const files = ['', 'pages/'].flatMap((folder) => readdirSync(join(here, folder)).filter((name) => /\.tsx?$/.test(name) && !name.includes('.test.')).map((name) => folder + name));
+  const files = ['', 'pages/', 'wrap/'].flatMap((folder) => readdirSync(join(here, folder)).filter((name) => /\.tsx?$/.test(name) && !name.includes('.test.')).map((name) => folder + name));
   const moving = files.filter((name) => /'worklet'|react-native-(reanimated|worklets|skia|gesture-handler)/.test(readFileSync(join(here, name), 'utf8')));
-  assert.ok(moving.includes('Route.tsx') && moving.length > 6, `${moving}`);
+  assert.ok(moving.includes('Route.tsx') && moving.includes('wrap/Show.tsx') && moving.length > 6, `${moving}`);
   for (const name of moving) assert.deepEqual(tooEarly(readFileSync(join(here, name), 'utf8'), join(here, name)), [], name);
 });

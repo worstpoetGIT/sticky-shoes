@@ -39,7 +39,7 @@ export function Goals({ open }: { open: Open }) {
       )}
       <Section>ABOUT YOU</Section>
       <AboutYou {...edit} />
-      <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food.</Note>
+      <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food, under What you want.</Note>
     </>
   );
 }

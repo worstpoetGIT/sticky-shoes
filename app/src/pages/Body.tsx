@@ -11,7 +11,7 @@ import { Button, Card, Grid, Head, Label, Note, Section, Status, Tile, Touch, Wo
 import { aimOf, eatGoal, monthsOf } from '../weight';
 import { useMayAsk } from '../workOut';
 import type { Open } from '../../App';
-import { Goal, TargetWeight, Weekdays, type Edit } from './forms';
+import { EveryDay, Goal, TargetWeight, Weekdays, type Edit } from './forms';
 import { number } from './Today';
 
 const GOOGLE = 'Our app works out your goals by itself. Google only thinks of meals that fit them. It gets what you write here and your goals, but never your name, email, age or weight. Leave it empty if you do not want that.';
@@ -83,9 +83,10 @@ export function Body({ close }: { close: () => void }) {
   const { settings } = useData();
   useEditing();
   const edit = { settings, change: saveSettings };
+  const { food, foodGym, gymDays } = settings;
   return (
     <>
-      <Head title="About your day"><Button small title="Done" onPress={close} /></Head>
+      <Head title="What you want"><Button small title="Done" onPress={close} /></Head>
       <Note>A few questions, so that the numbers and the meals fit you.</Note>
       <Section big>Your work and your food</Section>
       <YourDay {...edit} />
@@ -93,6 +94,12 @@ export function Body({ close }: { close: () => void }) {
       <Looks {...edit} />
       <Section big>Target weight</Section>
       <TargetWeight short {...edit} />
+      <Section big>Change your goals yourself</Section>
+      <EveryDay {...edit} only={['food']}>
+        {food > 0 && gymDays.length > 0 && <Goal name="Food, gym day" unit="kcal" step={50} most={10_000} tint={color.orange} value={foodGym || food} onChange={(value) => saveSettings({ foodGym: value })} />}
+        <Goal name="Protein" unit="g" step={5} most={500} tint={color.blue} value={proteinOf(settings)} onChange={(protein) => saveSettings({ protein })} />
+      </EveryDay>
+      <Note>With food at 0 it follows your target weight, and with protein at 0 it is 1.6 g for every kilo you weigh.</Note>
       <Button strong title="Done" onPress={close} />
     </>
   );
@@ -159,7 +166,7 @@ export function Suggested({ open }: { open: Open }) {
           <Button strong title="Answer the questions" onPress={() => open('body')} />
         </Card>
       )}
-      {!reason && <Note>Set how much you want to lose or gain under Target weight, then our app works out your goals.</Note>}
+      {!reason && <Note>Tap “What you want” and set how much you want to lose or gain, then our app works out your goals.</Note>}
       {reason && advice && (
         <Card style={[styles.wide, styles.suggested]}>
           <Better name={advice.eatGym ? 'Eat, normal day' : 'Eat'} tint={color.orange} unit="kcal" to={advice.eat} now={eatGoal(data, normalDay)} />

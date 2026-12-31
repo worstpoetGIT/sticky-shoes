@@ -74,6 +74,8 @@ workflows:
         ignore_failure: true
         script: |
           OUT="$CM_BUILD_DIR/out"
+          # The app file says it in its own name when the wrap did not play to its end
+          trap 'grep -qs "^pictured" "$OUT/wrap-check.txt" || for F in "$CM_BUILD_DIR"/StickyShoes*.ipa; do mv "$F" "$CM_BUILD_DIR/WRAP-NOT-OK-$(basename "$F")"; done' EXIT
           ID=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
           found = [(r, d) for r, all in json.load(sys.stdin)['devices'].items() if 'iOS-26' in r for d in all if 'iPhone' in d['name'] and 'Pro' in d['name'] and 'Max' not in d['name']]
@@ -84,11 +86,12 @@ workflows:
           xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/screen.mp4" &
           FILM=$!
           sleep 3
-          xcrun simctl launch "$ID" com.stickyshoes.watch
+          APP_ID=$(xcrun simctl launch "$ID" com.stickyshoes.watch | awk '{print $2}')
           DATA=$(xcrun simctl get_app_container "$ID" com.stickyshoes.watch data)
           for i in $(seq 1 90); do
             sleep 5
             grep -qs "^done\|^failed" "$DATA/Documents/wrap-check.txt" && break
+            kill -0 "$APP_ID" 2>/dev/null || { echo "The app died"; break; }
             test $i = 20 && kill -INT $FILM
           done
           kill -INT $FILM 2>/dev/null || true

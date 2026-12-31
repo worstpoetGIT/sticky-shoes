@@ -94,18 +94,16 @@ export function inWords({ done, eaten, goal, hold, burned, aim }: Tally): Said {
   return { big, name, text: `${sums} Your body keeps the rest. One day does not matter: the week counts.`, good: null };
 }
 
-const tens = (value: number) => Math.round(value / 10) * 10;
-
 /**
  * Burned minus eaten. Above 0 is a deficit, below it a surplus. While somebody still eats: where the day ends up at the food goal, and past
  * the goal if nothing more is eaten. Never what it would be right now, which is huge every morning and means nothing. Null without a goal.
  */
 export type Deficit = { kcal: number; burned: number; eaten: number; is: 'done' | 'goal' | 'now' };
 export function deficitOf({ done, eaten, goal, hold, burned }: Tally): Deficit | null {
-  if (done) return { kcal: tens(burned.all - eaten), burned: burned.all, eaten, is: 'done' };
+  if (done) return { kcal: burned.all - eaten, burned: burned.all, eaten, is: 'done' };
   if (!goal) return null;
   const until = Math.max(goal, eaten);
-  return { kcal: tens(hold - until), burned: hold, eaten: until, is: eaten < goal ? 'goal' : 'now' };
+  return { kcal: hold - until, burned: hold, eaten: until, is: eaten < goal ? 'goal' : 'now' };
 }
 
 /** `part`: something was logged, but nobody said that it was all. Then a number would be wrong, and there is none. */
@@ -123,7 +121,7 @@ export function deficitsOf(data: Data): { days: DayDeficit[]; count: number; kca
     const closed = whole.has(day) || (day === today && !!settings.logged?.includes(day) && days[day]?.calories != null);
     if (!closed) return { day, is: day === today ? 'today' : ate > 0 ? 'part' : 'none', kcal: 0, eaten: ate, burned: 0, judged: null };
     const burned = burnedOn(data, kindOf(data, day), days[day].calories!)!;
-    return { day, is: 'whole', kcal: tens(burned.all - ate), eaten: ate, burned: burned.all, judged: judge(ate, burned, aim) };
+    return { day, is: 'whole', kcal: burned.all - ate, eaten: ate, burned: burned.all, judged: judge(ate, burned, aim) };
   });
   const known = list.filter((one) => one.is === 'whole');
   const kcal = known.reduce((sum, one) => sum + one.kcal, 0);

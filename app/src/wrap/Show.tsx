@@ -81,7 +81,10 @@ function hold(held: boolean) {
 }
 
 /** Where the bars are, below the camera of the phone */
-export const barsAt = (top: number) => Math.max(top, 10) + 2;
+export const barsAt = (top: number) => {
+  'worklet';
+  return Math.max(top, 10) + 2;
+};
 const BAR = { high: 3, apart: 4, edge: 12 };
 /** One bar for every slide: those before are full, and the one of now fills up while it runs */
 function drawBars(canvas: SkCanvas, count: number, index: number, part: number, width: number, y: number) {

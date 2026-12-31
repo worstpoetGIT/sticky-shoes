@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { remove, saveFood, saveSettings, useData } from '../data';
+import { remove, saveFood, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
 import { mealAt, proteinOf, together } from '../foods';
 import { mealTimes } from '../reminders';
+import { plateOf } from '../tally';
 import { useMinute } from '../useMinute';
 import { feel } from '../haptics';
 import { Swipe } from '../Swipe';
@@ -14,8 +15,7 @@ import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { MealIdeas, Suggested, Wanted } from './Body';
-import { Maintenance, Plate, ThisWeek, TodaysCalories, Shake, YourDeficit } from './Calories';
-import { EveryDay, Goal, TargetWeight } from './forms';
+import { Maintenance, Plate, TodaysCalories, Shake } from './Calories';
 import { inside } from './Meal';
 import { Menu, MenuToday } from './Menu';
 import { clock, longDate, number } from './Today';
@@ -27,33 +27,20 @@ export function Food({ open }: { open: Open }) {
     <>
       <Head over={longDate(new Date())} title="Food" />
       <Choice options={FOOD_VIEWS} chosen={view} onChoose={showFood} />
-      {view === 'Log' ? <Log open={open} /> : view === 'Plan' ? <Menu open={open} /> : <FoodGoals open={open} />}
+      {view === 'Log' ? <Log open={open} /> : view === 'Plan' ? <><Menu open={open} /><MealIdeas /></> : <FoodGoals open={open} />}
     </>
   );
 }
 
+/** In the order somebody thinks of it: the wish, the goals that follow from it, today, and what a body burns. The numbers of other days are in History. */
 function FoodGoals({ open }: { open: Open }) {
   const { settings } = useData();
-  const edit = { settings, change: saveSettings };
-  const { food, foodGym, gymDays } = settings;
   return (
     <>
-      <TodaysCalories />
-      <YourDeficit />
-      <Maintenance />
-      <ThisWeek />
-      <Plate />
-      <Suggested open={open} />
-      <MealIdeas />
       <Wanted settings={settings} open={open} />
-      <Section big>Target weight</Section>
-      <TargetWeight short {...edit} />
-      <Section big>Change it yourself</Section>
-      <EveryDay {...edit} only={['food']}>
-        {food > 0 && gymDays.length > 0 && <Goal name="Food, gym day" unit="kcal" step={50} most={10_000} tint={color.orange} value={foodGym || food} onChange={(value) => saveSettings({ foodGym: value })} />}
-        <Goal name="Protein" unit="g" step={5} most={500} tint={color.blue} value={proteinOf(settings)} onChange={(protein) => saveSettings({ protein })} />
-      </EveryDay>
-      <Note>With food at 0 it follows your target weight, and with protein at 0 it is 1.6 g for every kilo you weigh.</Note>
+      <Suggested open={open} />
+      <TodaysCalories />
+      <Maintenance />
     </>
   );
 }
@@ -70,6 +57,8 @@ function Log({ open }: { open: Open }) {
   const today = data.food.filter((item) => item.day === data.today);
   const { calories, protein, fat, carbs, fibre } = together(today);
   const wanted = proteinOf(data.settings);
+  // Then they stand below with a bar each, and not twice
+  const judged = plateOf(data).length > 0;
 
   const edit = (item: (typeof data.food)[number]) => {
     setSlid(undefined);
@@ -103,10 +92,10 @@ function Log({ open }: { open: Open }) {
           <Section>TODAY</Section>
           <Grid>
             <Fact name="Eaten" tint={color.orange} value={number(calories)} unit="kcal" under={goal > 0 ? `of ${number(goal)}` : ''} />
-            {protein !== undefined && <Fact name="Protein" tint={wanted && protein >= wanted ? color.green : color.soft} value={number(protein)} unit="g" under={wanted ? `of ${wanted}` : ''} />}
-            {fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
-            {carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
-            {fibre !== undefined && <Fact name="Fibre" value={number(fibre)} unit="g" />}
+            {!judged && protein !== undefined && <Fact name="Protein" tint={wanted && protein >= wanted ? color.green : color.soft} value={number(protein)} unit="g" under={wanted ? `of ${wanted}` : ''} />}
+            {!judged && fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
+            {!judged && carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
+            {!judged && fibre !== undefined && <Fact name="Fibre" value={number(fibre)} unit="g" />}
           </Grid>
           <Grid>
             {today.map((item) => (
@@ -124,6 +113,7 @@ function Log({ open }: { open: Open }) {
             ))}
           </Grid>
           <Note>Slide an entry to the left to edit or delete it.</Note>
+          <Plate />
         </>
       )}
       {!editing && <MenuToday />}
