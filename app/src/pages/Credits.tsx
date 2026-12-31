@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { askedToday, dollars, lookAtCredits, tellBalance, useCredits } from '../credits';
+import { askedToday, dollars, lookAtCredits, seenAtGoogle, tellBalance, useCredits } from '../credits';
 import { feel } from '../haptics';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Fact, Field, Grid, Head, Label, Note, Status } from '../ui';
+import { FromGoogle } from './FromGoogle';
 
 /** "gemini-3.5-flash-lite" as people say it */
 const nameOf = (model: string) => model.replace(/^gemini-/, '').split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
@@ -18,9 +19,27 @@ export function Credits({ close }: { close: () => void }) {
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState('');
   const [paying, setPaying] = useState(false);
+  // Google is looked at with every visit to this page, once somebody has signed in there
+  const [google, setGoogle] = useState<'idle' | 'looking' | 'open'>(() => (seenAtGoogle() ? 'looking' : 'idle'));
+  const [why, setWhy] = useState('');
   useEffect(() => void lookAtCredits(), []);
   if (!credits) return <Head title="Credits"><Button small title="Done" onPress={close} /></Head>;
   const { paid, spent, month, models } = credits;
+  const at = seenAtGoogle();
+  const read = (left: number) =>
+    tellBalance(Math.max(0, left)).then(() => {
+      setWhy('');
+      setProblem('');
+      setGoogle('idle');
+      feel.done();
+    }, (error) => {
+      setWhy(error instanceof Error ? error.message : String(error));
+      setGoogle('idle');
+    });
+  const failed = (said: string) => {
+    setWhy(said);
+    setGoogle('idle');
+  };
   const save = () =>
     tellBalance(Number(typed)).then(() => {
       setTyped('');
@@ -33,8 +52,10 @@ export function Credits({ close }: { close: () => void }) {
       <Head title="Credits"><Button small title="Done" onPress={close} /></Head>
       <Card style={styles.wide}>
         <Label>Left for Gemini</Label>
-        <Text style={styles.left}>{paid ? dollars(paid - spent) : '–'}</Text>
-        <Text style={styles.soft}>{paid ? `${dollars(spent)} used of ${dollars(paid)}. Goes down with every answer.` : 'Nothing paid in yet.'}</Text>
+        <Text style={styles.left}>{at ? dollars(paid - spent) : '–'}</Text>
+        <Text style={styles.soft}>
+          {google === 'looking' ? 'Looking at Google…' : at ? `Google showed this ${at}. Every answer since then is taken off.` : 'Not read from Google yet.'}
+        </Text>
       </Card>
       <Grid>
         <Fact name="Today" value={String(askedToday(credits))} unit={askedToday(credits) === 1 ? 'question' : 'questions'} tint={color.orange} />
@@ -43,8 +64,12 @@ export function Credits({ close }: { close: () => void }) {
           <Fact key={name} name={nameOf(name)} value={String(asked)} unit="asked" under={`${cents(cost)}${late ? `, ${late} too slow` : ''}, in 30 days`} />
         ))}
       </Grid>
+      {google === 'looking' && <FromGoogle key="look" seen={false} onRead={read} onAsked={() => failed('Google wants you to sign in again.')} onFailed={failed} close={() => setGoogle('idle')} />}
+      {google === 'open' && <FromGoogle key="open" seen onRead={read} onAsked={() => {}} onFailed={failed} close={() => setGoogle('idle')} />}
+      {google !== 'looking' && <Button strong={!at || why !== ''} title={at && !why ? 'Look at Google again' : 'Get it from Google'} onPress={() => setGoogle(at && !why ? 'looking' : 'open')} />}
+      {why !== '' && <Status failed>{why}</Status>}
       {!paying ? (
-        <Button title="Correct the balance" onPress={() => setPaying(true)} />
+        why !== '' && <Button title="Type it instead" onPress={() => setPaying(true)} />
       ) : (
         <>
           <Card style={styles.wide}>
@@ -55,7 +80,7 @@ export function Credits({ close }: { close: () => void }) {
         </>
       )}
       {problem !== '' && <Status failed>{problem}</Status>}
-      <Note>Google shows the balance only on its own page and gives it to no app. Our server knows what every answer cost and takes it off. What was bought with the same key somewhere else it cannot know. After that, and after adding credits, tap "Correct the balance" and type what Google shows.</Note>
+      <Note>Google shows the credits only on its own page. Sign in there once, and our app reads the number from that page whenever you open this one. The sign-in stays on this phone: our app sees neither your password nor your account.</Note>
     </>
   );
 }

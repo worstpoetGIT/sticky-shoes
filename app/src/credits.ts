@@ -14,6 +14,7 @@ export type Credits = {
   models: { name: string; asked: number; late: number; cost: number; today: number }[];
 };
 const KEPT = 'credits';
+const SEEN = 'credits_seen';
 let state: Credits | null = JSON.parse(noted(KEPT) || 'null');
 let opener = () => {};
 const listeners = new Set<() => void>();
@@ -38,13 +39,22 @@ export async function lookAtCredits() {
 }
 export async function tellBalance(dollars: number) {
   await askServer('/credits', { dollars });
+  note(SEEN, new Date().toISOString());
   await lookAtCredits();
+}
+
+/** When Google's own page was last read, in words. Null: never. */
+export function seenAtGoogle() {
+  const then = new Date(noted(SEEN) || NaN);
+  if (Number.isNaN(then.getTime())) return null;
+  const time = then.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${then.toDateString() === new Date().toDateString() ? 'today' : `on ${then.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`} at ${time}`;
 }
 
 export const dollars = (millionths: number) => `$${(Math.max(0, millionths) / 1e6).toFixed(2)}`;
 export const askedToday = ({ models }: Credits) => models.reduce((sum, { today }) => sum + today, 0);
-/** For the top of every page. Counted by ourselves, so never quite exact. */
-export const inShort = (credits: Credits) => (credits.paid ? `≈ ${dollars(credits.paid - credits.spent)}` : `free key · ${askedToday(credits)} today`);
+/** For the top of every page. No amount before Google itself has told one. */
+export const inShort = ({ paid, spent }: Credits) => (seenAtGoogle() ? dollars(paid - spent) : 'Credits');
 
 export const openCredits = () => opener();
 /** Looks every minute while the app is open. Everyone but the one who pays is asked only once. */

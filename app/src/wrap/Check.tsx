@@ -23,7 +23,7 @@ const TOLD: Told[] = [
 const say = (line: string) => {
   const file = new File(Paths.document, 'wrap-check.txt');
   if (!file.exists) file.create();
-  file.write(`${file.textSync()}${line}\n`);
+  file.writeSync(`${file.textSync()}${line}\n`);
 };
 
 export function Check() {
@@ -42,7 +42,7 @@ export function Check() {
     say(`shown: ${JSON.stringify(late.value)}`);
     const began = Date.now();
     try {
-      new File(await lastSlide(tools, TOLD, 'wrap-check')).copy(new File(Paths.document, 'wrap-check.png'));
+      new File(await lastSlide(tools, TOLD, 'wrap-check')).copySync(new File(Paths.document, 'wrap-check.png'));
       say(`pictured in ${Date.now() - began} ms`);
     } catch (error) {
       say(`failed: ${error}`);
