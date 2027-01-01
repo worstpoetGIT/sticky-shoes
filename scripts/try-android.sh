@@ -20,6 +20,8 @@ adb logcat -d > tried/log-opened.txt
 # The recording by itself, with the app closed and the screen off
 adb root >/dev/null; sleep 3
 adb shell am force-stop $app
+# Android tells everyone that the app was closed, and takes the GPS away from it. On a busy emulator that comes seconds later.
+sleep 20
 for one in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $app android.permission.$one; done
 adb shell settings put secure location_mode 3
 adb emu geo fix -6.2600 53.3400

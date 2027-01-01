@@ -130,3 +130,14 @@ test('who burns more today may eat more today, in the same number everywhere, an
   // By the weight of these days
   assert.ok(of(500, { profile: { born: 1996, height: 180, weight: 95, sex: 'male' } }).hold > 2530);
 });
+
+test('a brunch gets what belongs to breakfast and lunch, and both are gone', () => {
+  const times = { breakfast: 480, lunch: 780, dinner: 1140 };
+  const at = (hour: number, minute = 0) => new Date(2026, 6, 2, hour, minute).getTime();
+  const all = data([{ ...meal(80, 12, 45, 170) }, { ...meal(24, 1, 0, 1) }], { protein: 150 });
+  all.food = [{ ...all.food[0], time: at(11, 15), meal: 'brunch' }, { ...all.food[1], time: at(12, 10) }];
+  const [brunch, dinner, ...rest] = mealsToday(all, times);
+  // 65 of 100 parts of 2320. The shake an hour later was part of it.
+  assert.deepEqual([rest.length, brunch.name, brunch.aim, 'is' in brunch && [brunch.kcal, brunch.is]], [0, 'brunch', 1510, [1505, 'good']]);
+  assert.deepEqual([dinner.name, dinner.aim], ['dinner', 820]);
+});

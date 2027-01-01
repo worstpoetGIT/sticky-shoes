@@ -96,3 +96,9 @@ test('on Monday the receipt says what the week was, before that nobody knows', (
   assert.equal(receipts('2026-12-27', { days, activity, sleep })[0], 'See how your last week went.');
   assert.equal(receipts('2026-12-28', {})[0], 'See how your last week went.');
 });
+
+test('after a brunch nobody is asked for breakfast or lunch, only for dinner', () => {
+  const brunch = { id: 'b', day: '2026-12-25', time: at(10, 30), name: 'Eggs and pancakes', calories: 900, meal: 'brunch' as const };
+  assert.deepEqual(today(noticesOf(data({ reminders: only('meals') }, { food: [brunch] }), at(11))).map(({ kind }) => kind), ['dinner']);
+  assert.deepEqual(today(noticesOf(data({ reminders: only('meals') }, { food: [{ ...brunch, meal: undefined }] }), at(11))).map(({ kind }) => kind), ['lunch', 'dinner']);
+});

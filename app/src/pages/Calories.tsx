@@ -1,9 +1,10 @@
 // Eating and burning in plain words, on the first page of Food: what is left today, whether it is good food, and what keeps the weight
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { burnOf } from '../burn';
 import { dayStart, moveDay } from '../calc';
 import { useBrutal } from '../credits';
+import { Deck } from '../Deck';
 import { sayLogged, setScoops, useData } from '../data';
 import { keeps, type Burned, type Kind } from '../energy';
 import type { MealName } from '../foods';
@@ -137,15 +138,13 @@ export function TodaysCalories() {
 
 const PLATE: Record<Portion['name'], string> = { Protein: color.blue, Fibre: color.green, Fat: color.orange, Carbs: color.violet };
 
-const MEAL: Record<MealName, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+export const MEAL: Record<MealName, string> = { breakfast: 'Breakfast', brunch: 'Brunch', lunch: 'Lunch', dinner: 'Dinner' };
 const TONE = { little: color.orange, good: color.green, much: color.red };
-const APART = 12;
 
 /** Is it good food: a card for every meal, to be swiped, with an honest word about it. It begins with the last one that was eaten. */
 export function Plate() {
   const data = useData();
   const brutal = useBrutal(data.settings.brutal);
-  const [wide, setWide] = useState(0);
   const all = mealsToday(data, mealTimes(data.settings.reminders));
   const last = all.findLastIndex((one) => 'is' in one);
   if (last < 0) return null;
@@ -153,38 +152,23 @@ export function Plate() {
   return (
     <>
       <Section big>Is it good food?</Section>
-      <View style={styles.row} onLayout={({ nativeEvent }) => setWide(nativeEvent.layout.width)}>
-        {wide > 0 && (
-          <ScrollView
-            key={`${last} ${wide}`}
-            horizontal
-            nestedScrollEnabled
-            directionalLockEnabled
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            disableIntervalMomentum
-            snapToInterval={wide + APART}
-            contentOffset={{ x: last * (wide + APART), y: 0 }}
-            contentContainerStyle={styles.meals}
-          >
-            {all.map((one) => (
-              <Card key={one.name} style={[styles.wide, styles.roomy, { width: wide }]}>
-                <View style={styles.between}>
-                  <Text style={styles.mealName}>{MEAL[one.name]}</Text>
-                  <Text style={styles.value}>{'is' in one ? number(one.kcal) : '–'}<Text style={styles.small}> of about {number(one.aim)} kcal</Text></Text>
-                </View>
-                {'is' in one ? (
-                  <>
-                    <Text style={[styles.verdict, { color: TONE[one.is] }]}>{verdictOf({ is: one.is, meal: one.name, day: data.today, losing, brutal })}</Text>
-                    {one.portions.map((portion) => <Bar key={portion.name} {...portion} />)}
-                    {one.portions.some(({ more }) => more) && <Text style={styles.small}>Some of it was logged without every number, so there was more in it than this.</Text>}
-                  </>
-                ) : <Text style={styles.small}>Nothing logged for {one.name} yet.</Text>}
-              </Card>
-            ))}
-          </ScrollView>
-        )}
-      </View>
+      <Deck at={last}>
+        {all.map((one) => (
+          <Card key={one.name} style={[styles.wide, styles.roomy, styles.tall]}>
+            <View style={styles.between}>
+              <Text style={styles.mealName}>{MEAL[one.name]}</Text>
+              <Text style={styles.value}>{'is' in one ? number(one.kcal) : '–'}<Text style={styles.small}> of about {number(one.aim)} kcal</Text></Text>
+            </View>
+            {'is' in one ? (
+              <>
+                <Text style={[styles.verdict, { color: TONE[one.is] }]}>{verdictOf({ is: one.is, meal: one.name, day: data.today, losing, brutal })}</Text>
+                {one.portions.map((portion) => <Bar key={portion.name} {...portion} />)}
+                {one.portions.some(({ more }) => more) && <Text style={styles.small}>Some of it was logged without every number, so there was more in it than this.</Text>}
+              </>
+            ) : <Text style={styles.small}>Nothing logged for {one.name} yet.</Text>}
+          </Card>
+        ))}
+      </Deck>
     </>
   );
 }
@@ -375,8 +359,7 @@ export function ThisWeek() {
 const styles = StyleSheet.create({
   wide: { width: '100%', padding: 16, gap: 12 },
   roomy: { gap: 16 },
-  row: { width: '100%' },
-  meals: { gap: APART },
+  tall: { flexGrow: 1 },
   mealName: { color: color.text, fontSize: 22, fontWeight: '800' },
   verdict: { fontSize: 17, lineHeight: 23, fontWeight: '700' },
   kind: { color: color.dim, fontSize: 14, fontWeight: '600' },

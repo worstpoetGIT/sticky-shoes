@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { remove, saveFood, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
-import { mealAt, proteinOf, together } from '../foods';
+import { eatenAt, MEALS, mealNow, mealsIn, mealsOf, proteinOf, together, type MealName } from '../foods';
 import { mealTimes } from '../reminders';
 import { useMinute } from '../useMinute';
 import { feel } from '../haptics';
@@ -14,7 +14,7 @@ import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { MealIdeas, Suggested, Wanted } from './Body';
-import { Maintenance, Plate, TodaysCalories, Shake } from './Calories';
+import { Maintenance, MEAL, Plate, TodaysCalories, Shake } from './Calories';
 import { inside } from './Meal';
 import { Menu, MenuToday } from './Menu';
 import { clock, longDate, number } from './Today';
@@ -50,16 +50,26 @@ function Log({ open }: { open: Open }) {
   const [editing, setEditing] = useState<(typeof data.food)[number]>();
   const [slid, setSlid] = useState<string>();
   const goal = eatGoal(data);
-  const minute = useMinute();
-  const meal = mealAt(minute, mealTimes(data.settings.reminders));
+  useMinute();
+  // The one somebody chose for what comes next, else the one it is time for
+  const [chosen, setChosen] = useState<MealName>();
   // Put together in an earlier version
   const { meals = [] } = data.settings;
   const today = data.food.filter((item) => item.day === data.today);
+  const times = mealTimes(data.settings.reminders);
+  const meal = chosen ?? (editing ? mealsIn(data.food.filter((item) => item.day === editing.day), times)(editing) : mealNow(today, Date.now(), times));
   const { calories, protein, fat, carbs, fibre } = together(today);
+  const slot = meal;
+  const eaten = mealsOf(today, times);
+  const cards = MEALS.map((name) => {
+    const items = eaten.find((one) => one.name === name)?.items ?? [];
+    return { ask: editing ? `${MEAL[name]}: what was it?` : `What’s for ${name}?`, under: items.length ? `${number(together(items).calories)} kcal so far` : 'Nothing logged yet' };
+  });
   const wanted = proteinOf(data.settings);
 
   const edit = (item: (typeof data.food)[number]) => {
     setSlid(undefined);
+    setChosen(undefined);
     setEditing(item);
   };
   const erase = (id: string) => {
@@ -73,13 +83,20 @@ function Log({ open }: { open: Open }) {
       <FoodForm
         key={editing?.id ?? 'new'}
         old={editing}
-        ask={editing ? 'What was it?' : `What’s for ${meal}?`}
+        ask="What was it?"
+        deck={{ cards, at: MEALS.indexOf(meal), onLand: (index) => setChosen(MEALS[index]) }}
         button={editing ? 'Save' : 'Add'}
         onSave={(item) => {
-          saveFood(item, editing);
+          // Another meal has another time. The same one keeps its own.
+          const moved = !editing || mealsIn(today, times)(editing) !== meal;
+          saveFood(item, editing, meal, moved ? eatenAt(meal, Date.now(), times) : editing.time);
           setEditing(undefined);
+          setChosen(undefined);
         }}
-        onCancel={editing && (() => setEditing(undefined))}
+        onCancel={editing && (() => {
+          setEditing(undefined);
+          setChosen(undefined);
+        })}
       />
       {!editing && (
         <Grid><Shake /><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
@@ -129,7 +146,8 @@ function Log({ open }: { open: Open }) {
                     small
                     title="+ Eat"
                     onPress={() => {
-                      saveFood({ name: meal.name, ...together(meal.items) });
+                      saveFood({ name: meal.name, ...together(meal.items) }, undefined, slot, eatenAt(slot, Date.now(), times));
+                      setChosen(undefined);
                       feel.done();
                     }}
                   />

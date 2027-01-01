@@ -3,7 +3,20 @@ import { dayStart } from './calc.ts';
 import { MEALS, type MealName } from './foods.ts';
 
 /** So much of a day belongs to each meal */
-export const SHARE: Record<MealName, number> = { breakfast: 0.25, lunch: 0.4, dinner: 0.35 };
+const SHARE = { breakfast: 0.25, lunch: 0.4, dinner: 0.35 };
+/**
+ * The meals of a day, and what belongs to each. Brunch is breakfast and lunch in one, so it gets what belongs to both, and they are gone.
+ * Whoever had one of them as well has a smaller brunch.
+ */
+export function sharesOf(eaten: MealName[]): [MealName, number][] {
+  const had = (name: MealName) => eaten.includes(name);
+  if (!had('brunch')) return [['breakfast', SHARE.breakfast], ['lunch', SHARE.lunch], ['dinner', SHARE.dinner]];
+  const both = had('breakfast') && had('lunch');
+  const brunch = both ? 0.2 : (had('breakfast') ? 0 : SHARE.breakfast) + (had('lunch') ? 0 : SHARE.lunch);
+  const all: [MealName, number][] = [...(had('breakfast') ? [['breakfast', SHARE.breakfast] as [MealName, number]] : []), ['brunch', brunch], ...(had('lunch') ? [['lunch', SHARE.lunch] as [MealName, number]] : []), ['dinner', SHARE.dinner]];
+  const sum = all.reduce((total, [, share]) => total + share, 0);
+  return all.map(([name, share]) => [name, share / sum]);
+}
 export type Is = 'little' | 'good' | 'much';
 /** Near the mark is on the mark */
 export const isIt = (kcal: number, aim: number): Is => (kcal < 0.75 * aim ? 'little' : kcal <= 1.15 * aim ? 'good' : 'much');

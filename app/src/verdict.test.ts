@@ -2,11 +2,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lastDays } from './calc.ts';
 import { MEALS } from './foods.ts';
-import { isIt, SHARE, verdictOf } from './verdict.ts';
+import { isIt, sharesOf, verdictOf } from './verdict.ts';
 
 test('too little, right and too much of a meal', () => {
   assert.deepEqual([300, 449, 450, 600, 690, 691].map((kcal) => isIt(kcal, 600)), ['little', 'little', 'good', 'good', 'good', 'much']);
-  assert.equal(MEALS.reduce((sum, meal) => sum + SHARE[meal] * 100, 0), 100);
+});
+
+test('the meals of a day always make a whole day, and brunch is breakfast and lunch in one', () => {
+  const of = (...eaten: Parameters<typeof sharesOf>[0]) => sharesOf(eaten).map(([name, share]) => [name, Math.round(share * 100)]);
+  assert.deepEqual(of(), [['breakfast', 25], ['lunch', 40], ['dinner', 35]]);
+  assert.deepEqual(of('brunch'), [['brunch', 65], ['dinner', 35]]);
+  assert.deepEqual(of('breakfast', 'brunch'), [['breakfast', 25], ['brunch', 40], ['dinner', 35]]);
+  assert.deepEqual(of('brunch', 'lunch'), [['brunch', 25], ['lunch', 40], ['dinner', 35]]);
+  for (let which = 0; which < 16; which++) {
+    const all = sharesOf(MEALS.filter((_, at) => which & (1 << at)));
+    assert.ok(Math.abs(all.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9 && all.every(([, share]) => share > 0.1), `${which}`);
+  }
 });
 
 test('the words change from meal to meal, and stay the same for one', () => {

@@ -85,14 +85,16 @@ export function noticesOf(data: Data, now: number, written: Kept = {}): Notice[]
     }
     const eaten = food.filter((item) => item.day === day);
     const menu = menuOf(settings.foodPlan?.[week], eaten);
+    // That was breakfast and lunch in one
+    const brunched = eaten.some(({ meal }) => meal === 'brunch');
     for (const { id, name } of SLOTS) {
-      if (menu.some((meal) => meal.id === id)) continue;
+      if (menu.some((meal) => meal.id === id) || (id !== 'dinner' && brunched)) continue;
       const due = dayStart(day).getTime() + timeOf(reminders, id) * 60_000;
       // Written down already, a little earlier
       if (!eaten.some(({ id, time }) => time > due - AROUND && !isShake(id))) say(id, name, `What’s for ${name.toLowerCase()}? Tap to write it down.`);
     }
     for (const { id, name, words, items, open, done } of menu) {
-      if (done) continue;
+      if (done || (id !== 'dinner' && brunched)) continue;
       const kcal = items.length ? `${together(open).calories} kcal` : '';
       say(id satisfies Slot, name, [words, open.map((item) => item.name).join(', '), kcal].filter(Boolean).join(' · '));
     }

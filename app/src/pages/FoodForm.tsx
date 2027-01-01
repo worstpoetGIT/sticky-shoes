@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, StyleSheet, View } from 'react-native';
 import { inside, type Dish, type Eaten } from '../foods';
+import { Deck } from '../Deck';
 import { feel } from '../haptics';
 import { Icon, PlateIcon } from '../icons';
 import { inWords, mealOf, needsNobody, partsOf, type Part } from '../sentence';
@@ -22,8 +23,10 @@ const changedPart = (part: Part, { dish, grams }: Change = {}): Part => ({
   ...(grams !== undefined && { grams: Number(grams), about: false }),
 });
 
+/** A card for every meal, to be swiped, instead of the one question */
+export type Cards = { cards: { ask: string; under: string }[]; at: number; onLand: (index: number) => void };
 /** Food in one's own words. What is in it is worked out while typing, and every number can still be changed. */
-export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; button: string; ask: string; onSave: (item: Eaten) => void; onCancel?: () => void }) {
+export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: Eaten; button: string; ask: string; deck?: Cards; onSave: (item: Eaten) => void; onCancel?: () => void }) {
   const [text, setText] = useState(old?.name ?? '');
   const [typing, setTyping] = useState(false);
   // An old entry keeps its numbers until its words change
@@ -121,7 +124,9 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
     if (!left.length) setReading(true);
   };
   /** Google knows better than the table of this phone. Not for "2 eggs", and not when the numbers were typed. */
-  const better = mayAsk && !told && !alone && own.calories === undefined && (photo || (text.trim().length > 1 && !needsNobody(text, parts)));
+  // An old entry with the same words, moved to another meal or with a number corrected, is no question to pay for
+  const same = !!old && text === old.name && !photo;
+  const better = mayAsk && !same && !told && !alone && own.calories === undefined && (photo || (text.trim().length > 1 && !needsNobody(text, parts)));
   const save = () => {
     if (better) return void askGoogle();
     const words = (photo && told?.name) || text.trim().replace(/\s+/g, ' ');
@@ -138,43 +143,49 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
     setReading(true);
   };
 
+  /** The words and the photos. On every card of a deck the same ones: whoever swipes takes them along to another meal. */
+  const entry = (ask: string, under = '', here = true) => (
+    <Card key={ask} style={[styles.wide, styles.tall]}>
+      <Label>{ask}</Label>
+      {under !== '' && <Text style={styles.dim}>{under}</Text>}
+      <Field
+        autoFocus={!!old && here}
+        accessibilityLabel={ask}
+        value={text}
+        onChangeText={write}
+        onFocus={() => setTyping(true)}
+        onBlur={() => setTyping(false)}
+        autoCorrect={false}
+        multiline
+        submitBehavior="blurAndSubmit"
+      />
+      {mayAsk && <Text style={styles.dim}>(not more than {MOST_PHOTOS} photos are allowed)</Text>}
+      {photo && (
+        <View style={styles.shots}>
+          {photos.map((one, index) => (
+            <View key={`${index} ${one.address.length}`} style={styles.shot}>
+              <Image source={{ uri: one.address }} style={styles.photo} accessibilityLabel={`Photo ${index + 1} of the meal`} />
+              <Button small title="Remove" onPress={() => forget(one)} />
+            </View>
+          ))}
+        </View>
+      )}
+      {photo && told?.name && <Text style={styles.name}>{told.name}</Text>}
+      {mayAsk && room > 0 && (
+        <View style={styles.sources}>
+          <Touch name="Take a photo of the meal" onPress={() => void show('camera')} disabled={busy} radius={16} style={styles.source}><Icon shape="camera" tint={color.orange} size={24} /><Text style={styles.sourceName}>Photo</Text></Touch>
+          <Touch name="Choose a photo of the meal" onPress={() => void show('photos')} disabled={busy} radius={16} style={styles.source}><Icon shape="album" tint={color.orange} size={24} /><Text style={styles.sourceName}>Album</Text></Touch>
+          <Touch name="Choose a photo from your files" onPress={() => void show('files')} disabled={busy} radius={16} style={styles.source}><Icon shape="folder" tint={color.orange} size={24} /><Text style={styles.sourceName}>Files</Text></Touch>
+        </View>
+      )}
+    </Card>
+  );
+
   return (
     <>
-      <Card style={styles.wide}>
-        <Label>{ask}</Label>
-        <Field
-          autoFocus={!!old}
-          accessibilityLabel={ask}
-          value={text}
-          onChangeText={write}
-          onFocus={() => setTyping(true)}
-          onBlur={() => setTyping(false)}
-          autoCorrect={false}
-          multiline
-          submitBehavior="blurAndSubmit"
-        />
-        {mayAsk && <Text style={styles.dim}>(not more than {MOST_PHOTOS} photos are allowed)</Text>}
-        {photo && (
-          <View style={styles.shots}>
-            {photos.map((one, index) => (
-              <View key={`${index} ${one.address.length}`} style={styles.shot}>
-                <Image source={{ uri: one.address }} style={styles.photo} accessibilityLabel={`Photo ${index + 1} of the meal`} />
-                <Button small title="Remove" onPress={() => forget(one)} />
-              </View>
-            ))}
-          </View>
-        )}
-        {photo && told?.name && <Text style={styles.name}>{told.name}</Text>}
-        {mayAsk && room > 0 && (
-          <View style={styles.sources}>
-            <Touch name="Take a photo of the meal" onPress={() => void show('camera')} disabled={busy} radius={16} style={styles.source}><Icon shape="camera" tint={color.orange} size={24} /><Text style={styles.sourceName}>Photo</Text></Touch>
-            <Touch name="Choose a photo of the meal" onPress={() => void show('photos')} disabled={busy} radius={16} style={styles.source}><Icon shape="album" tint={color.orange} size={24} /><Text style={styles.sourceName}>Album</Text></Touch>
-            <Touch name="Choose a photo from your files" onPress={() => void show('files')} disabled={busy} radius={16} style={styles.source}><Icon shape="folder" tint={color.orange} size={24} /><Text style={styles.sourceName}>Files</Text></Touch>
-          </View>
-        )}
-      </Card>
+      {deck ? <Deck at={deck.at} onLand={deck.onLand}>{deck.cards.map(({ ask, under }, index) => entry(ask, under, index === deck.at))}</Deck> : entry(ask)}
       {busy && <ActivityIndicator color={color.dim} />}
-      {mayAsk && !busy && !told && (photo || (text.trim().length > 1 && !needsNobody(text, parts))) && (
+      {mayAsk && !same && !busy && !told && (photo || (text.trim().length > 1 && !needsNobody(text, parts))) && (
         <Touch name="Ask" onPress={() => void askGoogle()} radius={24} style={styles.plate}>
           <PlateIcon />
         </Touch>
@@ -256,6 +267,7 @@ export function FoodForm({ old, button, ask, onSave, onCancel }: { old?: Eaten; 
 
 const styles = StyleSheet.create({
   wide: { width: '100%' },
+  tall: { flexGrow: 1 },
   plate: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8 },
   weight: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   grams: { minWidth: 30, fontSize: 24, fontWeight: '700', paddingVertical: 0 },

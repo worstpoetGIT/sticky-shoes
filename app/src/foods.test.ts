@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allFoods, FOODS, inside, mealAt, mealsOf, nutrientsOf, proteinGoal, together } from './foods.ts';
+import { allFoods, eatenAt, FOODS, inside, mealAt, mealNow, mealsIn, mealsOf, nutrientsOf, proteinGoal, together } from './foods.ts';
 
 test('the list has every food once, with numbers that can be', () => {
   assert.equal(new Set(FOODS.map(({ name }) => name)).size, FOODS.length);
@@ -45,4 +45,22 @@ test('a day of food as breakfast, lunch and dinner', () => {
   const found = mealsOf([at(8), at(10), at(13), at(19), at(1), at(3)], TIMES).map(({ name, items }) => [name, items.map(({ hour }) => hour)]);
   assert.deepEqual(found, [['breakfast', [8, 10]], ['lunch', [13]], ['dinner', [19, 1, 3]]]);
   assert.deepEqual(mealsOf([], TIMES), []);
+});
+
+test('a meal is what somebody says it was, else what the clock says', () => {
+  const at = (hour: number, meal?: 'breakfast' | 'brunch' | 'lunch' | 'dinner') => ({ time: new Date(2031, 4, 8, hour, 30).getTime(), ...(meal && { meal }) });
+  const day = [at(8), at(11, 'brunch'), at(12), at(15), at(19), at(13, 'breakfast')];
+  assert.deepEqual(day.map(mealsIn(day, TIMES)), ['breakfast', 'brunch', 'brunch', 'lunch', 'dinner', 'breakfast']);
+  assert.equal(mealNow([], at(12).time, TIMES), 'lunch');
+  assert.equal(mealNow([at(11, 'brunch')], at(12).time, TIMES), 'brunch', 'nobody has lunch after a brunch');
+  assert.equal(mealNow([at(11, 'brunch')], at(19).time, TIMES), 'dinner');
+});
+
+test('a breakfast that is written down at noon was eaten in the morning', () => {
+  const at = (hour: number, minute = 0) => new Date(2031, 4, 8, hour, minute).getTime();
+  assert.equal(eatenAt('breakfast', at(13, 5), TIMES), at(0) + TIMES.breakfast * 60_000);
+  assert.equal(eatenAt('breakfast', at(9), TIMES), at(9), 'right on time');
+  assert.equal(eatenAt('brunch', at(12, 40), TIMES), at(12, 40), 'a late brunch');
+  assert.equal(eatenAt('lunch', at(21), TIMES), at(0) + TIMES.lunch * 60_000);
+  assert.ok(eatenAt('dinner', at(12), TIMES) <= at(12), 'nothing is eaten in the future');
 });

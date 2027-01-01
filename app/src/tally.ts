@@ -3,9 +3,9 @@ import { eatenBy, KCAL_PER_KG, mean, wholeDays } from './burn.ts';
 import { dayStart, lastDays } from './calc.ts';
 import type { Data } from './data';
 import { burnedOn, keeps, kindOf, type Burned, type Kind } from './energy.ts';
-import { MEALS, mealAt, NUTRIENTS, proteinOf, together, type MealName, type Nutrients } from './foods.ts';
+import { mealsOf, NUTRIENTS, proteinOf, together, type MealName, type MealTimes, type Nutrients } from './foods.ts';
 import { mondayOf } from './learn.ts';
-import { isIt, SHARE, type Is } from './verdict.ts';
+import { isIt, sharesOf, type Is } from './verdict.ts';
 import { eatGoal, extraToday, planOf } from './weight.ts';
 
 const said = (value: number) => Math.round(value).toLocaleString('en');
@@ -213,18 +213,19 @@ const ROOM = { least: 0.6, most: 1.4 };
  * Is it good food? Every meal of today for itself, by what the body burns, what it weighs and what was eaten before: what is left of the day
  * is shared by the meals that are left. Nothing in it: not eaten yet, or not written down. `times`: when the meals are.
  */
-export function mealsToday(data: Data, times: Record<MealName, number>): (Meal | { name: MealName; aim: number })[] {
+export function mealsToday(data: Data, times: MealTimes): (Meal | { name: MealName; aim: number })[] {
   const goal = goalToday(data);
   if (!goal) return [];
+  const meals = mealsOf(eatenToday(data), times);
   let left = goal;
   let shares = 1;
-  return MEALS.map((name) => {
-    const items = eatenToday(data).filter(({ time }) => mealAt(new Date(time).getHours() * 60 + new Date(time).getMinutes(), times) === name);
-    const share = Math.min(ROOM.most * SHARE[name], Math.max(ROOM.least * SHARE[name], ((left / goal) * SHARE[name]) / shares));
+  return sharesOf(meals.map(({ name }) => name)).map(([name, own]) => {
+    const items = meals.find((meal) => meal.name === name)?.items ?? [];
+    const share = Math.min(ROOM.most * own, Math.max(ROOM.least * own, ((left / goal) * own) / shares));
     const aim = Math.round((goal * share) / 10) * 10;
     const kcal = Math.round(together(items).calories);
     left -= kcal;
-    shares -= SHARE[name];
+    shares -= own;
     if (!items.length) return { name, aim };
     return { name, kcal, aim, is: isIt(kcal, aim), portions: plateOf(data, items, share, true) };
   });

@@ -71,7 +71,7 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
           </Grid>
         </View>
       ))}
-      {items.length > 0 && <Note>Breakfast, lunch and dinner go by the time it was logged, and by the times of your notifications.</Note>}
+      {items.length > 0 && <Note>Each meal is as you chose it. Without a choice it goes by the time it was logged, and by the times of your notifications.</Note>}
     </>
   );
 }
