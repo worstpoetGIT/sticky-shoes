@@ -189,8 +189,12 @@ export function Suggested({ open }: { open: Open }) {
           )}
         </Card>
       )}
-      {reason && plan && typeof plan !== 'string' && plan.longer && (
-        <Note>{`You wanted it in ${monthsOf(settings.target)} months. That is faster than is healthy, so these are the numbers of the fastest good way${plan.months ? `, in about ${plan.months} months` : ''}. They stay the same when you wish for even more.`}</Note>
+      {reason && plan && typeof plan !== 'string' && (plan.longer || plan.fast) && (
+        <Note>
+          {plan.longer
+            ? `${monthsOf(settings.target)} months are too few: your body needs at least this much food. Like this it takes ${plan.months ? `about ${plan.months} months` : 'longer'}, and less food is never suggested, whatever you wish for.`
+            : 'That is a fast way. If you feel weak or dizzy, take more months.'}
+        </Note>
       )}
       {reason && plan && typeof plan !== 'string' && plan.guessed && (
         <Note>An estimate for now, from your height, weight, age and work. After three whole days our app knows how much you really move, and works them out again.</Note>

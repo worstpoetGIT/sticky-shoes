@@ -8,7 +8,7 @@ import { burnedOn, guessedMoving, kindOf, usualMoving } from './energy.ts';
 export const MONTHS = [3, 6, 9, 12, 18, 24] as const;
 const USUAL_MONTHS = 6;
 /** A weight of 0 is no target. `pace` was in kilos a week, up to version 0.3.0 build 20. */
-/** `since` and `from`: the day it was set, and the weight on it */
+/** `since` and `from`: the day it was set, and the weight on it. */
 export type Target = { weight: number; months?: number; pace?: number; since?: string; from?: number };
 export const monthsOf = ({ months }: Target) => months ?? USUAL_MONTHS;
 
@@ -28,10 +28,13 @@ export const follow = (target: Target): Pick<Settings, 'target' | 'food' | 'food
 
 /** Never eat less than this without a doctor */
 const LEAST = { female: 1200, male: 1500 };
-/** Kilocalories a day under what the body burns: less than half of what doctors call the most, so that it can be kept up for months */
-const MOST_UNDER = 400;
-const PART_UNDER = 0.15;
-const MOST_OVER = 250;
+/** Kilocalories a day under what the body burns: as much as doctors use to lose weight, and never so much that somebody eats less than the body burns at rest */
+const MOST_UNDER = 750;
+const MOST_OVER = 500;
+/** So much is easy to keep up for months. Whoever wishes for more gets it, and is told. */
+const EASY_UNDER = 400;
+const EASY_PART = 0.15;
+const EASY_OVER = 250;
 /** With less than this between eating and burning nothing would change */
 const LEAST_ROOM = 50;
 const LEAST_BMI = 18.5;
@@ -46,6 +49,8 @@ export type Plan = {
   months: number | null;
   /** The months that were chosen are too few for a body, so it takes longer */
   longer: boolean;
+  /** Faster than what is easy to keep up */
+  fast: boolean;
   /** One's own food goal is too little to live on for months: `eat` is more than that */
   low: boolean;
   /** Nobody measured yet how much somebody moves: a quiet day stands in for it */
@@ -92,13 +97,15 @@ export function planOf(data: Data): Plan | string | null {
     const day = (burn: number, move: number, goal: number): DayPlan => ({ burn, move: tens(move), eat: tens(eat(burn, goal)) });
     return { normal: day(burns.normal, moving.normal!, own.normal), gym: burns.gym === null ? null : day(burns.gym, moving.gym ?? moving.normal!, own.gym) };
   };
-  if (!change) return { change, months: 0, longer: false, low: false, guessed, until: null, ...each((burn, goal) => goal || burn) };
+  if (!change) return { change, months: 0, longer: false, fast: false, low: false, guessed, until: null, ...each((burn, goal) => goal || burn) };
 
-  // Not less than the body burns at rest, and only a little less than it burns in all: on the quietest day too
+  // Not less than the body burns at rest: on the quietest day too. Up to there every wish has its own number.
   const least = Math.min(burns.normal, burns.gym ?? Infinity);
-  const room = change > 0 ? MOST_OVER : Math.min(MOST_UNDER, PART_UNDER * least, least - Math.max(LEAST[profile.sex], burned.rest));
+  const floor = least - Math.max(LEAST[profile.sex], burned.rest);
+  const room = change > 0 ? MOST_OVER : Math.min(MOST_UNDER, floor);
+  const easy = change > 0 ? EASY_OVER : Math.min(EASY_UNDER, EASY_PART * least);
   if (room < LEAST_ROOM) return 'Wear your watch, or carry your phone without one, for a few days first. Then our app knows how much you move, and what you can eat.';
-  // Counted from the day it was set, or the end would move on with every day. Late is late: then it takes longer, not harder.
+  // Counted from the day it was set, or the end would move on with every day. Late is late: then it is faster, as far as a body can take it, and no further.
   const gone = target.since ? Math.max(0, daysBetween(target.since, data.today)) : 0;
   const wanted = (Math.abs(change) * KCAL_PER_KG) / Math.max(DAYS_A_MONTH, monthsOf(target) * DAYS_A_MONTH - gone);
   const low = change < 0 && food > 0 && food < tens(least - room);
@@ -111,6 +118,7 @@ export function planOf(data: Data): Plan | string | null {
     change,
     months: long ? Math.max(1, Math.round(long / DAYS_A_MONTH)) : null,
     longer: !food && wanted > room,
+    fast: !food && apart > easy,
     low,
     guessed,
     until: long ? moveDay(data.today, Math.round(long)) : null,

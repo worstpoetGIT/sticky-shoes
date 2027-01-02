@@ -183,10 +183,10 @@ export function TargetWeight({ settings, change, short = false }: Edit & { short
 }
 
 const inMonths = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`;
-function inWords({ change, months, longer, low, until }: Plan, own: boolean) {
+function inWords({ change, months, longer, fast, low, until }: Plan, own: boolean) {
   if (!change) return 'You are at your target. This keeps you there.';
   const kilos = `${Math.abs(change)} kg to ${change < 0 ? 'lose' : 'gain'}`;
-  const why = low ? 'Your own food goal is too little to keep up for months, so this is more than that. ' : own ? 'Your food goal decides this, not the months. Tap the months to follow them instead. ' : longer ? 'Faster would be too hard on you, so it takes longer than you chose. ' : '';
+  const why = low ? 'Your own food goal is too little to keep up for months, so this is more than that. ' : own ? 'Your food goal decides this, not the months. Tap the months to follow them instead. ' : longer ? 'This is as fast as it goes: your body needs at least this much food, so it takes longer than you chose. ' : fast ? 'That is fast. If you feel weak or dizzy, take more months. ' : '';
   if (!months || !until) return `${kilos}. With your own food goal your weight will not go there. Set it to 0 to follow this target.`;
   return `${why}${kilos} in about ${inMonths(months)}, around ${dayStart(until).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}. One day over or under changes nothing: only the months count.`;
 }

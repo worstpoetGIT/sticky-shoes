@@ -22,7 +22,7 @@ const plan = (all: Data) => planOf(all) as Plan;
 
 test('five kilos in six months is about 200 kcal a day less', () => {
   // At rest 1780, digesting 250, by moving 500
-  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, low: false, guessed: false, until: '2027-06-23', normal: { burn: 2530, move: 500, eat: 2320 }, gym: null });
+  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, fast: false, low: false, guessed: false, until: '2027-06-23', normal: { burn: 2530, move: 500, eat: 2320 }, gym: null });
 });
 
 test('a gym day burns more, and half of that is there to be eaten', () => {
@@ -42,12 +42,12 @@ test('a gym day burns more, and half of that is there to be eaten', () => {
 
 test('in a hurry it takes longer, and never asks for more moving', () => {
   const fast = plan(data({ target: { weight: 65, months: 3 } }));
-  assert.deepEqual([fast.longer, fast.normal.eat, fast.normal.move, fast.months], [true, 2150, 500, 10]);
+  assert.deepEqual([fast.longer, fast.normal.eat, fast.normal.move, fast.months], [true, 1780, 500, 5]);
   // As it was saved before: a kilo a week
-  assert.equal(plan(data({ target: { weight: 65, pace: 1 } })).normal.eat, 2150);
+  assert.equal(plan(data({ target: { weight: 65, pace: 1 } })).normal.eat, 1900);
 });
 
-test('nobody has to live far below what the body burns, whatever the numbers', () => {
+test('nobody has to eat less than the body burns at rest, whatever the numbers', () => {
   let count = 0;
   for (const sex of ['male', 'female'] as const)
     for (const weight of [55, 70, 90, 120, 160])
@@ -68,7 +68,7 @@ test('nobody has to live far below what the body burns, whatever the numbers', (
                 // With one's own goal for all days a gym day is further below
                 const left = day === found.gym && food ? Math.min(350, more / 2) : 0;
                 const rest = 10 * weight + 6.25 * 165 - 150 + (sex === 'male' ? 5 : -161);
-                assert.ok(day.burn - day.eat <= 410 + left && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= rest - 10, why);
+                assert.ok(day.burn - day.eat <= 760 + left && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= rest - 10, why);
               }
               assert.ok(Math.abs(found.normal.move - move) <= 5 && (!found.gym || Math.abs(found.gym.move - move - more) <= 5));
             }
@@ -81,14 +81,14 @@ test('the months count from the day the target was set', () => {
   const half = plan(at('2026-09-22', 77.5));
   assert.deepEqual([half.months, half.longer, Math.abs(half.normal.burn - half.normal.eat - 210) <= 15], [3, false, true]);
   assert.deepEqual(pathOf(at('2026-09-22', 77.5)), { since: '2026-09-22', from: 80, to: 75, days: 183 });
-  // Far too late: it takes longer, but not a crash diet
+  // Far too late: faster than is easy, and said so, but not a crash diet
   const late = plan(at('2026-01-01', 80));
-  assert.deepEqual([late.longer, late.normal.burn - late.normal.eat <= 380], [true, true]);
+  assert.deepEqual([late.fast, late.normal.burn - late.normal.eat <= 750], [true, true]);
   assert.equal(pathOf(data({})), null);
 });
 
 test('gaining and staying', () => {
-  assert.deepEqual([plan(data({ target: { weight: 82, months: 6 } })).normal.eat, plan(data({ target: { weight: 90, months: 3 } })).normal.eat], [2610, 2780]);
+  assert.deepEqual([plan(data({ target: { weight: 82, months: 6 } })).normal.eat, plan(data({ target: { weight: 90, months: 3 } })).normal.eat], [2610, 3030]);
   const stay = plan(data({ target: { weight: 80, months: 6 } }));
   assert.deepEqual([stay.change, stay.months, stay.normal.eat], [0, 0, 2530]);
 });
@@ -96,11 +96,11 @@ test('gaining and staying', () => {
 test('an own food goal counts, unless it is too little or leads elsewhere', () => {
   const own = (food: number) => plan(data({ food }));
   assert.deepEqual([own(2250).normal.eat, own(2250).low, own(2250).months], [2250, false, 5]);
-  assert.deepEqual([own(1500).normal.eat, own(1500).low], [2150, true]);
+  assert.deepEqual([own(1500).normal.eat, own(1500).low], [1780, true]);
   assert.deepEqual([own(2600).normal.eat, own(2600).months], [2600, null]);
   // It counts on gym days too, and they can have one of their own
   assert.deepEqual([plan(data({ food: 2200, gymDays: [1] })).normal.eat, plan(data({ food: 2200, gymDays: [1] })).gym?.eat, plan(data({ food: 2200, foodGym: 2350, gymDays: [1] })).gym?.eat], [2200, 2200, 2350]);
-  assert.deepEqual([eatGoal(data({ food: 1500 })), eatGoal(data({ food: 1700, target: { weight: 0 } }))], [2150, 1700]);
+  assert.deepEqual([eatGoal(data({ food: 1500 })), eatGoal(data({ food: 1700, target: { weight: 0 } }))], [1780, 1700]);
 });
 
 test('only what the watch measured counts, for each kind of day, and never a goal', () => {
@@ -170,4 +170,19 @@ test('one morning with a kilo of water changes nothing much', () => {
 
 test('the food page begins with the goals', () => {
   assert.deepEqual(FOOD_VIEWS, ['Goals', 'Log', 'Plan']);
+});
+
+test('change the kilos or the months, and the food changes too, until it is as little as a body needs', () => {
+  const people = [['female', 160, 62], ['female', 163, 72], ['male', 175, 80], ['male', 185, 110]] as const;
+  for (const [sex, height, weight] of people) {
+    const eat = (kilos: number, months: number) => plan(data({ profile: { born: 1995, height, weight, sex }, target: { weight: weight - kilos, months, since: TODAY, from: weight } }, lived([], 250)));
+    const rest = 10 * weight + 6.25 * height - 5 * 31 + (sex === 'male' ? 5 : -161);
+    for (const months of [6, 9, 12])
+      for (const [more, less] of [[7.5, 6.5], [7.5, 7], [6, 5], [4, 3]]) {
+        const [a, b] = [eat(more, months), eat(less, months)];
+        assert.ok(a.longer || a.normal.eat < b.normal.eat, `${sex} ${weight}: ${more} and ${less} kg in ${months} months`);
+        assert.ok(Math.min(a.normal.eat, b.normal.eat) >= Math.max(sex === 'male' ? 1500 : 1200, rest) - 15);
+      }
+    assert.ok(eat(6, 6).normal.eat < eat(6, 9).normal.eat && eat(6, 9).normal.eat < eat(6, 12).normal.eat, 'other months');
+  }
 });

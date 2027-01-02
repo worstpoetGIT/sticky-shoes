@@ -45,7 +45,7 @@ export function reasonFor(data: Data): string | null {
   if (!hasWish(coach) || !plan || typeof plan === 'string') return null;
   const { job, hours, days, ...said } = coach.life ?? {};
   // No weight: with one from every morning there would be new goals every morning
-  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort(), ...(plan.guessed ? ['guessed'] : [])]);
+  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort(), ...(plan.guessed ? ['guessed'] : []), ...(plan.fast ? ['fast'] : [])]);
 }
 
 /** So little between the goals of last week and the new ones is no reason to change them */
