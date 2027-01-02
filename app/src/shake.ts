@@ -7,9 +7,8 @@ export const shakeId = (day: string) => ID + day;
 
 /** What one scoop of somebody's own powder has: as it says on the bag, or as Google knows it. `name`: the brand. */
 export type Scoop = { name?: string; calories: number } & Required<Pick<Nutrients, 'protein'>> & Nutrients & {
-  /** What it weighs, the sugar in it and the supplements, as it says on the label. Only to be read: none of it goes into the food log. */
+  /** What it weighs and the supplements in it, as it says on the label. Only to be read: none of that goes into the food log. */
   grams?: number;
-  sugar?: number;
   more?: { name: string; amount: string }[];
   /** The last shake: most people mix the same one every day */
   usual?: { scoops: number; ml: number };
@@ -35,7 +34,7 @@ export function scoopsToday({ food, today }: Data): number | null {
 
 /** More is a slip of the finger */
 export const MOST_SCOOPS = 9;
-const NUMBERS = ['calories', 'protein', 'fat', 'carbs', 'fibre'] as const;
+const NUMBERS = ['calories', 'protein', 'fat', 'carbs', 'fibre', 'sugar'] as const;
 /** 30 g of whey with water */
 const SCOOP: Eaten = { name: NAME, calories: 106, protein: 24, fat: 0, carbs: 1, fibre: 1 };
 const times = (item: Eaten, by: number): Eaten => ({ ...item, ...Object.fromEntries(NUMBERS.flatMap((key) => (item[key] === undefined ? [] : [[key, item[key] * by]]))) });

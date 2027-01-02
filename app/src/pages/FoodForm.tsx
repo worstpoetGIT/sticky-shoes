@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, StyleSheet, View } from 'react-native';
-import { inside, type Dish, type Eaten } from '../foods';
+import { inside, nutrientsOf, SMALL, smallOf, type Dish, type Eaten } from '../foods';
 import { Deck } from '../Deck';
 import { feel } from '../haptics';
 import { Icon, PlateIcon } from '../icons';
@@ -12,6 +12,7 @@ import { color } from '../theme';
 import { Button, Card, Field, Grid, Label, Note, NumberField, Section, Status, Tile, Touch } from '../ui';
 import { tellGemini, useMayAsk } from '../workOut';
 
+const tenth = (value: number) => Math.round(value * 10) / 10;
 const digits = (text: string) => text.replace(/\D/g, '');
 const NUMBERS = [['calories', 'Calories', 5], ['protein', 'Protein, g', 4], ['fat', 'Fat, g', 4], ['carbs', 'Carbs, g', 4], ['fibre', 'Fibre, g', 3]] as const;
 type Name = (typeof NUMBERS)[number][0];
@@ -133,7 +134,9 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
     if (better) return void tell();
     const words = text.trim().replace(/\s+/g, ' ');
     const numbers = Object.fromEntries(NUMBERS.flatMap(([name]) => (valueOf(name) === '' ? [] : [[name, Number(valueOf(name))]])));
-    done({ calories: 0, ...numbers, name: read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
+    // With the same words it is the same food, so what else was in it stays
+    const small = same ? Object.fromEntries(SMALL.flatMap(({ key }) => (key in nutrientsOf(old) ? [[key, old[key]]] : []))) : {};
+    done({ calories: 0, ...small, ...numbers, name: read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
   };
 
   /** The words and the photos. On every card of a deck the same ones: whoever swipes takes them along to another meal. */
@@ -255,7 +258,8 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
 function Talking({ heard: { items, ask, say }, said, reply, onReply, onSend, onWeigh, busy, why, button, onDone }: {
   heard: Heard; said: string[]; reply: string; onReply: (text: string) => void; onSend: () => void; onWeigh: (index: number, grams: number) => void; busy: boolean; why: string; button: string; onDone: () => void;
 }) {
-  const { calories, protein = 0 } = mealFrom(items);
+  const all = mealFrom(items);
+  const { calories, protein = 0, carbs = 0, fat = 0, fibre = 0 } = all;
   return (
     <>
       {said.map((text, index) => <View key={index} style={styles.mine}><Text style={styles.words}>{text}</Text></View>)}
@@ -265,11 +269,13 @@ function Talking({ heard: { items, ask, say }, said, reply, onReply, onSend, onW
       </View>
       {items.length > 0 && (
         <Card style={styles.wide}>
-          {items.map(({ name, grams, said, calories, protein }, index) => (
+          {items.map(({ name, grams, said, calories, protein, carbs, fat, fibre, ...rest }, index) => (
             <View key={`${index} ${name}`} style={[styles.item, index > 0 && styles.under]}>
               <View style={styles.what}>
                 <Text style={styles.name}>{name}</Text>
-                <Text style={styles.dim}>{Math.round(calories)} kcal · {Math.round(protein)} g protein</Text>
+                <Text style={styles.sourceName}>{Math.round(calories)} kcal · {tenth(protein)} g protein</Text>
+                <Text style={styles.dim}>{tenth(carbs)} g carbs · {tenth(fat)} g fat · {tenth(fibre)} g fibre</Text>
+                {smallOf(rest).length > 0 && <Text style={styles.dim}>{smallOf(rest).map(({ name, value, unit }) => `${name} ${value} ${unit}`).join(' · ')}</Text>}
                 {!said && <Text style={styles.unsure}>a guess, tell me if you know it</Text>}
               </View>
               <View style={styles.weight}>
@@ -282,6 +288,8 @@ function Talking({ heard: { items, ask, say }, said, reply, onReply, onSend, onW
             <Text style={styles.likely}>{calories.toLocaleString('en')} kcal</Text>
             <Text style={styles.sourceName}>{protein} g protein</Text>
           </View>
+          <Text style={styles.total}>{[`${carbs} g carbs`, `${fat} g fat`, `${fibre} g fibre`, ...smallOf(all).map(({ name, value, unit }) => `${name} ${value} ${unit}`)].join(' · ')}</Text>
+          {smallOf(all).length > 0 && <Text style={styles.dim}>Sugar, salt, iron, calcium and B12 are estimates: how it was cooked changes them the most.</Text>}
         </Card>
       )}
       <Card style={styles.wide}>
@@ -319,5 +327,6 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   under: { borderTopWidth: 1, borderTopColor: '#1d1d21', paddingTop: 10 },
   what: { flexShrink: 1, gap: 2 },
+  total: { color: color.soft, fontSize: 14, lineHeight: 20 },
   choices: { gap: 10 },
 });

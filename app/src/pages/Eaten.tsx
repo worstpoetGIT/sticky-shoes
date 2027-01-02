@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { dayStart, lastDays, moveDay } from '../calc';
 import { useData } from '../data';
-import { isShake, mealsOf, together } from '../foods';
+import { isShake, mealsOf, together, ONLY_SOME, smallOf } from '../foods';
 import { mealTimes } from '../reminders';
 import { Text } from '../Text';
 import { color } from '../theme';
@@ -40,6 +40,7 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
   const items = food.filter((item) => item.day === day);
   const { calories, protein, carbs, fat, fibre } = together(items);
   const some = items.some((item) => item.protein === undefined || item.carbs === undefined || item.fat === undefined || item.fibre === undefined);
+  const small = smallOf(together(items));
   const shakes = items.filter(isShake);
   const parts: { name: string; items: typeof items }[] = [...mealsOf(items, mealTimes(settings.reminders)), ...(shakes.length ? [{ name: 'protein shake', items: shakes }] : [])];
   return (
@@ -51,7 +52,9 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
         <Fact name="Carbs" {...fact(carbs)} />
         <Fact name="Fat" {...fact(fat)} />
         <Fact name="Fibre" tint={color.green} {...fact(fibre)} />
+        {small.map(({ key, name, value, unit }) => <Fact key={key} name={name} value={`≈${value}`} unit={unit} />)}
       </Grid>
+      {small.length > 0 && items.some((item) => item.iron === undefined) && <Note>{ONLY_SOME}</Note>}
       {some && <Note>Some of it was logged without protein, carbs, fat or fibre, so there was more of them than this.</Note>}
       {parts.map(({ name, items }) => (
         <View key={name} style={styles.meal}>
@@ -67,6 +70,7 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
                   <Text style={styles.dim}>{grams('Carbs', item.carbs)}</Text>
                   <Text style={styles.dim}>{grams('Fat', item.fat)}</Text>
                   <Text style={styles.dim}>{grams('Fibre', item.fibre)}</Text>
+                  {smallOf(item).map(({ key, name, value, unit }) => <Text key={key} style={styles.dim}>{name} ≈{value} {unit}</Text>)}
                 </View>
               </Card>
             ))}

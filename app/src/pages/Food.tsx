@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { remove, saveFood, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
-import { eatenAt, isShake, MEALS, mealNow, mealsIn, mealsOf, proteinOf, together, type MealName } from '../foods';
+import { eatenAt, isShake, MEALS, ONLY_SOME, mealNow, mealsIn, mealsOf, proteinOf, smallOf, together, type MealName } from '../foods';
 import { mealTimes } from '../reminders';
 import { useMinute } from '../useMinute';
 import { feel } from '../haptics';
@@ -115,7 +115,9 @@ function Log({ open }: { open: Open }) {
             {fat !== undefined && <Fact name="Fat" value={number(fat)} unit="g" />}
             {carbs !== undefined && <Fact name="Carbs" value={number(carbs)} unit="g" />}
             {fibre !== undefined && <Fact name="Fibre" value={number(fibre)} unit="g" />}
+            {smallOf(together(today)).map(({ key, name, value, unit }) => <Fact key={key} name={name} value={`≈${value}`} unit={unit} />)}
           </Grid>
+          {smallOf(together(today)).length > 0 && today.some((item) => item.iron === undefined) && <Note>{ONLY_SOME}</Note>}
           <Grid>
             {today.map((item) => (
               <Swipe

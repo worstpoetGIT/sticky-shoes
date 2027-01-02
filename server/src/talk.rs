@@ -19,7 +19,7 @@ const LISTEN: &str = "You keep a food diary and talk with somebody about what th
     Rules. What they say about amounts always wins over what is usual. Count only what was eaten, not what was cooked, served or left over. When a dish has a said amount \
     of meat, fish, egg or paneer in it, list that amount on its own and the rest of the dish as gravy or rice without it, so that nothing counts twice. Later words correct \
     earlier ones: change only what they correct and keep the rest. Weights are of the food as it is eaten. Think of oil, ghee, butter and sugar that such a dish usually has. \
-    'calories' and the rest are for exactly those grams. 'said' is true only when they gave the amount themselves or it follows from it, like 2 eggs.\n\
+    'calories' and all the other numbers are for exactly those grams, from food tables as you know them for that food cooked that way. 'said' is true only when they gave the amount themselves or it follows from it, like 2 eggs.\n\
     Ask back in 'ask' when one missing answer would change the whole by more than about 100 kcal, like how much rice it was or whether it was fried. One short, simple \
     question at a time, about the food that matters most, with two or three examples to choose from. Never ask what they already said, and never \
     the same question twice: when they did not answer it or do not know, take what is usual and leave it. Leave 'ask' empty when it is clear enough. Always give your best list, also while you ask. 'say' is one short, friendly sentence about what you understood or changed, \
@@ -47,6 +47,17 @@ struct Item {
     carbs: f64,
     #[serde(default)]
     fibre: f64,
+    /// Grams, grams, milligrams, milligrams and micrograms. Not there when nobody can say it: that is no 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sugar: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    salt: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    iron: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    calcium: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    b12: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -73,6 +84,11 @@ impl Heard {
             if !good || item.name.is_empty() {
                 return None;
             }
+            // Of the small ones a wrong number is left out, and the rest is still good. 100 g of liver has some 80 micrograms of B12.
+            let weight = item.grams;
+            for (one, most) in [(&mut item.sugar, weight), (&mut item.salt, weight), (&mut item.iron, weight * 0.5), (&mut item.calcium, weight * 15.0), (&mut item.b12, weight)] {
+                *one = one.filter(|one| one.is_finite() && (0.0..=most).contains(one));
+            }
         }
         (self.ask, self.say) = (short(&self.ask, 240), short(&self.say, 240));
         (self.items.len() <= FOODS && !(self.items.is_empty() && self.ask.is_empty())).then_some(self)
@@ -94,8 +110,9 @@ fn schema() -> Value {
                         "said": { "type": "boolean", "description": "true when they gave the amount" },
                         "calories": number("kcal in these grams"),
                         "protein": number("grams"), "fat": number("grams"), "carbs": number("grams, without the fibre"), "fibre": number("grams"),
+                        "sugar": number("grams of all sugars"), "salt": number("grams of salt, also what it was cooked with"), "iron": number("milligrams"), "calcium": number("milligrams"), "b12": number("micrograms of vitamin B12"),
                     },
-                    "required": ["name", "grams", "said", "calories", "protein", "fat", "carbs", "fibre"],
+                    "required": ["name", "grams", "said", "calories", "protein", "fat", "carbs", "fibre", "sugar", "salt", "iron", "calcium", "b12"],
                 },
             },
             "ask": { "type": "string", "description": "one short question, or empty" },

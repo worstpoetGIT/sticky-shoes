@@ -71,8 +71,8 @@ test('what a label says stays with the powder, and only the food goes into the l
   const all = data();
   const scoop = { name: 'Brand X Vanilla', grams: 31, calories: 121, protein: 23.5, fibre: 0.4, sugar: 1, more: [{ name: 'Creatine', amount: '3 g' }], usual: { scoops: 2, ml: 400 } };
   const own = { ...all, settings: { ...all.settings, scoop } } as Data;
-  assert.deepEqual(scoopOf(own), { name: 'Brand X Vanilla', calories: 121, protein: 23.5, fibre: 0.4 });
-  assert.deepEqual(shakeWith(scoopOf(own), 2), { name: 'Brand X Vanilla, 2 scoops', calories: 242, protein: 47, fibre: 1, scoops: 2 });
+  assert.deepEqual(scoopOf(own), { name: 'Brand X Vanilla', calories: 121, protein: 23.5, fibre: 0.4, sugar: 1 });
+  assert.deepEqual(shakeWith(scoopOf(own), 2), { name: 'Brand X Vanilla, 2 scoops', calories: 242, protein: 47, fibre: 1, sugar: 2, scoops: 2 });
   assert.deepEqual([usualMix(own), usualMix(all)], [{ scoops: 2, ml: 400 }, { scoops: 1, ml: 300 }]);
 });
 

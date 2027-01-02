@@ -2,11 +2,27 @@
 import { DAILY, TABLE } from './foodTable.ts';
 
 /** In grams. Not there: not known. */
-export type Nutrients = { protein?: number; fat?: number; carbs?: number; fibre?: number };
+export type Nutrients = { protein?: number; fat?: number; carbs?: number; fibre?: number; /** Of these only Gemini and labels know something: grams, grams, milligrams, milligrams, micrograms */ sugar?: number; salt?: number; iron?: number; calcium?: number; b12?: number };
 export type Eaten = { name: string; calories: number } & Nutrients;
 export const NUTRIENTS = ['protein', 'fat', 'carbs', 'fibre'] as const;
+/** What there is only a little of. `digits`: behind the point. */
+export const SMALL = [
+  { key: 'sugar', name: 'Sugar', unit: 'g', digits: 1 },
+  { key: 'salt', name: 'Salt', unit: 'g', digits: 1 },
+  { key: 'iron', name: 'Iron', unit: 'mg', digits: 1 },
+  { key: 'calcium', name: 'Calcium', unit: 'mg', digits: 0 },
+  { key: 'b12', name: 'Vitamin B12', unit: 'µg', digits: 1 },
+] as const;
+/** On a day where not everything was worked out by Gemini */
+export const ONLY_SOME = 'Sugar, salt, iron, calcium and B12 are only counted for the food that Gemini worked out, so there was more of them than this.';
+const EVERY = [...NUTRIENTS, ...SMALL.map(({ key }) => key)];
+/** "Iron 1.2 mg" for all that is known */
+export const smallOf = (item: Nutrients) => SMALL.flatMap(({ key, name, unit, digits }) => {
+  const value = item[key];
+  return value === undefined ? [] : [{ key, name, unit, value: (Math.round(value * 10 ** digits) / 10 ** digits).toLocaleString('en') }];
+});
 /** Only what is known, to be kept with an entry */
-export const nutrientsOf = (item: Nutrients): Nutrients => Object.fromEntries(NUTRIENTS.flatMap((name) => (typeof item[name] === 'number' ? [[name, item[name]]] : [])));
+export const nutrientsOf = (item: Nutrients): Nutrients => Object.fromEntries(EVERY.flatMap((name) => (typeof item[name] === 'number' ? [[name, item[name]]] : [])));
 
 /** `kcal` and the rest are for 100 g. `grams` of one portion, and what that looks like without scales. */
 export type Dish = {
@@ -67,7 +83,7 @@ export function together(items: Omit<Eaten, 'name'>[]): Omit<Eaten, 'name'> {
   const sum = (values: number[]) => values.reduce((all, value) => all + value, 0);
   return {
     calories: sum(items.map(({ calories }) => calories)),
-    ...Object.fromEntries(NUTRIENTS.flatMap((name) => {
+    ...Object.fromEntries(EVERY.flatMap((name) => {
       const known = items.flatMap((item) => item[name] ?? []);
       return known.length ? [[name, sum(known)]] : [];
     })),
