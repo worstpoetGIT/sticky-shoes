@@ -43,6 +43,7 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
          CREATE TABLE IF NOT EXISTS food_shown (user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day INTEGER NOT NULL, shown INTEGER NOT NULL, PRIMARY KEY (user, day));
          CREATE TABLE IF NOT EXISTS goals_asked (user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day INTEGER NOT NULL, asked INTEGER NOT NULL, PRIMARY KEY (user, day));
          -- In millionths of a dollar
+         CREATE TABLE IF NOT EXISTS talk_asked (user INTEGER NOT NULL, day INTEGER NOT NULL, asked INTEGER NOT NULL, PRIMARY KEY (user, day));
          CREATE TABLE IF NOT EXISTS food_spent (day INTEGER NOT NULL, model TEXT NOT NULL, asked INTEGER NOT NULL, late INTEGER NOT NULL, cost REAL NOT NULL, PRIMARY KEY (day, model));
          CREATE TABLE IF NOT EXISTS food_paid (one INTEGER PRIMARY KEY, paid REAL NOT NULL, since INTEGER NOT NULL);",
     )?;

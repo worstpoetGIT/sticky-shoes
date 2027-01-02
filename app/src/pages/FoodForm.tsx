@@ -6,10 +6,11 @@ import { feel } from '../haptics';
 import { Icon, PlateIcon } from '../icons';
 import { inWords, mealOf, needsNobody, partsOf, type Part } from '../sentence';
 import { MOST_PHOTOS, snap, type Snap } from '../snap';
+import { answerOf, mealFrom, weighed, type Heard, type Turn } from '../talk';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Button, Card, Field, Grid, Label, Note, Section, Status, Tile, Touch } from '../ui';
-import { useMayAsk, workOut, type WorkedOut } from '../workOut';
+import { Button, Card, Field, Grid, Label, Note, NumberField, Section, Status, Tile, Touch } from '../ui';
+import { tellGemini, useMayAsk } from '../workOut';
 
 const digits = (text: string) => text.replace(/\D/g, '');
 const NUMBERS = [['calories', 'Calories', 5], ['protein', 'Protein, g', 4], ['fat', 'Fat, g', 4], ['carbs', 'Carbs, g', 4], ['fibre', 'Fibre, g', 3]] as const;
@@ -34,71 +35,67 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
   const [changes, setChanges] = useState<Record<string, Change>>({});
   const [own, setOwn] = useState<Partial<Record<Name, string>>>(() => (old ? Object.fromEntries(NUMBERS.flatMap(([name]) => (old[name] === undefined ? [] : [[name, String(old[name])]]))) : {}));
   const [asking, setAsking] = useState<string>();
-  /** From Google, for exactly these words */
-  const [told, setTold] = useState<WorkedOut>();
-  /** The weight in that answer, when it was corrected */
-  const [weighed, setWeighed] = useState('');
+  /** The talk about exactly these words: all that was said, and what Gemini made of it */
+  const [talk, setTalk] = useState<{ turns: Turn[]; heard: Heard }>();
+  const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState('');
   const [photos, setPhotos] = useState<Snap[]>([]);
   const photo = photos.length > 0;
   const room = MOST_PHOTOS - photos.length;
-  /** Google did not help with these words: then the numbers of this phone count */
+  /** Gemini did not help with these words: then the table of this phone counts */
   const [alone, setAlone] = useState(false);
   const latest = useRef(text);
   latest.current = text;
+  const mayAsk = useMayAsk();
 
-  const read = useMemo(() => (reading ? partsOf(text, typing) : []), [text, typing, reading]);
+  const table = useMemo(() => (reading && !photo ? partsOf(text, typing) : []), [text, typing, reading, photo]);
+  // "2 eggs" the phone knows as well as anyone. Whatever is less clear than that is for Gemini, and a wrong guess helps nobody.
+  const read = !mayAsk || alone || needsNobody(text, table) ? table : [];
   const parts = read.map((part) => changedPart(part, changes[part.text]));
   const known = parts.some(({ dish }) => dish);
   const all = mealOf(parts);
   const valueOf = (name: Name) => own[name] ?? (known && all[name] !== undefined ? String(all[name]) : '');
 
-  const write = (next: string) => {
-    if (known || !reading) setOwn({});
-    // Words next to a photo tell more about it, and do not change what was found on it
-    if (!photo) setTold(undefined);
+  /** Something else was eaten: what was understood is no longer about it */
+  const anew = () => {
+    setTalk(undefined);
+    setReply('');
     setWhy('');
     setAlone(false);
-    if (!photo) setReading(true);
+  };
+  const write = (next: string) => {
+    if (known || !reading) setOwn({});
+    anew();
+    setReading(true);
     setText(next);
   };
   const change = (part: Part, more: Change) => {
     setOwn({});
     setChanges({ ...changes, [part.text]: { ...changes[part.text], ...more } });
   };
-  const take = (answer: WorkedOut, times: number) => setOwn(Object.fromEntries(NUMBERS.flatMap(([name]) => {
-    const value = name === 'calories' ? answer.likely : answer[name];
-    return value === undefined ? [] : [[name, String(Math.round(times * value))]];
-  })));
-  /** Another weight of the same food needs no new question */
-  const times = told && told.grams > 0 && Number(weighed) > 0 ? Number(weighed) / told.grams : 1;
-  const weigh = (answer: WorkedOut, typed: string) => {
-    setWeighed(typed);
-    take(answer, answer.grams > 0 && Number(typed) > 0 ? Number(typed) / answer.grams : 1);
-  };
-  const askGoogle = async () => {
+  const tell = async () => {
     Keyboard.dismiss();
+    const answer = reply.trim();
+    const turns: Turn[] = talk ? [...talk.turns, answerOf(talk.heard), { text: answer }] : [{ text: text.trim() }];
     setBusy(true);
     setWhy('');
     try {
-      const answer = await workOut(text.trim(), photos.map(({ data }) => data));
+      const heard = await tellGemini(turns, photos.map(({ data }) => data));
       // Something else was typed in the meantime
       if (latest.current === text) {
-        setTold(answer);
-        setWeighed(String(Math.round(answer.grams)));
-        setReading(false);
-        take(answer, 1);
+        setTalk({ turns, heard });
+        setReply('');
         feel.done();
       }
     } catch (error) {
       feel.failed();
-      setAlone(true);
-      setWhy(`${error instanceof Error ? error.message : error} ${known ? 'Below is what this phone works out by itself.' : 'You can type the numbers yourself.'}`);
+      if (!talk) setAlone(true);
+      setWhy(`${error instanceof Error ? error.message : error}${talk ? '' : ' You can type the numbers yourself.'}`);
     }
     setBusy(false);
   };
-  const mayAsk = useMayAsk();
+  const weigh = (index: number, grams: number) => talk && setTalk({ ...talk, heard: { ...talk.heard, items: weighed(talk.heard.items, index, grams) } });
   const show = async (from: 'camera' | 'photos' | 'files') => {
     Keyboard.dismiss();
     try {
@@ -106,41 +103,37 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
       if (!shots.length) return;
       // Asked only when all of them are there: every question counts
       setPhotos([...photos, ...shots].slice(0, MOST_PHOTOS));
-      setTold(undefined);
-      setReading(false);
       setOwn({});
-      setWhy('');
+      anew();
     } catch (error) {
       feel.failed();
       setWhy(error instanceof Error ? error.message : String(error));
     }
   };
   const forget = (one: Snap) => {
-    const left = photos.filter((other) => other !== one);
-    setPhotos(left);
-    setTold(undefined);
+    setPhotos(photos.filter((other) => other !== one));
     setOwn({});
-    setWhy('');
-    if (!left.length) setReading(true);
+    anew();
   };
-  /** Google knows better than the table of this phone. Not for "2 eggs", and not when the numbers were typed. */
   // An old entry with the same words, moved to another meal or with a number corrected, is no question to pay for
   const same = !!old && text === old.name && !photo;
-  const better = mayAsk && !same && !told && !alone && own.calories === undefined && (photo || (text.trim().length > 1 && !needsNobody(text, parts)));
-  const save = () => {
-    if (better) return void askGoogle();
-    const words = (photo && told?.name) || text.trim().replace(/\s+/g, ' ');
-    const numbers = Object.fromEntries(NUMBERS.flatMap(([name]) => (valueOf(name) === '' ? [] : [[name, Number(valueOf(name))]])));
-    onSave({ calories: 0, ...numbers, name: !photo && read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
+  /** Gemini knows better than the table of this phone. Not for "2 eggs", and not when the numbers were typed. */
+  const better = mayAsk && !same && !talk && !alone && own.calories === undefined && (photo || (text.trim().length > 1 && !needsNobody(text, table)));
+  const done = (item: Eaten) => {
+    onSave(item);
     setText('');
     setOwn({});
     setChanges({});
     setAsking(undefined);
-    setTold(undefined);
-    setWhy('');
     setPhotos([]);
-    setAlone(false);
     setReading(true);
+    anew();
+  };
+  const save = () => {
+    if (better) return void tell();
+    const words = text.trim().replace(/\s+/g, ' ');
+    const numbers = Object.fromEntries(NUMBERS.flatMap(([name]) => (valueOf(name) === '' ? [] : [[name, Number(valueOf(name))]])));
+    done({ calories: 0, ...numbers, name: read.some((part) => changes[part.text]) ? inWords(parts) : words.charAt(0).toUpperCase() + words.slice(1) });
   };
 
   /** The words and the photos. On every card of a deck the same ones: whoever swipes takes them along to another meal. */
@@ -170,7 +163,6 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
           ))}
         </View>
       )}
-      {photo && told?.name && <Text style={styles.name}>{told.name}</Text>}
       {mayAsk && room > 0 && (
         <View style={styles.sources}>
           <Touch name="Take a photo of the meal" onPress={() => void show('camera')} disabled={busy} radius={16} style={styles.source}><Icon shape="camera" tint={color.orange} size={24} /><Text style={styles.sourceName}>Photo</Text></Touch>
@@ -180,32 +172,26 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
       )}
     </Card>
   );
+  const top = deck ? <Deck at={deck.at} onLand={deck.onLand}>{deck.cards.map(({ ask, under }, index) => entry(ask, under, index === deck.at))}</Deck> : entry(ask);
 
+  if (talk) return (
+    <>
+      {top}
+      <Talking heard={talk.heard} said={talk.turns.slice(1).filter(({ app }) => !app).map(({ text }) => text)} reply={reply} onReply={setReply} onSend={() => void tell()} onWeigh={weigh} busy={busy} why={why} button={button} onDone={() => done(mealFrom(talk.heard.items))} />
+      {onCancel && <Button small title="Cancel" onPress={onCancel} />}
+    </>
+  );
   return (
     <>
-      {deck ? <Deck at={deck.at} onLand={deck.onLand}>{deck.cards.map(({ ask, under }, index) => entry(ask, under, index === deck.at))}</Deck> : entry(ask)}
+      {top}
       {busy && <ActivityIndicator color={color.dim} />}
-      {mayAsk && !same && !busy && !told && (photo || (text.trim().length > 1 && !needsNobody(text, parts))) && (
-        <Touch name="Ask" onPress={() => void askGoogle()} radius={24} style={styles.plate}>
+      {better && !busy && (
+        <Touch name="Ask" onPress={() => void tell()} radius={24} style={styles.plate}>
           <PlateIcon />
         </Touch>
       )}
       {why !== '' && <Status failed>{why}</Status>}
-      {told && (
-        <Grid>
-          <Card style={styles.wide}>
-            <Label>{told.known ? 'From Google, asked before' : 'From Google'}</Label>
-            <Text style={styles.likely}>≈ {Math.round(times * told.likely)} kcal</Text>
-            <Text style={styles.dim}>between {Math.round(times * told.low)} and {Math.round(times * told.high)}</Text>
-            <View style={styles.weight}>
-              <Field value={weighed} onChangeText={(typed) => weigh(told, digits(typed))} keyboardType="number-pad" maxLength={4} selectTextOnFocus style={styles.grams} />
-              <Text style={styles.dim}>g</Text>
-            </View>
-            <Text style={styles.dim}>{told.left === 0 ? 'That was your last new meal for today' : `${told.left} more to ask today${photo ? `, ${told.photos_left} of them as photos` : ''}`}</Text>
-          </Card>
-        </Grid>
-      )}
-      {told && <Note>Is the weight wrong? Change it here, and all numbers follow. That does not cost a question.</Note>}
+      {mayAsk && alone && known && <Note>Gemini is not there right now. This is only what your phone works out by itself, so look it over.</Note>}
       <Grid>
         {parts.map((part, index) => {
           const { dish, grams, about, missed, others } = part;
@@ -259,8 +245,52 @@ export function FoodForm({ old, button, ask, deck, onSave, onCancel }: { old?: E
           </Card>
         ))}
       </Grid>
-      <Button strong title={button} onPress={save} disabled={busy || (better ? false : (!text.trim() && !(photo && told)) || valueOf('calories') === '')} />
+      <Button strong title={button} onPress={save} disabled={busy || (!better && (!text.trim() || valueOf('calories') === ''))} />
       {onCancel && <Button small title="Cancel" onPress={onCancel} />}
+    </>
+  );
+}
+
+/** What Gemini understood, food by food, and its question. Whoever knows better says so, and nothing is logged before that. */
+function Talking({ heard: { items, ask, say }, said, reply, onReply, onSend, onWeigh, busy, why, button, onDone }: {
+  heard: Heard; said: string[]; reply: string; onReply: (text: string) => void; onSend: () => void; onWeigh: (index: number, grams: number) => void; busy: boolean; why: string; button: string; onDone: () => void;
+}) {
+  const { calories, protein = 0 } = mealFrom(items);
+  return (
+    <>
+      {said.map((text, index) => <View key={index} style={styles.mine}><Text style={styles.words}>{text}</Text></View>)}
+      <View style={styles.theirs}>
+        {say !== '' && <Text style={styles.words}>{say}</Text>}
+        {ask !== '' && <Text style={styles.question}>{ask}</Text>}
+      </View>
+      {items.length > 0 && (
+        <Card style={styles.wide}>
+          {items.map(({ name, grams, said, calories, protein }, index) => (
+            <View key={`${index} ${name}`} style={[styles.item, index > 0 && styles.under]}>
+              <View style={styles.what}>
+                <Text style={styles.name}>{name}</Text>
+                <Text style={styles.dim}>{Math.round(calories)} kcal · {Math.round(protein)} g protein</Text>
+                {!said && <Text style={styles.unsure}>a guess, tell me if you know it</Text>}
+              </View>
+              <View style={styles.weight}>
+                <NumberField value={Math.round(grams)} most={5000} onDone={(grams) => onWeigh(index, grams)} style={styles.grams} />
+                <Text style={styles.dim}>g</Text>
+              </View>
+            </View>
+          ))}
+          <View style={[styles.item, styles.under]}>
+            <Text style={styles.likely}>{calories.toLocaleString('en')} kcal</Text>
+            <Text style={styles.sourceName}>{protein} g protein</Text>
+          </View>
+        </Card>
+      )}
+      <Card style={styles.wide}>
+        <Label>{ask ? 'Your answer' : 'Is something not right? Just say it'}</Label>
+        <Field accessibilityLabel="Your answer" value={reply} onChangeText={onReply} multiline submitBehavior="blurAndSubmit" />
+        {busy ? <ActivityIndicator color={color.dim} /> : reply.trim() !== '' && <Button small strong title="Send" onPress={onSend} />}
+      </Card>
+      {why !== '' && <Status failed>{why}</Status>}
+      {items.length > 0 && reply.trim() === '' && <Button strong title={button === 'Save' ? 'That is right, save it' : 'That is right, log it'} onPress={onDone} disabled={busy} />}
     </>
   );
 }
@@ -282,5 +312,12 @@ const styles = StyleSheet.create({
   source: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 7 },
   sourceName: { color: color.text, fontSize: 15, fontWeight: '600' },
   other: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  mine: { alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: color.blue, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },
+  theirs: { alignSelf: 'flex-start', maxWidth: '85%', backgroundColor: '#1d1d21', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  words: { color: color.text, fontSize: 15, lineHeight: 21 },
+  question: { color: color.text, fontSize: 17, lineHeight: 23, fontWeight: '700' },
+  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  under: { borderTopWidth: 1, borderTopColor: '#1d1d21', paddingTop: 10 },
+  what: { flexShrink: 1, gap: 2 },
   choices: { gap: 10 },
 });

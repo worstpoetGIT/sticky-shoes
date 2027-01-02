@@ -8,7 +8,8 @@ Chicken thigh, cooked|196|24.4|10.9|0|0|90|120|a palm|chicken thighs
 Chicken drumstick|185|25.8|9.1|0|0|75|75|one drumstick|drumsticks, chicken leg
 Chicken wings|226|24.8|14.1|0|0|35|105|three wings|chicken wing
 Roast chicken|177|27.3|7.5|0|0||120|a palm|whole chicken, rotisserie chicken
-Chicken curry|145|11.7|9.8|2.5|2.2||250|a bowl|chicken gravy, chicken masala
+Chicken curry|145|11.7|9.8|2.5|2.2||250|a bowl|chicken masala
+Curry gravy, without meat~|104|0.7|9.1|5.1|1.5||150|a small bowl|gravy, curry gravy, chicken gravy, chicken curry gravy, mutton gravy, mutton curry gravy, lamb gravy, fish curry gravy, egg curry gravy, masala gravy, curry sauce, gravy of chicken curry, gravy of curry
 Butter chicken|156|12.4|9.8|4.9|1.4||250|a bowl|chicken tikka masala, chicken makhani, tikka masala
 Chicken korma|127|14.6|5.1|4.6|0.7||250|a bowl|korma
 Tandoori chicken|214|27.4|10.8|2|0.8||150|a leg piece|chicken tikka, tandoori

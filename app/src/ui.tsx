@@ -279,7 +279,7 @@ export function Words({ value, onDone, placeholder, most }: { value: string; onD
 }
 
 /** A number that is kept when typing ends, and also when the field goes away in the middle of it */
-export function NumberField({ value, onDone, most = 99_999, plain = false, decimal = false, style }: {
+export function NumberField({ value, onDone, most = 99_999, plain = false, decimal = false, unknown = false, style }: {
   value: number;
   onDone: (value: number) => void;
   most?: number;
@@ -287,18 +287,20 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, decim
   plain?: boolean;
   /** Two digits behind the point, for kilos and centimetres: kept as they were measured */
   decimal?: boolean;
+  /** Nobody said it: that is no 0 */
+  unknown?: boolean;
   style?: TextInputProps['style'];
 }) {
   const [typed, setTyped] = useState<string | null>(null);
   const now = useRef(() => {});
   now.current = () => {
     const number = Math.min(most, Math.round((Number(typed ?? value) || 0) * 100) / 100);
-    if (typed !== null && number !== value) onDone(number);
+    if (typed !== null && (number !== value || (unknown && typed !== ''))) onDone(number);
   };
   useEffect(() => () => now.current(), []);
   return (
     <Field
-      value={typed ?? (plain ? String(value || '') : value.toLocaleString('en'))}
+      value={typed ?? (unknown ? '' : plain ? String(value || '') : value.toLocaleString('en'))}
       onFocus={() => setTyped(value ? String(value) : '')}
       onChangeText={(text) => setTyped(decimal ? text.replace(',', '.').replace(/[^\d.]/g, '') : text.replace(/\D/g, ''))}
       onBlur={() => {
@@ -307,7 +309,7 @@ export function NumberField({ value, onDone, most = 99_999, plain = false, decim
       }}
       selectTextOnFocus
       keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-      placeholder="0"
+      placeholder={unknown ? '–' : '0'}
       style={style}
     />
   );

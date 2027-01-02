@@ -5,9 +5,11 @@ mod db;
 mod food;
 mod goals;
 mod google;
+mod label;
 mod mail;
 mod route;
 mod sync;
+mod talk;
 #[cfg(test)]
 mod tests;
 
@@ -84,6 +86,8 @@ fn routes(app: App) -> Router {
         .route("/v1/places", get(route::places))
         .route("/v1/google/{part}", get(google::google))
         .route("/v1/food", get(food::open).post(food::food))
+        .route("/v1/label", post(label::label))
+        .route("/v1/talk", post(talk::talk))
         .route("/v1/goals", post(goals::goals))
         .route("/v1/ideas", post(goals::ideas))
         .route("/v1/lines", post(goals::lines))

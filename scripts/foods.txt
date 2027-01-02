@@ -6,7 +6,8 @@ Chicken thigh, cooked | 90 | 120 | a palm | chicken thighs | c:Chicken, dark mea
 Chicken drumstick | 75 | 75 | one drumstick | drumsticks, chicken leg | c:Chicken, drumsticks, roasted, meat and skin
 Chicken wings | 35 | 105 | three wings | chicken wing | c:Chicken, wing quarter, roasted, meat and skin
 Roast chicken | | 120 | a palm | whole chicken, rotisserie chicken | c:Chicken, meat, average, roasted
-Chicken curry | | 250 | a bowl | chicken gravy, chicken masala | c:Curry, chicken, average, takeaway
+Chicken curry | | 250 | a bowl | chicken masala | c:Curry, chicken, average, takeaway
+Curry gravy, without meat | | 150 | a small bowl | gravy, curry gravy, chicken gravy, chicken curry gravy, mutton gravy, mutton curry gravy, lamb gravy, fish curry gravy, egg curry gravy, masala gravy, curry sauce, gravy of chicken curry, gravy of curry | r:200; 90 c:Onions, raw; 100 c:Tomatoes, standard, raw; 18 c:Oil, vegetable, average
 Butter chicken | | 250 | a bowl | chicken tikka masala, chicken makhani, tikka masala | c:Curry, chicken tikka masala, retail, reheated
 Chicken korma | | 250 | a bowl | korma | c:Curry, chicken korma, homemade
 Tandoori chicken | | 150 | a leg piece | chicken tikka, tandoori | c:Curry, chicken tandoori, retail, reheated

@@ -139,16 +139,6 @@ export const Drink = ({ minus = false }: { minus?: boolean }) => (
   </Svg>
 );
 
-/** A protein shaker with + or -, next to the glass */
-export const Shaker = ({ minus = false }: { minus?: boolean }) => (
-  <Svg width="100%" height="100%" viewBox="0 0 168 96" fill="none">
-    <Path d={LID} fill="#fff" fillRule="evenodd" />
-    <Path d={CUP} fill="#fff" fillRule="evenodd" />
-    <Circle cx={114} cy={48} r={16} fill="#fff" />
-    <Path d={minus ? 'M106 48H122' : 'M106 48H122M114 40V56'} stroke="#26262b" strokeWidth={4.5} strokeLinecap="round" />
-  </Svg>
-);
-
 export const Icon = ({ shape, tint, size = 22 }: { shape: Shape; tint: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={tint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
     {shape === 'steps' ? (

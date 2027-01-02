@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Data } from './data';
-import { powderAsked, scoopFrom, scoopOf, scoopsToday, scoopsTyped, shakeId, shakeWith } from './shake.ts';
+import { mixLess, mixMore, powderAsked, scoopFrom, scoopOf, scoopsToday, scoopsTyped, shakeId, shakeWith, usualMix } from './shake.ts';
 import { isShake } from './foods.ts';
 
 const TODAY = '2026-07-02';
@@ -65,4 +65,24 @@ test('the powder of a brand: asked once, then only sums, and never a meal', () =
   const two = shakeWith(scoopOf({ ...all, settings: { ...all.settings, scoop } } as Data), 2);
   assert.deepEqual(two, { name: 'Brand X Vanilla, 2 scoops', calories: 236, protein: 45, fat: 4, carbs: 5, fibre: 1, scoops: 2 });
   assert.ok(isShake({ id: shakeId(TODAY), name: two.name }));
+});
+
+test('what a label says stays with the powder, and only the food goes into the log', () => {
+  const all = data();
+  const scoop = { name: 'Brand X Vanilla', grams: 31, calories: 121, protein: 23.5, fibre: 0.4, sugar: 1, more: [{ name: 'Creatine', amount: '3 g' }], usual: { scoops: 2, ml: 400 } };
+  const own = { ...all, settings: { ...all.settings, scoop } } as Data;
+  assert.deepEqual(scoopOf(own), { name: 'Brand X Vanilla', calories: 121, protein: 23.5, fibre: 0.4 });
+  assert.deepEqual(shakeWith(scoopOf(own), 2), { name: 'Brand X Vanilla, 2 scoops', calories: 242, protein: 47, fibre: 1, scoops: 2 });
+  assert.deepEqual([usualMix(own), usualMix(all)], [{ scoops: 2, ml: 400 }, { scoops: 1, ml: 300 }]);
+});
+
+test('several shakes in a day, and the last one can be taken back', () => {
+  const first = mixMore(undefined, { scoops: 2, time: 1, ml: 400, water: 'a' })!;
+  const second = mixMore(first, { scoops: 1, time: 2 })!;
+  assert.deepEqual([first.scoops, second.scoops, second.mixed.length], [2, 3, 2]);
+  assert.deepEqual(mixLess(second), { scoops: 2, mixed: first.mixed });
+  assert.deepEqual(mixLess(first), { scoops: 0, mixed: [], water: 'a' }, 'with its water');
+  assert.equal(mixMore({ scoops: 9 }, { scoops: 1, time: 3 }), null, 'a slip of the finger');
+  // Logged with an older version
+  assert.deepEqual([mixMore({}, { scoops: 1, time: 1 })!.scoops, mixLess({ scoops: 2 }).scoops, mixLess({}).scoops], [2, 1, 0]);
 });

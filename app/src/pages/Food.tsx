@@ -104,7 +104,7 @@ function Log({ open }: { open: Open }) {
         })}
       />
       {!editing && (
-        <Grid><Shake /><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid>
+        <><Shake /><Grid><Tile title="From Yum Yum" value="Choose one of your recipes" tint={color.blue} onPress={() => open('yumyum')} /></Grid></>
       )}
       {!editing && today.length > 0 && (
         <>

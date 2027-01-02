@@ -10,7 +10,7 @@ import { Button, Card, CardTitle, HALF, InPhoto, Touch } from '../ui';
 import { Wheel } from '../Wheel';
 import { number } from './Today';
 
-/** The two buttons of the water card, and of the protein shake */
+/** The two buttons of the water card */
 export const MoreOrLess = ({ Drawing, less, more, none, full = false, onLess, onMore }: {
   Drawing: (props: { minus?: boolean }) => ReactNode;
   less: string;

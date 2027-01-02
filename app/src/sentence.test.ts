@@ -94,3 +94,82 @@ test('nobody is asked about what the phone knows', () => {
   for (const text of ['200 g rice', '2 eggs', '2 bananas and 150 g paneer']) assert.ok(free(text), text);
   for (const text of ['rice', 'a bowl of dal', '200 g dal makhani special', '2 eggs and something else', 'chicken biryani from a takeaway, 400 g', '']) assert.ok(!free(text), text);
 });
+
+test('gravy is no bowl of meat, and the meat in a curry counts once', () => {
+  const gravy = 'Curry gravy, without meat';
+  for (const text of ['gravy with 30 grams of chicken', 'chicken curry gravy with 30 g of chicken', 'chicken gravy with 30g chicken', 'chicken curry with 30 grams of chicken', 'curry gravy with 30 g chicken', 'only gravy of chicken curry with 30 g chicken'])
+    assert.deepEqual(read(text), [`${gravy} ~150`, 'Chicken breast, cooked 30'], text);
+  assert.ok(mealOf(partsOf('gravy with 30 grams of chicken')).protein! < 15);
+  all({
+    'a bowl of chicken curry': ['Chicken curry ~250'],
+    // However it is said: a lot of curry, and only so much chicken
+    'chicken curry with 30 grams of chicken thighs': [`${gravy} ~150`, 'Chicken thigh, cooked 30'],
+    'chicken curry 30 grams of chicken thighs': [`${gravy} ~150`, 'Chicken thigh, cooked 30'],
+    'chicken curry of 30 grams of chicken thighs': [`${gravy} ~150`, 'Chicken thigh, cooked 30'],
+    'chicken curry 30g chicken thighs': [`${gravy} ~150`, 'Chicken thigh, cooked 30'],
+    '2 bananas, 200g of rice with cucumber and with chicken curry of 40 grams of chicken thighs': ['Banana ~200', 'Rice, cooked 200', 'Cucumber ~100', `${gravy} ~150`, 'Chicken thigh, cooked 40'],
+    'chicken curry 250 g, chicken thighs': ['Chicken curry 250', 'Chicken thigh, cooked ~120'],
+    'mutton curry 200 g chicken 100 g': ['Lamb curry 200', 'Chicken breast, cooked 100'],
+    '250 g chicken curry with 50 g chicken': [`${gravy} 200`, 'Chicken breast, cooked 50'],
+    // Next to it, and not in it
+    'chicken curry, 100 g chicken breast': ['Chicken curry ~250', 'Chicken breast, cooked 100'],
+    'chicken curry with rice': ['Chicken curry ~250', 'Rice, cooked ~180'],
+    'mutton curry with 80 g rice': ['Lamb curry ~250', 'Rice, cooked 80'],
+  });
+});
+
+test('so much meat in a curry, however somebody says it', () => {
+  const ways = [
+    'chicken curry which has 40g of chicken thighs',
+    'chicken curry that has 40 g chicken thighs',
+    'chicken curry which had only 40g of chicken thighs',
+    'chicken curry which contains 40 grams of chicken thighs',
+    'chicken curry containing about 40 g of chicken thighs',
+    'chicken curry, which has 40g of chicken thighs',
+    'chicken curry (40 g of chicken thighs)',
+    'chicken curry with just 40g chicken thighs in it',
+    'chicken curry and it has 40g of chicken thighs',
+    'chicken curry, 40g of chicken thighs in it',
+    'chicken curry where the chicken is 40g',
+    'chicken curry made with 40g of chicken thighs',
+    'chicken curry made from 40g chicken thighs',
+    'chicken curry but only 40g of chicken thighs',
+    'chicken curry having 40g of chicken thighs',
+    'chicken curry in which there is 40g of chicken thighs',
+    'chicken curry including 40g chicken thighs',
+    'chicken gravy which has 40g of chicken thighs',
+    'gravy which has 40g of chicken thighs',
+    '40g of chicken thighs in chicken curry',
+    '40 g chicken thighs in curry',
+    '40g of chicken thighs with chicken curry',
+    '40g chicken thighs with gravy',
+    'chicken curry with 2 pieces of chicken',
+    'a bowl of chicken curry which has 40g of chicken thighs',
+    '400 g of chicken curry which has 40g of chicken thighs',
+    'chicken thighs curry with 40g chicken',
+    'mutton curry which has 60g of mutton',
+    'fish curry which has 80g of fish',
+    'egg curry which has 2 eggs',
+    'chicken masala which has 40g of chicken thighs',
+    'chicken curry. it has 40g of chicken thighs',
+  ];
+  for (const text of ways) {
+    const parts = partsOf(text);
+    assert.deepEqual([parts.length, parts.filter(({ dish }) => dish?.name === 'Curry gravy, without meat').length], [2, 1], `${text}: ${read(text)}`);
+    const meat = parts.find(({ dish }) => dish?.name !== 'Curry gravy, without meat')!;
+    assert.ok(/^(Chicken|Lamb|White fish|Egg)/.test(meat.dish!.name) && meat.grams <= 100, `${text}: ${read(text)}`);
+    assert.ok(mealOf(parts).protein! < 32, text);
+  }
+  assert.deepEqual(read('chicken biryani which has 50g of chicken'), ['Rice, cooked ~300', 'Chicken breast, cooked 50']);
+  // Two foods next to each other stay two
+  assert.deepEqual(read('grilled chicken 150 g, chicken curry 200 g'), ['Chicken breast, cooked 150', 'Chicken curry 200']);
+  assert.deepEqual(read('chicken curry and 100 g grilled chicken'), ['Chicken curry ~250', 'Chicken breast, cooked 100']);
+});
+
+test('a very long text is read in a moment', () => {
+  for (const text of ['chicken curry '.repeat(400), `curry ${'( '.repeat(3000)}`, `curry ${'which has only '.repeat(700)}`, `curry${' '.repeat(9000)}x`]) {
+    const begin = performance.now();
+    partsOf(text);
+    assert.ok(performance.now() - begin < 1500, `${text.slice(0, 20)}: ${Math.round(performance.now() - begin)} ms`);
+  }
+});

@@ -255,20 +255,81 @@ function joinWays(all: Piece[]) {
   return out;
 }
 
+const MOST_WORDS = 14;
 /** "dal rice" is dal and rice, when both are known on their own */
 function twoOf(words: string[], open: boolean) {
   for (let at = words.length - 1; at > 0; at--) {
     const both = [find(wordsOf(words.slice(0, at).join(' ')), false), find(wordsOf(words.slice(at).join(' ')), open)];
-    if (both.every(([best]) => best?.dish.daily && !best.missed.length && best.score > 0.9)) return both;
+    // "chicken curry gravy" is not two bowls of it
+    if (both.every(([best]) => best?.dish.daily && !best.missed.length && best.score > 0.9) && both[0][0].dish !== both[1][0].dish) return both;
   }
   return null;
 }
 
+const GRAVY = 'Curry gravy, without meat';
+/** What a dish is without its meat, when somebody says how much of that was in it */
+const MEATS: [dish: RegExp, meat: RegExp, rest: string][] = [
+  [/^Chicken (curry|korma)$|^Butter chicken$/, /^(roast )?chicken/i, GRAVY], [/^Lamb curry$/, /^(lamb|mutton|goat)/i, GRAVY], [/^Fish curry$/, /^(white fish|fish|cod|salmon|tuna|prawn)/i, GRAVY],
+  [/^Egg curry$/, /^egg/i, GRAVY], [/^Paneer butter masala$/, /^paneer/i, GRAVY], [/^Chicken biryani$/, /^(roast )?chicken/i, 'Rice, cooked'],
+];
+/** One piece of meat as it is cut for a curry. A whole fillet is no piece. */
+const A_PIECE = 45;
+/** "chicken curry with 30 g of chicken": that chicken is the one in the curry, so the rest of it is gravy. Or it would count twice. */
+function withoutMeat(typed: string, parts: Part[]): Part[] {
+  if (!/\b(curry|gravy|masala|korma|biryani|butter chicken)\b[^,;.\n]*\bwith\b/i.test(typed)) return parts;
+  const out = [...parts];
+  parts.forEach((part, at) => {
+    const next = parts[at + 1];
+    const [, meat, rest] = MEATS.find(([dish]) => part.dish && dish.test(part.dish.name)) ?? (part.dish?.name === GRAVY ? [null, /^(roast )?chicken|^(lamb|mutton|goat|white fish|fish|prawn|paneer)/i, GRAVY] : []);
+    if (!meat || !rest || !next?.dish || !meat.test(next.dish.name)) return;
+    const pieces = /^(\S+)\b.*\bpieces?\b/.exec(next.text);
+    const count = pieces && numberOf(pieces[1]);
+    const egg = /^egg/i.test(next.dish.name) && /^(\d|a\b|one|two|three|four|five|six)/.test(next.text);
+    if (next.about && !count && !egg) return;
+    const grams = count && !egg ? Math.round(count * A_PIECE) : next.grams;
+    const other = allFoods().find(({ name }) => name === rest)!;
+    // A weighed curry was weighed with its meat
+    if (part.dish!.name !== rest) out[at] = { ...part, dish: other, grams: part.about && rest === GRAVY ? Math.min(other.grams, part.grams) : Math.max(1, part.grams - grams), sure: false, missed: [], others: [part.dish!, ...part.others] };
+    out[at + 1] = { ...next, grams };
+  });
+  return out;
+}
+
+const MEAT = String.raw`(?:chicken|lamb|mutton|goat|fish|prawns?|eggs?|paneer)`;
+const CUT = String.raw`(?: (?:thighs?|breasts?|legs?|drumsticks?|wings?|pieces?|meat|fillets?|boneless|cooked|boiled)){0,4}`;
+const MUCH = String.raw`(?:\d+(?:\.\d+)?\s*(?:g|gms?|grams?)\b|(?:\d+|a|one|two|three|four|five|six)(?:\s+(?:small|big|medium))?(?:\s+pieces?\b|(?=\s+eggs?\b)))`;
+const DISH = String.raw`\b(curry|gravy|masala|korma|biryani|butter chicken)\b`;
+/** Between the dish and what is in it: words that say it is in there, and words that say nothing */
+const SAYS = /\b(which|that|has|had|have|having|contains?|contained|containing|includes?|included|including|inside|made|where|in|with|only|just|of)\b|\(/i;
+const GAP = String.raw`[ ,.:(]{1,3}`;
+// Every part of it ends after a few words: without that a long text could keep the phone busy for minutes
+const LINK = String.raw`(?:${GAP}(?:which|that|has|had|have|having|contains?|contained|containing|includes?|included|including|inside|made|where|in|with|only|just|of|and|but|it|there|is|was|were|are|about|around|approximately|roughly|like|the|from|using|total|a)\b){0,8}`;
+const SAID: [RegExp, string | ((all: string, ...parts: string[]) => string)][] = [
+  // "chicken thighs curry"
+  [new RegExp(String.raw`\b(${MEAT}) (?:thighs?|breasts?|legs?|drumsticks?|pieces?) (?=curry|gravy|masala|korma|biryani)`, 'gi'), '$1 '],
+  // "chicken curry, 30 g of chicken thighs in it"
+  [new RegExp(String.raw`${DISH}${GAP}(?:and )?(${MUCH}) ?(?:of )?(${MEAT}${CUT}) (?:in it|inside|in there|in that)\b`, 'gi'), '$1 with $2 of $3'],
+  // "chicken curry which has only 30 g of chicken thighs"
+  [new RegExp(String.raw`${DISH}(${LINK}${GAP})(${MUCH}) ?(?:of )?(?:the )?(?=${MEAT}\b)`, 'gi'), (all, dish, link, much) => (SAYS.test(link) ? `${dish} with ${much} of ` : all)],
+  // "chicken curry where the chicken is 30 g"
+  [new RegExp(String.raw`${DISH}(${LINK}${GAP})(${MEAT}${CUT})(?: (?:is|was|were|are|only|about|just)){1,3} (${MUCH})`, 'gi'), (all, dish, link, meat, much) => (SAYS.test(link) ? `${dish} with ${much} of ${meat}` : all)],
+  // "chicken curry 30 g chicken thighs", but not "mutton curry 200 g chicken 100 g"
+  [new RegExp(String.raw`${DISH} (${MUCH}) (?:of )?(?=${MEAT}\b[^\d,;]{0,60}(?:$|[,;.\n]))`, 'gi'), '$1 with $2 of '],
+  // "30 g of chicken thighs in curry"
+  [new RegExp(String.raw`(${MUCH}) ?(?:of )?(${MEAT})(${CUT}) (?:in|inside|from|with) (?:(?:a|an|the|my|some|bowl|plate|of) ){0,4}(?:${MEAT} )?(curry|gravy|masala|korma|biryani)\b`, 'gi'), '$2 $4 with $1 of $2$3'],
+];
+
 /** Everything that was eaten. `typing`: the last word may not be finished yet. */
 export function partsOf(typed: string, typing = false): Part[] {
+  const plain = SAID.reduce((text, [said, so]) => text.replace(said, so as string), typed.replace(/[^\S\n]+/g, ' '));
+  return withoutMeat(plain, readParts(plain, typing));
+}
+function readParts(typed: string, typing: boolean): Part[] {
   const all = joinWays(pieces(typed)).filter(({ words }) => !NOTHING.test(words.join(' ')));
   const open = typing && /[a-zà-ÿ]$/i.test(typed);
-  return all.flatMap(({ text, words, times, unit, weight, size }, at) => {
+  return all.flatMap(({ text, words: said, times, unit, weight, size }, at) => {
+    // No food has a longer name, and a sentence without an end would take minutes
+    const words = said.slice(0, MOST_WORDS);
     const last = open && at === all.length - 1;
     const found = find(wordsOf(words.join(' ')), last);
     const best = found[0]?.score >= ENOUGH ? found[0] : undefined;

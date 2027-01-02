@@ -13,7 +13,7 @@ import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
 import { nutrientsOf, type Eaten, type Meal, type MealName } from './foods';
-import { MOST_SCOOPS, scoopOf, scoopsTyped, shakeId, shakeWith, type Scoop } from './shake';
+import { mixLess, mixMore, MOST_SCOOPS, scoopOf, scoopsTyped, shakeId, shakeWith, type Mixed, type Scoop } from './shake';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
@@ -52,7 +52,7 @@ export type Day = {
 export type Night = WatchNight & { day: string; asleep: number; breathing?: number };
 export type Water = { day: string; time: number; ml: number };
 /** `scoops`: only of the protein shake, see shake.ts. `meal`: as somebody said it. Not there: by the time, see foods.ts. */
-export type Food = Eaten & { day: string; time: number; scoops?: number; meal?: MealName };
+export type Food = Eaten & { day: string; time: number; scoops?: number; mixed?: Mixed[]; meal?: MealName };
 export type Activity = {
   day: string;
   time: number;
@@ -236,13 +236,34 @@ export function addWater(ml: number) {
 }
 export const addActivity = (entry: Omit<Activity, 'day' | 'time'>) => save('activity', newId(), { ...stamp(), ...entry });
 export const saveFood = (item: Eaten, old?: With<Food>, meal = old?.meal, time = old?.time ?? Date.now()) =>
-  save('food', old?.id ?? newId(), { day: old?.day ?? stamp().day, time, name: item.name, calories: item.calories, ...nutrientsOf(item), ...(old?.scoops && { scoops: old.scoops }), ...(meal && { meal }) });
+  save('food', old?.id ?? newId(), { day: old?.day ?? stamp().day, time, name: item.name, calories: item.calories, ...nutrientsOf(item), ...(old?.scoops && { scoops: old.scoops }), ...(old?.mixed && { mixed: old.mixed }), ...(meal && { meal }) });
 /** Today's scoops of protein. One id for the day: on two phones it is still one shake. */
-export function setScoops(scoops: number) {
+function setScoops(scoops: number, mixed?: Mixed[]) {
   const old = data.food.find(({ id }) => id === shakeId(data.today));
   if (scoops < 1) return old && remove('food', old.id);
   if (scoops > MOST_SCOOPS) return;
-  save('food', shakeId(data.today), { ...(old ? { day: old.day, time: old.time } : stamp()), ...shakeWith(scoopOf(data), scoops), ...(old?.meal && { meal: old.meal }) });
+  save('food', shakeId(data.today), { ...(old ? { day: old.day, time: old.time } : stamp()), ...shakeWith(scoopOf(data), scoops), ...((mixed ?? old?.mixed) && { mixed: mixed ?? old?.mixed }), ...(old?.meal && { meal: old.meal }) });
+}
+const shakeToday = () => data.food.find(({ id }) => id === shakeId(data.today));
+/** The powder goes to the food, and the water to the drinks */
+export function logShake(scoops: number, ml: number): boolean {
+  const water = ml > 0 ? newId() : undefined;
+  const next = mixMore(shakeToday(), { scoops, time: Date.now(), ...(water && { ml, water }) });
+  if (!next) return false;
+  if (water) save('water', water, { ...stamp(), ml });
+  setScoops(next.scoops, next.mixed);
+  const { scoop } = data.settings;
+  if (scoop) saveSettings({ scoop: { ...scoop, usual: { scoops, ml } } });
+  if (water) poured();
+  return true;
+}
+/** Takes the last one back, with its water */
+export function undoShake() {
+  const old = shakeToday();
+  if (!old) return;
+  const { scoops, mixed, water } = mixLess(old);
+  setScoops(scoops, mixed);
+  if (water) remove('water', water);
 }
 /** Of the powder that somebody has. The shake of today follows, the days before stay as they were. */
 export function setScoop(scoop: Scoop) {
@@ -264,8 +285,11 @@ export function saveMeal(meal: Omit<Meal, 'id'> & { id?: string }) {
 }
 export function remove(kind: 'water' | 'food' | 'activity', id: string) {
   if (kind === 'activity' && routeOf(id).length) write('route', id, null);
+  // The water of a shake goes with it
+  const mixed = kind === 'food' ? (data.food.find((item) => item.id === id)?.mixed ?? []) : [];
+  for (const { water } of mixed) if (water) save('water', water, null);
   save(kind, id, null);
-  if (kind === 'water') poured();
+  if (kind === 'water' || mixed.length) poured();
 }
 export const routeOf = (id: string): RoutePoint[] => JSON.parse(readOne('route', id) ?? '[]');
 
