@@ -6,6 +6,7 @@ import { HEADING } from '../letters';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Label, Note, NumberField, Section, Touch } from '../ui';
+import { byPhone } from '../trio';
 import { longDate } from './Today';
 
 const NUMBERS = [
@@ -24,7 +25,9 @@ const GOALS = [
 
 /** For a day the watch did not hand over, or not all of it: the numbers as another app shows them */
 export function Correct({ day: first, close }: { day?: string; close: () => void }) {
-  const { days, today } = useData();
+  const { days, today, settings } = useData();
+  // Nobody stands by the phone, and there is no ring for moving, see trio.ts
+  const phone = byPhone(settings);
   const yesterday = moveDay(today, -1);
   const [day, setDay] = useState(first && first < today ? first : yesterday);
   const own = days[day];
@@ -43,16 +46,16 @@ export function Correct({ day: first, close }: { day?: string; close: () => void
       </View>
       <Note>{own?.corrected ? 'You entered this day yourself.' : own?.steps == null ? 'Nothing is known about this day.' : `These are the numbers from your ${hasWatch() ? 'watch' : 'phone'}.`} Tap a number to change it.</Note>
       <Grid>
-        {NUMBERS.map(({ key, name, tint, most }) => (
+        {NUMBERS.filter(({ key }) => !phone || key !== 'stand').map(({ key, name, tint, most }) => (
           <Card key={`${day} ${key}`}>
-            <Text style={[styles.name, { color: tint }]}>{name}</Text>
+            <Text style={[styles.name, { color: tint }]}>{phone && key === 'calories' ? 'Calories' : name}</Text>
             <NumberField value={own?.[key] ?? 0} most={most} onDone={(value) => correctDay(day, { [key]: value })} style={styles.number} />
           </Card>
         ))}
       </Grid>
       <Section>GOALS OF THAT DAY</Section>
       <Grid>
-        {GOALS.map(({ key, name, most }) => (
+        {GOALS.filter(({ key }) => !phone || key === 'exercise' || key === 'steps').map(({ key, name, most }) => (
           <Card key={`${day} ${key}`}>
             <Label>{name}</Label>
             <NumberField value={own?.goals[key] ?? 0} most={most} onDone={(value) => correctDay(day, {}, { [key]: value })} />

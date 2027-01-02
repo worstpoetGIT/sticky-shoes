@@ -115,7 +115,7 @@ export function burnOf(data: Data): Burn {
   return found;
 }
 
-/** The average of the last seven days: water moves a single morning by a kilo. A weight that was typed in About you counts as it is. */
+/** The average of the last seven days: water moves a single morning by a kilo. A weight from before the first weighing counts as it is. */
 export function steadyWeight({ today, settings: { profile, weights = {} } }: Data): number {
   const newest = Object.keys(weights).filter((day) => weights[day] > 0).sort().at(-1);
   if (!newest || weights[newest] !== profile.weight) return profile.weight;

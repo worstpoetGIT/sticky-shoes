@@ -2,10 +2,10 @@
 import { goalsFor } from './calc.ts';
 import type { Data } from './data';
 import { apart } from './naps.ts';
+import { byPhone, partsOf, trioOf } from './trio.ts';
 
-const part = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
-
-export function shownOf({ today, days, sleep, water, settings }: Data) {
+export function shownOf(data: Data) {
+  const { today, days, sleep, water, settings } = data;
   const day = days[today];
   const goals = goalsFor(today, settings);
   const nights = apart(sleep.filter((night) => night.day === today)).nights;
@@ -14,7 +14,9 @@ export function shownOf({ today, days, sleep, water, settings }: Data) {
     day: today,
     steps: day?.steps ?? null,
     metres: day?.distance ?? null,
-    rings: [part(day?.calories, goals.move), part(day?.exercise, goals.exercise), part(day?.stand, goals.stand)],
+    rings: partsOf(trioOf(data, today, goals)),
+    // Then the last ring is water, and a tap on the widget fills it at once
+    phone: byPhone(settings),
     sleep: longest && {
       minutes: Math.round(nights.reduce((total, night) => total + night.asleep, 0)),
       start: longest.start,

@@ -5,6 +5,7 @@ import type { Activity, Data, With } from './data';
 import { records, volumeOf, type LiftSet } from './lifts.ts';
 import { apart } from './naps.ts';
 import { color } from './theme.ts';
+import { trioOf } from './trio.ts';
 
 export type Part = 'Week' | 'Month';
 /** Both days are in it */
@@ -120,11 +121,8 @@ export type Insight = {
 const workoutsIn = ({ activity }: Data, { from, to }: Range) => activity.filter(({ day, minutes }) => day >= from && day <= to && minutes >= LEAST_MINUTES);
 const liftedIn = ({ lifts }: Data, { from, to }: Range) => volumeOf(lifts.filter(({ day }) => day >= from && day <= to).flatMap(({ sets }) => sets));
 export const measured = ({ days }: Data, day: string) => days[day] !== undefined && days[day].steps !== null;
-const closed = (data: Data, day: string) => {
-  const { goals, calories, exercise, stand } = data.days[day];
-  return (calories ?? 0) >= goals.move && (exercise ?? 0) >= goals.exercise && (stand ?? 0) >= goals.stand;
-};
-const asked = (data: Data, day: string) => measured(data, day) && [data.days[day].goals.move, data.days[day].goals.exercise, data.days[day].goals.stand].every((goal) => goal > 0);
+const closed = (data: Data, day: string) => trioOf(data, day, data.days[day].goals).every(({ value, goal }) => (value ?? 0) >= goal);
+const asked = (data: Data, day: string) => measured(data, day) && trioOf(data, day, data.days[day].goals).every(({ goal }) => goal > 0);
 
 export function insightOf(data: Data, part: Part, range: Range): Insight {
   const { today, settings } = data;

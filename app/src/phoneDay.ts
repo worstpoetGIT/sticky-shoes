@@ -6,6 +6,16 @@ import { BRISK, dayStart, hoursStood, sum, type Minute, type Span } from './calc
 export type Walked = [time: number, steps: number, metres: number];
 export type Workout = { time: number; end?: number; minutes: number; calories: number; spans?: Span[] };
 
+/** A step, as a part of how tall somebody is: walking, and about so much when running. From so many steps in a minute nobody walks. */
+const STEP = { walking: 0.414, running: 0.55 };
+const RUNNING = 140;
+/** Some Android phones count the steps, but say 0 metres to all of them, and then nobody would burn anything. So the height says how far it was. */
+export function withMetres<T extends { steps: number; metres: number; minutes: Walked[] }>(counted: T, height: number): T {
+  if (counted.metres > 0 || !counted.steps || !height) return counted;
+  const minutes = counted.minutes.map(([time, steps]): Walked => [time, steps, (steps * (steps >= RUNNING ? STEP.running : STEP.walking) * height) / 100]);
+  return { ...counted, minutes, metres: minutes.reduce((total, [, , metres]) => total + metres, 0) };
+}
+
 /** Walking and running, from how fast it was. Without a weight nobody knows. */
 const burned = (metres: number, kg: number) => (kg ? guessKcal(metres, kg) : null);
 // The same as for a workout, only not rounded: a minute burns little

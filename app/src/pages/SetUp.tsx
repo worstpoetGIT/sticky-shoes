@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { AppState, Keyboard, StyleSheet } from 'react-native';
 import { askAll } from '../asking';
-import { saveSettings, useData, watchless, type Settings } from '../data';
+import { getData, saveSettings, useData, watchless, type Settings } from '../data';
 import { feel } from '../haptics';
 import type { Shape } from '../icons';
 import { openPhoneSettings, PERMISSIONS, type Allowed } from '../permissions';
@@ -49,7 +49,7 @@ function Permissions() {
 
 const STEPS: { title: string; about: string; Fields: ComponentType<Edit> }[] = [
   { title: 'Permissions', about: 'What Sticky Shoes may use on your phone. You can say no, and change it later.', Fields: Permissions },
-  { title: 'About you', about: 'To work out what your body burns.', Fields: AboutYou },
+  { title: 'About you', about: 'To work out what your body burns. Check them well: only the weight can be changed later.', Fields: (edit) => <AboutYou {...edit} weighed /> },
   { title: 'Target weight', about: 'How much you want to lose or gain, and in how many months. It gives the calories to eat each day. Leave it at 0 for none.', Fields: TargetWeight },
   { title: 'Your body', about: 'How do you want your body to be? You are only asked once.', Fields: Looks },
   { title: 'Your day', about: 'So that the numbers know what you do all day, and the meals are ones you like. Leave empty what you do not want to say.', Fields: YourDay },
@@ -115,7 +115,9 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
     // What was not tapped is asked now, so that nobody goes on without having seen the questions
     if (Fields === Permissions) return void askAll(watchless(latest.current)).finally(() => setStep(step + 1));
     if (!last) return setStep(step + 1);
-    saveSettings({ ...latest.current, coach: { life: {}, ...(latest.current.coach ?? { look: '' }) } });
+    const { profile: { weight }, weights } = latest.current;
+    // The first weighing, and from then on they are on the Weight page
+    saveSettings({ ...latest.current, ...(weight > 0 && !Object.keys(weights ?? {}).length && { weights: { [getData().today]: weight } }), coach: { life: {}, ...(latest.current.coach ?? { look: '' }) } });
     void readPhone('now');
     feel.done();
   };
@@ -128,7 +130,7 @@ export function SetUp({ waiting, frame: Frame }: { waiting: boolean; frame: Comp
       <Fields settings={settings} change={change} />
       <Button strong title={last ? 'Start' : 'Next'} onPress={() => go(next)} />
       {step > 0 && <Button title="Back" onPress={() => go(() => setStep(step - 1))} />}
-      <Note>{'You can change all of this later in Goals, Food and Settings.'}</Note>
+      <Note>{title === 'About you' ? 'Your weight is on the Weight page later, the others at the end of Today.' : 'You can change all of this later in Goals, Food and Settings.'}</Note>
     </Frame>
   );
 }

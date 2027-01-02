@@ -18,6 +18,7 @@ import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, InPhoto, Note, ShareButton, Touch } from '../ui';
 import { giveUpListening, measureStress, syncWatch, useWatch } from '../watch';
 import { deficitOf, inWords, tallyOf } from '../tally';
+import { byPhone, partsOf, trioOf } from '../trio';
 import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
@@ -32,7 +33,6 @@ export const longDate = (date: Date) => date.toLocaleDateString('en-GB', { weekd
 export const clock = (time: number | Date) => new Date(time).toTimeString().slice(0, 5);
 export const atMinute = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 export const bpm = ({ low, high }: { low: number; high: number }) => (low === high ? `${low} bpm` : `${low}–${high} bpm`);
-export const fraction = (value: number | null | undefined, goal: number) => (value && goal ? value / goal : 0);
 
 const RINGS = 284;
 
@@ -101,7 +101,7 @@ function TargetCard({ open }: { open: Open }) {
       <CardTitle shape="flame" tint={color.green}>Target {data.settings.target.weight} kg</CardTitle>
       <View>
         <Text style={styles.part}>{plan.change === 0 ? 'You are there' : <>{Math.abs(plan.change)}<Text style={styles.small}> kg to {plan.change < 0 ? 'lose' : 'gain'}</Text></>}</Text>
-        {plan.change !== 0 && <Text style={styles.small}>{plan.months ? `about ${plan.months} ${plan.months === 1 ? 'month' : 'months'}` : 'not with your food goal'}</Text>}
+        {plan.change !== 0 && <Text style={styles.small}>{!plan.safe ? 'too fast for your body' : plan.months ? `about ${plan.months} ${plan.months === 1 ? 'month' : 'months'}` : 'not with your food goal'}</Text>}
       </View>
       <Text style={styles.small}>{gym ? 'Gym day' : 'Normal day'}: eat {number(eat)}, and at {number(burn)} your weight stays the same</Text>
     </Touch>
@@ -210,7 +210,7 @@ export function Today({ open }: { open: Open }) {
   const counting = useCounting();
   const day = data.days[data.today];
   const goals = todaysGoals();
-  const { sleep } = data.settings;
+  const { sleep, profile: { sex, born, height } } = data.settings;
   const nights = sleepOf(data, data.today);
   const napped = napsOf(data, data.today).reduce((total, nap) => total + asleepIn(nap), 0);
   const asleep = nights.reduce((total, night) => total + night.asleep, 0);
@@ -219,11 +219,7 @@ export function Today({ open }: { open: Open }) {
     const minutes = minutesOf(data.today);
     return { heart: minutes.findLast((minute) => minute[4]), oxygen: minutes.findLast((minute) => minute[5]) };
   }, [data]);
-  const rings = [
-    { name: 'Move', tint: color.red, value: day?.calories, goal: goals.move, unit: 'kcal', about: watched ? '' : '≈' },
-    { name: 'Exercise', tint: color.leaf, value: day?.exercise, goal: goals.exercise, unit: 'min', about: '≈' },
-    { name: 'Stand', tint: color.blue, value: day?.stand, goal: goals.stand, unit: 'h', about: '≈' },
-  ];
+  const rings = trioOf(data, data.today, goals).map((ring, index) => ({ ...ring, tint: [color.red, color.leaf, color.blue][index], about: ring.name === 'Exercise' || ring.name === 'Stand' ? '≈' : '' }));
   const problem = phase === 'off' && !['Synced', 'Not connected'].includes(message);
 
   return (
@@ -246,10 +242,11 @@ export function Today({ open }: { open: Open }) {
           rings: (
             <Card style={styles.whole}>
               <View style={styles.hero}>
-                <Rings signs size={RINGS} parts={rings.map(({ value, goal }) => fraction(value, goal))} />
+                <Rings signs={byPhone(data.settings) ? 'phone' : 'watch'} size={RINGS} parts={partsOf(rings)} />
                 <View style={styles.middle}>
                   {[...rings].reverse().map(({ name, tint, value }) => (
-                    <Text key={name} style={[styles.middleNumber, { color: tint }]}>{number(value)}</Text>
+                    // In litres, or it would not fit between the ends of the ring
+                    <Text key={name} style={[styles.middleNumber, { color: tint }]}>{name === 'Water' && value !== null ? Math.round(value / 10) / 100 : number(value)}</Text>
                   ))}
                 </View>
               </View>
@@ -342,6 +339,19 @@ export function Today({ open }: { open: Open }) {
               </View>
             </Card>
           ),
+          about: (
+            <Card style={styles.whole}>
+              <Text style={styles.small}>About you</Text>
+              <View style={styles.legend}>
+                {([['Sex', sex && (sex === 'male' ? 'Male' : 'Female')], ['Year of birth', born || ''], ['Height', height ? `${height} cm` : '']] as const).map(([name, value]) => (
+                  <View key={name} style={styles.ring} accessible>
+                    <Text style={styles.small}>{name}</Text>
+                    <Text style={styles.ringNumber} adjustsFontSizeToFit numberOfLines={1}>{value || '–'}</Text>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          ),
         }}
       </Cards>
       <Button title="Edit cards" onPress={() => open('arrange', 'today')} />
@@ -349,7 +359,7 @@ export function Today({ open }: { open: Open }) {
       <Note>
         {watched
           ? '≈ Exercise and Stand are worked out from your steps and heart rate, so they can differ from the watch.'
-          : `Your phone counts your steps, so carry it with you. ≈ Move, Exercise and Stand are worked out from them and from your workouts.${data.settings.profile.weight ? '' : ' For Move, add your weight in Goals.'}`}
+          : `Your phone counts your steps, so carry it with you. ≈ Exercise is brisk walking and your workouts.${data.settings.profile.weight ? '' : ' For your calories, type your weight on the Weight page.'}`}
       </Note>
     </>
   );

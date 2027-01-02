@@ -220,6 +220,8 @@ private struct LockView: View {
   let moment: Moment
   let wide: Bool
 
+  private var names: [String] { moment.shown?.phone == true ? ["Steps", "Exercise", "Water"] : ["Move", "Exercise", "Stand"] }
+
   private func percent(_ index: Int) -> String {
     guard let rings = moment.shown?.rings, index < rings.count else { return "–" }
     return "\(Int((rings[index] * 100).rounded(.down)))%"
@@ -231,7 +233,7 @@ private struct LockView: View {
       HStack(spacing: 10) {
         rings.aspectRatio(1, contentMode: .fit)
         VStack(alignment: .leading, spacing: 1) {
-          ForEach(Array(["Move", "Exercise", "Stand"].enumerated()), id: \.offset) { index, name in
+          ForEach(Array(names.enumerated()), id: \.offset) { index, name in
             HStack(spacing: 5) {
               Text(name).foregroundStyle(.secondary)
               Text(percent(index)).font(Letters.bold.size(14)).monospacedDigit()
@@ -244,7 +246,7 @@ private struct LockView: View {
         Spacer(minLength: 0)
       }
     } else {
-      rings.accessibilityLabel("Move \(percent(0)), exercise \(percent(1)), stand \(percent(2))")
+      rings.accessibilityLabel(names.enumerated().map { "\($1) \(percent($0))" }.joined(separator: ", "))
     }
   }
 }

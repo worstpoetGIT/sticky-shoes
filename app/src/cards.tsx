@@ -33,6 +33,7 @@ export const TODAY: Record<string, CardOf> = {
   stand: { name: 'Stand', shape: 'stand', tint: color.blue },
   heart: { name: 'Heart rate', shape: 'heart', tint: color.red },
   oxygen: { name: 'Blood oxygen', shape: 'oxygen', tint: color.cyan },
+  about: { name: 'About you', shape: 'star', tint: color.dim, wide: true },
 };
 export const HISTORY: Record<string, CardOf> = {
   week: { name: 'Last 7 days', shape: 'flame', tint: color.red, wide: true },
@@ -45,7 +46,7 @@ export const KINDS: Record<string, CardOf> = Object.fromEntries(
 );
 
 /** Nothing but a watch on the arm can measure these */
-const MEASURED = ['readiness', 'stress', 'training', 'sleep', 'heart', 'oxygen'];
+const MEASURED = ['readiness', 'stress', 'training', 'sleep', 'heart', 'oxygen', 'stand'];
 
 export type List = 'today' | 'history' | 'kinds';
 export const LISTS: Record<List, Record<string, CardOf>> = { today: TODAY, history: HISTORY, kinds: KINDS };
@@ -58,8 +59,8 @@ function possible(data: Data, list: List, used?: string[]): string[] {
     const plan = planOf(data);
     const year = wrapNow(data.today);
     // The wrap is only there around the new year
-    // The rings are always on top and cannot be moved or taken off, see homeOf
-    const not = ['rings', ...(plan && typeof plan !== 'string' ? [] : ['target']), ...(canWrap && year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
+    // The rings are always on top, About you always at the end: nobody moves them or takes them off, see homeOf
+    const not = ['rings', 'about', ...(plan && typeof plan !== 'string' ? [] : ['target']), ...(canWrap && year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
     return all.filter((id) => !not.includes(id));
   }
   if (list === 'history') return all;
@@ -70,8 +71,8 @@ function possible(data: Data, list: List, used?: string[]): string[] {
 /** The ones on the page */
 export const cardsOf = (data: Data, list: List, used?: string[]) =>
   possible(data, list, used).filter((id) => !data.settings.hidden?.[list]?.includes(id));
-/** Today: first the rings, whatever was arranged or taken off, then the cards */
-export const homeOf = (data: Data) => ['rings', ...cardsOf(data, 'today')];
+/** Today: first the rings, whatever was arranged or taken off, then the cards, and who it is at the end */
+export const homeOf = (data: Data) => ['rings', ...cardsOf(data, 'today'), 'about'];
 /** The ones that can be put on it: taken off before, or an activity that was never done */
 export const removedOf = (data: Data, list: List) => {
   const shown = new Set(cardsOf(data, list));
@@ -91,8 +92,8 @@ export function Cards({ order, of, children }: { order: string[]; of: Record<str
 
 /** Three cards in a row. The rings are as wide as two, with the first two cards next to them. */
 function OnPhoto({ cell, order, of, children }: { cell: number; order: string[]; of: Record<string, CardOf>; children: Record<string, ReactNode> }) {
-  // The show of the year is a button and nothing to see
-  const all = order.filter((id) => id !== 'wrap');
+  // The show of the year is a button and nothing to see, and how old somebody is concerns nobody else
+  const all = order.filter((id) => id !== 'wrap' && id !== 'about');
   const wide = all.filter((id) => of[id].wide);
   const rest = all.filter((id) => !of[id].wide);
   const beside = wide.length ? rest.splice(0, 2) : [];

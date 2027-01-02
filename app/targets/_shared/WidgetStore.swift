@@ -20,8 +20,10 @@ enum WidgetStore {
     var day: String
     var steps: Int?
     var metres: Double?
-    /// Move, exercise, stand. 1 is a reached goal.
+    /// Move, exercise, stand. Without a watch: steps, exercise, water. 1 is a reached goal.
     var rings: [Double]
+    /// Without a watch. Not there in what an older version of the app wrote.
+    var phone: Bool?
     var sleep: Night?
     var drinks: [Drink]
     var goal: Int
@@ -30,7 +32,7 @@ enum WidgetStore {
 
     func on(_ date: Date) -> Shown {
       guard WidgetStore.dayId(date) != day else { return self }
-      return Shown(day: WidgetStore.dayId(date), rings: [0, 0, 0], drinks: [], goal: goal, bottle: bottle)
+      return Shown(day: WidgetStore.dayId(date), rings: [0, 0, 0], phone: phone, drinks: [], goal: goal, bottle: bottle)
     }
   }
 
@@ -98,6 +100,8 @@ enum WidgetStore {
       all.drinks.removeAll { $0.id == tap.drink.id }
       if !tap.gone { all.drinks.append(tap.drink) }
     }
+    // The last ring is the water, also what was tapped a moment ago
+    if all.phone == true, all.rings.count == 3, all.goal > 0 { all.rings[2] = Double(all.drunk) / Double(all.goal) }
     return all
   }
 

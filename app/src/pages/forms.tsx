@@ -6,7 +6,8 @@ import { useData, type Settings } from '../data';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Card, Choice, Fact, Grid, Label, Note, NumberField, Touch } from '../ui';
-import { aimAt, aimOf, follow, MONTHS, monthsOf, planOf, type Plan } from '../weight';
+import { byPhone } from '../trio';
+import { aimAt, aimOf, follow, MONTHS, monthsOf, planOf, whyNot, type DayPlan, type Plan } from '../weight';
 import { number } from './Today';
 
 export type Edit = { settings: Settings; change: (change: Partial<Settings>) => void };
@@ -24,6 +25,8 @@ const RING_GOALS: { key: keyof RingGoals; name: string; unit: string; step: numb
   { key: 'stand', name: 'Stand', unit: 'h', step: 1, most: 24, tint: color.blue },
   { key: 'steps', name: 'Steps', unit: '', step: 500, most: 99_999, tint: color.green },
 ];
+/** The rings of someone without a watch. The third one, water, is the same every day, and stands with those. */
+const PHONE_GOALS = (['steps', 'exercise'] as const).map((name) => ({ ...RING_GOALS.find(({ key }) => key === name)!, ...(name === 'steps' && { tint: color.red }) }));
 const OTHER_GOALS = [
   { key: 'water', name: 'Water', unit: 'ml', step: 250, most: 10_000, tint: color.cyan },
   { key: 'sleep', name: 'Sleep', unit: 'h', step: 1, most: 24, tint: color.purple },
@@ -58,10 +61,10 @@ export function Goal({ name, unit, step, most, tint, value, onChange }: {
   );
 }
 
-export function Rings({ settings: { goals }, change, which }: Edit & { which: 'normal' | 'gym' }) {
+export function Rings({ settings: { goals, watch }, change, which }: Edit & { which: 'normal' | 'gym' }) {
   return (
     <Grid>
-      {RING_GOALS.map(({ key, ...rest }) => (
+      {(byPhone({ watch }) ? PHONE_GOALS : RING_GOALS).map(({ key, ...rest }) => (
         <Goal
           key={which + key}
           {...rest}
@@ -103,7 +106,8 @@ export const BottleSize = ({ settings: { bottle }, change }: Edit) => (
   <Choice options={BOTTLES} chosen={String(bottle) as '750'} onChoose={(size) => change({ bottle: Number(size) })} />
 );
 
-export function AboutYou({ settings: { profile }, change }: Edit) {
+/** `weighed`: also the weight, which only somebody new is asked here. After that it is on the Weight page. */
+export function AboutYou({ settings: { profile }, change, weighed = false }: Edit & { weighed?: boolean }) {
   const about = (part: Partial<Profile>) => change({ profile: { ...profile, ...part } });
   return (
     <Grid>
@@ -111,7 +115,7 @@ export function AboutYou({ settings: { profile }, change }: Edit) {
         <Label>Sex</Label>
         <Choice options={SEXES} chosen={profile.sex === 'male' ? 'Male' : profile.sex === 'female' ? 'Female' : ('' as 'Male')} onChoose={(sex) => about({ sex: sex === 'Male' ? 'male' : 'female' })} />
       </Card>
-      {([['born', 'Year of birth', 2100], ['height', 'Height, cm', 250], ['weight', 'Weight, kg', 400]] as const).map(([key, name, most]) => (
+      {([['born', 'Year of birth', 2100], ['height', 'Height, cm', 250], ['weight', 'Weight, kg', 400]] as const).filter(([key]) => weighed || key !== 'weight').map(([key, name, most]) => (
         <Card key={key}>
           <Label>{name}</Label>
           {key === 'born' ? <Year value={profile.born} onDone={(born) => about({ born })} /> : (
@@ -137,7 +141,7 @@ export function TargetWeight({ settings, change, short = false }: Edit & { short
   const toGo = target.weight ? Math.max(0, Math.round((gain ? apart : -apart) * 100) / 100) : 0;
   // The months count from here on
   const set = (kilos: number, months: number, gain = up) => change(follow(aimAt(settings, data.today, kilos, gain, months)));
-  if (!settings.profile.weight) return <Note>Fill in your weight in Goals, under About you, first.</Note>;
+  if (!settings.profile.weight) return <Note>Type your weight on the Weight page first.</Note>;
   return (
     <>
       <Grid>
@@ -177,18 +181,23 @@ export function TargetWeight({ settings, change, short = false }: Edit & { short
           {!plan.gym && settings.gymDays.length ? ' Your gym days count like the others until three whole ones are measured.' : ''}
         </Note>
       )}
-      {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan, settings.food > 0)}</Note>}
+      {plan && <Note>{typeof plan === 'string' ? plan : inWords(plan, settings)}</Note>}
     </>
   );
 }
 
 const inMonths = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`;
-function inWords({ change, months, longer, fast, low, until }: Plan, own: boolean) {
+/** What the kilos and months that were chosen come to. Our app never changes them. */
+export function inWords(plan: Plan, settings: Settings) {
+  const { change, months, fast, low, until, normal, gym } = plan;
   if (!change) return 'You are at your target. This keeps you there.';
   const kilos = `${Math.abs(change)} kg to ${change < 0 ? 'lose' : 'gain'}`;
-  const why = low ? 'Your own food goal is too little to keep up for months, so this is more than that. ' : own ? 'Your food goal decides this, not the months. Tap the months to follow them instead. ' : longer ? 'This is as fast as it goes: your body needs at least this much food, so it takes longer than you chose. ' : fast ? 'That is fast. If you feel weak or dizzy, take more months. ' : '';
-  if (!months || !until) return `${kilos}. With your own food goal your weight will not go there. Set it to 0 to follow this target.`;
-  return `${why}${kilos} in about ${inMonths(months)}, around ${dayStart(until).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}. One day over or under changes nothing: only the months count.`;
+  if (!months || !until) return `${kilos}. With your own food goal your weight will not go there. Tap the months to follow them instead.`;
+  const day = ({ count }: DayPlan) => `${number(count)} kcal`;
+  const eat = `${kilos} in ${inMonths(monthsOf(settings.target))}: eat about ${day(normal)} a day${gym && gym.count !== normal.count ? `, ${day(gym)} on gym days` : ''}.`;
+  const not = whyNot(plan, monthsOf(settings.target));
+  if (not) return `${eat} This goal is wrong for your body, so you cannot use it. ${not}`;
+  return `${eat}${low ? ' Your own food goal is too little to keep up for months, so your goal is more than that.' : fast ? ' That is fast. If you feel weak or dizzy, take more months.' : ''}`;
 }
 
 const Year = ({ value, onDone }: { value: number; onDone: (value: number) => void }) => (

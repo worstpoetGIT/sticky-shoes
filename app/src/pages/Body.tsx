@@ -8,10 +8,11 @@ import { feel } from '../haptics';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Label, Note, Section, Status, Tile, Touch, Words } from '../ui';
-import { aimOf, eatGoal, monthsOf, planOf } from '../weight';
+import { byPhone } from '../trio';
+import { aimOf, eatGoal, monthsOf, planOf, whyNot } from '../weight';
 import { useMayAsk } from '../workOut';
 import type { Open } from '../../App';
-import { EveryDay, Goal, TargetWeight, Weekdays, type Edit } from './forms';
+import { EveryDay, Goal, inWords, TargetWeight, Weekdays, type Edit } from './forms';
 import { number } from './Today';
 
 const GOOGLE = 'Our app works out your goals by itself. Google only thinks of meals that fit them. It gets what you write here and your goals, but never your name, email, age or weight. Leave it empty if you do not want that.';
@@ -136,13 +137,13 @@ export function Wanted({ settings, open }: { settings: Edit['settings']; open: O
 }
 
 /** One suggested goal, next to the one there is now */
-const Better = ({ name, tint, unit, to, now }: { name: string; tint: string; unit: string; to: number; now: number }) => (
+const Better = ({ name, tint, unit, to, now, wrong = false }: { name: string; tint: string; unit: string; to: number; now: number; wrong?: boolean }) => (
   <View style={styles.line} accessible>
     <View style={styles.named}>
       <Text style={[styles.name, { color: tint }]}>{name}</Text>
-      <Text style={[styles.now, to === now && styles.same]}>{to === now ? '✓ Your goal' : now ? `Your goal is ${number(now)}` : 'No goal yet'}</Text>
+      <Text style={[styles.now, to === now && styles.same]}>{to === now ? '✓ Your goal' : now ? `Your goal ${wrong ? 'stays' : 'is'} ${number(now)}` : 'No goal yet'}</Text>
     </View>
-    <Text style={styles.to}>{number(to)}<Text style={styles.now}> {unit}</Text></Text>
+    <Text style={[styles.to, wrong && { color: color.red }]}>{number(to)}<Text style={styles.now}> {unit}</Text></Text>
   </View>
 );
 
@@ -155,7 +156,8 @@ export function Suggested({ open }: { open: Open }) {
   const reason = reasonFor(data);
   const plan = planOf(data);
   if (!hasWish(coach)) return null;
-  const taken = advice && isTaken(settings, advice);
+  const wrong = advice?.unsafe && plan && typeof plan !== 'string' ? whyNot(plan, monthsOf(settings.target)) : null;
+  const taken = advice && !advice.unsafe && isTaken(settings, advice);
   const normalDay = [1, 2, 3, 4, 5, 6, 0].find((day) => !gymDays.includes(day));
   return (
     <>
@@ -170,17 +172,24 @@ export function Suggested({ open }: { open: Open }) {
       {!reason && <Note>{typeof plan === 'string' ? plan : 'Tap “What you want” and set how much you want to lose or gain, then our app works out your goals.'}</Note>}
       {reason && advice && (
         <Card style={[styles.wide, styles.suggested]}>
-          <Better name={advice.eatGym ? 'Eat, normal day' : 'Eat'} tint={color.orange} unit="kcal" to={advice.eat} now={eatGoal(data, normalDay)} />
-          {advice.eatGym && <Better name="Eat, gym day" tint={color.orange} unit="kcal" to={advice.eatGym} now={eatGoal(data, gymDays[0])} />}
+          <Better name={advice.eatGym ? 'Eat, normal day' : 'Eat'} tint={color.orange} unit="kcal" wrong={!!advice.unsafe} to={advice.eat} now={eatGoal(data, normalDay)} />
+          {advice.eatGym && <Better name="Eat, gym day" tint={color.orange} unit="kcal" wrong={!!advice.unsafe} to={advice.eatGym} now={eatGoal(data, gymDays[0])} />}
           <Better name="Protein" tint={color.blue} unit="g" to={advice.protein} now={proteinOf(settings)} />
-          <Better name={advice.moveGym ? 'Move, normal day' : 'Move'} tint={color.red} unit="kcal" to={advice.move} now={goals.normal.move} />
-          {advice.moveGym && <Better name="Move, gym day" tint={color.red} unit="kcal" to={advice.moveGym} now={goals.gym.move} />}
+          {!byPhone(settings) && <Better name={advice.moveGym ? 'Move, normal day' : 'Move'} tint={color.red} unit="kcal" to={advice.move} now={goals.normal.move} />}
+          {!byPhone(settings) && !!advice.moveGym && <Better name="Move, gym day" tint={color.red} unit="kcal" to={advice.moveGym} now={goals.gym.move} />}
+          {wrong && (
+            <View style={styles.named} accessible>
+              <Text style={styles.wrong}>This goal is wrong for your body</Text>
+              <Text style={styles.why}>{wrong}</Text>
+            </View>
+          )}
           {taken ? (
             <Text style={styles.taken}>✓ These are your goals now</Text>
           ) : (
             <Button
               strong
               title="Use these goals"
+              disabled={advice.unsafe}
               onPress={() => {
                 saveSettings(taking(settings, advice));
                 feel.done();
@@ -189,13 +198,7 @@ export function Suggested({ open }: { open: Open }) {
           )}
         </Card>
       )}
-      {reason && plan && typeof plan !== 'string' && (plan.longer || plan.fast) && (
-        <Note>
-          {plan.longer
-            ? `${monthsOf(settings.target)} months are too few: your body needs at least this much food. Like this it takes ${plan.months ? `about ${plan.months} months` : 'longer'}, and less food is never suggested, whatever you wish for.`
-            : 'That is a fast way. If you feel weak or dizzy, take more months.'}
-        </Note>
-      )}
+      {reason && plan && typeof plan !== 'string' && plan.change !== 0 && !wrong && <Note>{inWords(plan, settings)}</Note>}
       {reason && plan && typeof plan !== 'string' && plan.guessed && (
         <Note>An estimate for now, from your height, weight, age and work. After three whole days our app knows how much you really move, and works them out again.</Note>
       )}
@@ -261,6 +264,7 @@ const styles = StyleSheet.create({
   now: { color: color.dim, fontSize: 13, fontWeight: '400' },
   same: { color: color.green },
   to: { color: color.text, fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  wrong: { color: color.red, fontSize: 16, fontWeight: '700' },
   why: { color: color.soft, fontSize: 15, lineHeight: 21 },
   taken: { color: color.green, fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });

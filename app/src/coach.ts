@@ -20,8 +20,8 @@ const PROTEIN = { least: 1.2, most: 2.2 };
 export type Coach = { look: string; words?: string; life?: Life; advice?: Advice };
 /** What Google said to the numbers. `none` of it is needed for them. */
 export type Ideas = { why: string; breakfast: string; lunch: string; dinner: string; tip: string };
-/** Kcal and grams a day. `of`: what it was worked out from. */
-export type Advice = { of: string; day: string; eat: number; eatGym?: number; protein: number; move: number; moveGym?: number; ideas?: Ideas };
+/** Kcal and grams a day. `of`: what it was worked out from. `unsafe`: that is what the wish comes to, but nobody should eat like that, so it is only shown. */
+export type Advice = { of: string; day: string; eat: number; eatGym?: number; protein: number; move: number; moveGym?: number; unsafe?: true; ideas?: Ideas };
 export const hasWish = (coach?: Coach): coach is Coach => !!coach && !!(coach.look || coach.words);
 /** Something about the day or the meals, for Google to go by */
 export const hasLife = (life?: Life) => !!life && [life.work, life.day, life.breakfast, life.lunch, life.dinner].some(Boolean);
@@ -38,6 +38,8 @@ export function proteinIn(words: string): number | null {
   return near ? Number(near[1] ?? near[2]) : null;
 }
 
+/** Another name whenever the sums change, so that everybody gets the new numbers at once */
+const SUMS = 'as it is wished';
 /** New goals are only worked out when one of these changes, and once a week. Null: there is nothing to work out. */
 export function reasonFor(data: Data): string | null {
   const { coach, target, profile, gymDays } = data.settings;
@@ -45,7 +47,7 @@ export function reasonFor(data: Data): string | null {
   if (!hasWish(coach) || !plan || typeof plan === 'string') return null;
   const { job, hours, days, ...said } = coach.life ?? {};
   // No weight: with one from every morning there would be new goals every morning
-  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort(), ...(plan.guessed ? ['guessed'] : []), ...(plan.fast ? ['fast'] : [])]);
+  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort(), ...(plan.guessed ? ['guessed'] : []), ...(plan.fast ? ['fast'] : []), SUMS]);
 }
 
 /** So little between the goals of last week and the new ones is no reason to change them */
@@ -70,22 +72,24 @@ export function adviceFor(data: Data): Advice | null {
   const found: Advice = {
     of,
     day: data.today,
-    eat: plan.normal.eat,
-    ...(gym && { eatGym: (plan.gym ?? plan.normal).eat, moveGym: Math.max(move, moveGym) }),
+    eat: plan.normal.count,
+    ...(!plan.safe && { unsafe: true as const }),
+    ...(gym && { eatGym: (plan.gym ?? plan.normal).count, moveGym: Math.max(move, moveGym) }),
     protein: to(5, Math.min(PROTEIN.most * kilos, Math.max(PROTEIN.least * kilos, wanted))),
     move,
   };
   const old = coach.advice;
   const near = (a?: number, b?: number) => a === b || (a !== undefined && b !== undefined && Math.abs(a - b) < SAME);
   // Another week with nearly the same numbers: the old ones stay. Whoever changes a wish sees every change.
-  if (old && sameWish(old.of, of) && near(old.eat, found.eat) && near(old.eatGym, found.eatGym) && near(old.move, found.move) && near(old.moveGym, found.moveGym) && old.protein === found.protein)
+  if (old && sameWish(old.of, of) && old.unsafe === found.unsafe && near(old.eat, found.eat) && near(old.eatGym, found.eatGym) && near(old.move, found.move) && near(old.moveGym, found.moveGym) && old.protein === found.protein)
     return { ...found, eat: old.eat, eatGym: old.eatGym, move: old.move, moveGym: old.moveGym, ideas: old.ideas };
   return found;
 }
 
 /** What Google gets to know: the finished numbers, the wish and what somebody told about their day. No name, no email, no age, no weight. */
-export function questionOf({ settings: { coach, gymDays, target, profile } }: Data, { eat, eatGym, protein }: Advice) {
-  if (!hasWish(coach)) return null;
+export function questionOf({ settings: { coach, gymDays, target, profile } }: Data, { eat, eatGym, protein, unsafe }: Advice) {
+  // No meals for a day with too little food
+  if (!hasWish(coach) || unsafe) return null;
   const { work = '', day = '', breakfast = '', lunch = '', dinner = '' } = coach.life ?? {};
   return {
     eat,

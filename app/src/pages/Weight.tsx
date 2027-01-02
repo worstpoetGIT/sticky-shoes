@@ -21,7 +21,7 @@ export function calibration(data: Data) {
   const burn = burnOf(data);
   if (burn.is === 'measured') return `Calories measured on ${short(burn.on)}`;
   if (burn.is === 'odd') return 'Food and weight do not fit';
-  if (burn.is === 'unknown') return 'Fill in About you first';
+  if (burn.is === 'unknown') return data.settings.profile.weight ? 'Fill in About you first' : 'Type your weight first';
   return burn.ready ? `Calories ready on ${short(burn.ready)}` : 'A few more days';
 }
 
@@ -34,7 +34,7 @@ export function WeightCard({ open }: { open: Open }) {
     <Touch name="Weight" radius={22} onPress={() => open('weight')} style={styles.card}>
       <CardTitle shape="scale" tint={color.cyan}>Weight</CardTitle>
       <View>
-        <Text style={styles.big}>{last ? weights[last] : '–'}<Text style={styles.small}> kg</Text></Text>
+        <Text style={styles.big}>{last ? weights[last] : data.settings.profile.weight || '–'}<Text style={styles.small}> kg</Text></Text>
         <Text style={[styles.small, last !== data.today && { color: color.orange }]}>
           {last === data.today ? (change === null ? 'today' : `today · ${signed(change)} in a week`) : 'Not weighed today'}
         </Text>

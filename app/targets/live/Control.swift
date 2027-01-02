@@ -36,6 +36,6 @@ struct RingsControl: ControlWidget {
       }
     }
     .displayName("Rings")
-    .description("Move, exercise and stand of today. Opens Sticky Shoes.")
+    .description("Your three rings of today. Opens Sticky Shoes.")
   }
 }

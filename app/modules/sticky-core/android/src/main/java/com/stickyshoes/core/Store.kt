@@ -61,12 +61,16 @@ object Store {
         drinks = drinks.filter { it.id != one.id } + if (tap.getBoolean("gone")) emptyList() else listOf(one)
       }
       val rings = all.getJSONArray("rings")
+      // Without a watch the last ring is the water, also what was tapped a moment ago
+      val goal = all.getInt("goal")
+      val full = if (all.optBoolean("phone") && goal > 0) drinks.sumOf { it.ml } / goal.toDouble() else null
+      val parts = if (same) (0 until rings.length()).map { rings.getDouble(it) } else listOf(0.0, 0.0, 0.0)
       Shown(
         steps = if (same && !all.isNull("steps")) all.getInt("steps") else null,
         metres = if (same && !all.isNull("metres")) all.getDouble("metres") else null,
-        rings = if (same) (0 until rings.length()).map { rings.getDouble(it) } else listOf(0.0, 0.0, 0.0),
+        rings = if (full != null) parts.take(2) + full else parts,
         sleep = if (same) all.optJSONObject("sleep") else null,
-        drinks = drinks, goal = all.getInt("goal"), bottle = all.getInt("bottle"),
+        drinks = drinks, goal = goal, bottle = all.getInt("bottle"),
       )
     }.getOrNull()
   }

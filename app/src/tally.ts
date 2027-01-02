@@ -5,7 +5,7 @@ import type { Data } from './data';
 import { burnedOn, keeps, kindOf, type Burned, type Kind } from './energy.ts';
 import { isShake, mealsOf, NUTRIENTS, proteinOf, together, type MealName, type MealTimes, type Nutrients } from './foods.ts';
 import { isIt, sharesOf, type Is } from './verdict.ts';
-import { eatGoal, extraToday, planOf } from './weight.ts';
+import { eatGoal, extraToday, NEARLY, planOf } from './weight.ts';
 
 const said = (value: number) => Math.round(value).toLocaleString('en');
 
@@ -21,8 +21,6 @@ const EVEN = 150;
 const MUCH = 500;
 /** So much further below than planned is worth a word */
 const FURTHER = 200;
-/** A little under what a body needs at rest is no harm */
-const NEARLY = 100;
 
 /** `little`: less than is good. `over`: more than fits. */
 export type Judged = 'good' | 'little' | 'over';

@@ -1,5 +1,5 @@
 import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { openCredits, useCredits } from './credits';
 import { Glass } from './Glass';
 import { feel } from './haptics';
@@ -7,6 +7,7 @@ import { Icon, type Shape } from './icons';
 import { HEADING } from './letters';
 import { SkySign } from './SkySign';
 import { nowOf } from './sky';
+import { heldBy, wordsIn } from './spoken';
 import { Text, TextInput } from './Text';
 import { color } from './theme';
 import { openAreas, useWeather, weatherOf } from './weather';
@@ -230,9 +231,30 @@ export const Choice = <T extends string>({ options, names, chosen, onChoose }: {
     </View>
   );
 
-export const Field = (props: TextInputProps) => (
+export const Field = (props: TextInputProps) => (props.multiline && Platform.OS === 'ios' ? <Lines {...props} /> : <Plain {...props} />);
+const Plain = (props: TextInputProps) => (
   <TextInput placeholderTextColor={color.off} selectionColor={color.blue} keyboardAppearance="dark" {...props} style={[styles.field, props.style]} />
 );
+/** As high as its words. iOS would make it as high as the picture that it puts in while it listens, and that one is huge. */
+function Lines({ value = '', onChangeText, onBlur, style, ...rest }: TextInputProps) {
+  const [inside, setInside] = useState(value);
+  const write = (next: string) => {
+    setInside(next);
+    if (wordsIn(next) !== value) onChangeText?.(wordsIn(next));
+  };
+  // Nobody listens any more: the picture goes too
+  const left: TextInputProps['onBlur'] = (event) => {
+    setInside(wordsIn(inside));
+    onBlur?.(event);
+  };
+  return (
+    <View>
+      {/* The empty sign at the end: also a last line without words is a line */}
+      <Text style={[styles.field, style, styles.unseen]} accessible={false} accessibilityElementsHidden>{`${value || rest.placeholder || ''}\u200B`}</Text>
+      <Plain {...rest} value={heldBy(inside, value)} onChangeText={write} onBlur={left} scrollEnabled={false} style={[style, StyleSheet.absoluteFill]} />
+    </View>
+  );
+}
 
 /** Saved when typing ends, and also when the page closes in the middle of it */
 export function Words({ value, onDone, placeholder, most }: { value: string; onDone: (text: string) => void; placeholder: string; most: number }) {
@@ -340,4 +362,5 @@ const styles = StyleSheet.create({
   optionText: { color: color.off, fontSize: 14, fontWeight: '600' },
   chosen: { color: color.text },
   field: { color: color.text, fontSize: 17, fontWeight: '600', paddingVertical: 8 },
+  unseen: { opacity: 0 },
 });

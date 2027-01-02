@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dayStart, hoursStood } from './calc.ts';
-import { phoneDay, type Walked } from './phoneDay.ts';
+import { phoneDay, withMetres, type Walked } from './phoneDay.ts';
 
 const DAY = '2026-05-04';
 const at = (hour: number, minute = 0) => dayStart(DAY).getTime() / 1000 + hour * 3600 + minute * 60;
@@ -40,4 +40,17 @@ test('only what is of this day, and only until now', () => {
   assert.deepEqual(phoneDay(DAY, [[at(-1), 100, 70], [at(24), 100, 70]], [night], 70, at(20)).calories, 120);
   assert.equal(phoneDay(DAY, walk(9, 30), [], 70, at(9, 10)).minutes.length, 10);
   assert.deepEqual(phoneDay(DAY, [], [], 70, at(20)), { minutes: [], calories: null, exercise: null, stand: null });
+});
+
+test('steps without metres, as some Android phones count them, are worth calories too', () => {
+  const minutes = [...walk(9, 30, 110, 0), ...walk(18, 10, 160, 0)];
+  const counted = { steps: 4900, metres: 0, minutes };
+  const found = withMetres(counted, 175);
+  // 30 minutes of walking at 4.8 km an hour, and 10 of running at 9.2
+  assert.deepEqual([Math.round(found.metres), Math.round(found.minutes[0][2]), Math.round(found.minutes[30][2])], [3931, 80, 154]);
+  assert.deepEqual([phoneDay(DAY, minutes, [], 70, at(20)).calories, phoneDay(DAY, found.minutes, [], 70, at(20)).calories], [0, 194]);
+  // What the phone measured stays, and without a height nobody knows
+  const measured = { ...counted, metres: 3000, minutes: walk(9, 30) };
+  assert.equal(withMetres(measured, 175), measured);
+  assert.equal(withMetres(counted, 0), counted);
 });

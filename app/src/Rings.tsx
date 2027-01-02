@@ -2,7 +2,7 @@ import { Canvas, Group, Path as Line } from '@shopify/react-native-skia';
 import { useContext, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Easing, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import { laps } from './calc';
 import { color } from './theme';
 import { InPhoto } from './ui';
@@ -19,7 +19,7 @@ const RINGS = [
 /** Beyond twice the goal the whole ring is more vibrant, not only what lies on top */
 const shadeOf = (lap: number, count: number) => (count < 3 || lap === 0 ? lap : (count - lap) % 2 ? 3 : 2);
 const QUARTER = Math.PI / 2;
-const SIGNS = [
+const WATCH = [
   <Path key="move" d="M0-8C4-3 7 0 6 4C5 8-5 8-6 4C-7 0-3-1-2-4C0-2 1-2 0-8Z" fill="#000" />,
   <G key="exercise" stroke="#000" strokeWidth={2.2} fill="none" strokeLinecap="round">
     <Circle cx={3} cy={-7} r={1.6} fill="#000" />
@@ -30,6 +30,20 @@ const SIGNS = [
     <Path d="M-7-3H7M0-3V2L-4 8M0 2L4 8" />
   </G>,
 ];
+/** Of someone without a watch, see trio.ts: the feet and the drop of icons.tsx */
+const SIGNS = {
+  watch: WATCH,
+  phone: [
+    <G key="steps" transform="scale(0.76) translate(-12 -13)" fill="#000">
+      <Ellipse cx={7.5} cy={8} rx={3.3} ry={5} />
+      <Ellipse cx={7.8} cy={16} rx={2.3} ry={2} />
+      <Ellipse cx={16.5} cy={11} rx={3.3} ry={5} />
+      <Ellipse cx={16.2} cy={19} rx={2.3} ry={2} />
+    </G>,
+    WATCH[1],
+    <Path key="water" transform="scale(0.88) translate(-12 -11.5)" d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#000" />,
+  ],
+};
 
 /** One time round. `filled` is the whole of it, and `lap` how many rings lie under this one. */
 function Lap({ path, width, shade, lap, filled }: { path: string; width: number; shade: string; lap: number; filled: SharedValue<number> }) {
@@ -74,8 +88,8 @@ function Drawn({ size, parts, width, radiusOf, arc }: { size: number; parts: num
   );
 }
 
-/** Move, exercise and stand as three open arcs. 1 is a reached goal, and what is beyond it goes round again on top. */
-export function Rings({ size, parts, signs = false }: { size: number; parts: number[]; signs?: boolean }) {
+/** The three rings as open arcs, see trio.ts. 1 is a reached goal, and what is beyond it goes round again on top. */
+export function Rings({ size, parts, signs }: { size: number; parts: number[]; signs?: 'watch' | 'phone' }) {
   const photo = useContext(InPhoto);
   const width = size * (signs ? 0.095 : 0.118);
   const middle = size / 2;
@@ -106,7 +120,7 @@ export function Rings({ size, parts, signs = false }: { size: number; parts: num
         <Svg width={size} height={size} pointerEvents="none">
           {RINGS.map(({ track }, index) => {
             const away = radiusOf(index) * Math.SQRT1_2;
-            return parts[index] > 0.005 && <G key={track} transform={`translate(${middle - away} ${middle + away}) scale(${width / 27})`}>{SIGNS[index]}</G>;
+            return parts[index] > 0.005 && <G key={track} transform={`translate(${middle - away} ${middle + away}) scale(${width / 27})`}>{SIGNS[signs][index]}</G>;
           })}
         </Svg>
       )}

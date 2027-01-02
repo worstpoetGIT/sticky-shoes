@@ -22,7 +22,8 @@ import type { Open } from '../../App';
 import { YourDeficit } from './Calories';
 import { EatenDays } from './Eaten';
 import { InsightsCard } from './Insights';
-import { bpm, clock, fraction, longDate } from './Today';
+import { partsOf, trioOf } from '../trio';
+import { bpm, clock, longDate } from './Today';
 
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -124,7 +125,7 @@ export function History({ open }: { open: Open }) {
                     {past && past.steps !== null ? (
                       <Rings
                         size={42}
-                        parts={[fraction(past.calories, past.goals.move), fraction(past.exercise, past.goals.exercise), fraction(past.stand, past.goals.stand)]}
+                        parts={partsOf(trioOf(data, id, past.goals))}
                       />
                     ) : (
                       <View style={styles.missing}><Text style={styles.dayName}>?</Text></View>

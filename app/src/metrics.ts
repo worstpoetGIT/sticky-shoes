@@ -3,6 +3,7 @@ import { span } from './activities';
 import { average, dayStart, hoursStood, lastDays, sum } from './calc';
 import { minutesOf, sleepOf, watchless, type Data } from './data';
 import { color } from './theme';
+import { byPhone } from './trio';
 
 export const PERIODS = ['Day', 'Week', 'Month', 'Year'] as const;
 export type Period = (typeof PERIODS)[number];
@@ -38,7 +39,8 @@ export function valueOf(data: Data, day: string, metric: Metric): number | null 
 export function goalOf(data: Data, day: string, metric: Metric) {
   const { goal } = METRICS[metric];
   if (goal === 'sleep') return data.settings.sleep * 60;
-  return !goal ? 0 : goal === 'water' ? data.settings.water : (data.days[day]?.goals[goal] ?? 0);
+  // Without a watch there is no goal for moving, see trio.ts
+  return !goal || (goal === 'move' && byPhone(data.settings)) ? 0 : goal === 'water' ? data.settings.water : (data.days[day]?.goals[goal] ?? 0);
 }
 
 const two = (hour: number) => String(hour).padStart(2, '0');

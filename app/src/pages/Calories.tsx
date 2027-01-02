@@ -59,7 +59,7 @@ export function TodaysCalories() {
   const { today, food, settings: { logged } } = data;
   if (!tally) {
     const plan = planOf(data);
-    return <Note>{typeof plan === 'string' ? plan : plan?.guessed ? `For now eat about ${number(eatGoal(data))} kcal a day. Wear your watch, or carry your phone without one: after three whole days our app knows what you burn, and shows it here.` : 'Fill in About you in Goals, and wear your watch, or carry your phone without one, for three whole days. Then our app knows what you burn.'}</Note>;
+    return <Note>{typeof plan === 'string' ? plan : plan?.guessed ? `For now eat about ${number(eatGoal(data))} kcal a day. Wear your watch, or carry your phone without one: after three whole days our app knows what you burn, and shows it here.` : 'Fill in About you in Goals and your weight on the Weight page, and wear your watch, or carry your phone without one, for three whole days. Then our app knows what you burn.'}</Note>;
   }
   const { big, name, text, good } = inWords(tally);
   const deficit = deficitOf(tally);

@@ -106,3 +106,19 @@ test('every change of a wish is seen, also a small one, and for whoever is new',
     assert.equal(wish(6.5, 6, first).eat, wish(6.5, 6).eat, 'never the number of the wish before');
   }
 });
+
+test('what is too much for a body is shown, but cannot be taken and brings no meals', () => {
+  const small = (months: number, before: Partial<Settings> = {}) => {
+    const all = data({ gymDays: [], profile: { born: 1996, height: 166, weight: 62, sex: 'female' }, target: { weight: 54, months, since: TODAY, from: 62 }, ...before });
+    return { ...all, days: Object.fromEntries(Object.entries(all.days).map(([id, one]) => [id, { ...one, calories: 200 }])) };
+  };
+  const seen = [3, 6, 9, 12, 18, 24].map((months) => adviceFor(small(months))!);
+  assert.ok(seen.every(({ eat }, index) => !index || eat > seen[index - 1].eat), `${seen.map(({ eat }) => eat)}`);
+  assert.deepEqual([seen[0].unsafe, seen[3].unsafe, questionOf(small(3), seen[0]), !!questionOf(small(12), seen[3])], [true, undefined, null, true]);
+  // Until something else is chosen the goal stays one to live with
+  assert.ok(seen[0].eat < 1200 && eatGoal(small(3)) >= 1200);
+  // After taking it, the months stay as they were chosen
+  const all = small(12);
+  const taken = planOf(small(12, { ...taking(all.settings, seen[3]), coach: { look: 'Lean and muscular', advice: seen[3] } })) as Plan;
+  assert.deepEqual([taken.months, taken.normal.eat], [12, seen[3].eat]);
+});

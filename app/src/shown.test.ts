@@ -10,7 +10,7 @@ const empty: Data = {
 };
 
 test('the widgets show today, and nothing of yesterday', () => {
-  assert.deepEqual(shownOf(empty), { day: '2026-12-22', steps: null, metres: null, rings: [0, 0, 0], sleep: null, drinks: [], goal: 3000, bottle: 750 });
+  assert.deepEqual(shownOf(empty), { day: '2026-12-22', steps: null, metres: null, rings: [0, 0, 0], phone: false, sleep: null, drinks: [], goal: 3000, bottle: 750 });
   const night = { stages: [], heart: null, oxygen: null, breaths: null, hrv: null };
   const full = shownOf({
     ...empty,

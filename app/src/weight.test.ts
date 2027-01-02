@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { dayStart, lastDays } from './calc.ts';
 import type { Data, Settings } from './data';
 import { FOOD_VIEWS } from './foodView.ts';
-import { aimAt, aimOf, eatGoal, follow, pathOf, planOf, type Plan } from './weight.ts';
+import { aimAt, aimOf, eatGoal, follow, MONTHS, pathOf, planOf, whyNot, type Plan } from './weight.ts';
 
 const goals = { move: 500, exercise: 0, stand: 0, steps: 0 };
 const TODAY = '2026-12-22';
@@ -22,13 +22,13 @@ const plan = (all: Data) => planOf(all) as Plan;
 
 test('five kilos in six months is about 200 kcal a day less', () => {
   // At rest 1780, digesting 250, by moving 500
-  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, fast: false, low: false, guessed: false, until: '2027-06-23', normal: { burn: 2530, move: 500, eat: 2320 }, gym: null });
+  assert.deepEqual(plan(data({})), { change: -5, months: 6, safe: true, could: { months: 3, kilos: 17.7 }, fast: false, low: false, guessed: false, until: '2027-06-23', normal: { burn: 2530, move: 500, eat: 2320, count: 2320 }, gym: null });
 });
 
 test('a gym day burns more, and half of that is there to be eaten', () => {
   const all = data({ gymDays: [1, 5] });
   const { normal, gym, months } = plan(all);
-  assert.deepEqual([normal, gym, months], [{ burn: 2530, move: 500, eat: 2320 }, { burn: 2710, move: 850, eat: 2500 }, 6]);
+  assert.deepEqual([normal, gym, months], [{ burn: 2530, move: 500, eat: 2320, count: 2320 }, { burn: 2710, move: 850, eat: 2500, count: 2500 }, 6]);
   // 22 December 2026 is a Tuesday
   assert.deepEqual([eatGoal(all), eatGoal(all, 5), eatGoal(all, 0)], [2320, 2500, 2320]);
   const off = data({ gymDays: [2], gymOff: ['2026-12-22'] });
@@ -40,14 +40,42 @@ test('a gym day burns more, and half of that is there to be eaten', () => {
   assert.equal(eatGoal(data({ gymDays: [2] }, lived([2], 500, 2200))), 2670);
 });
 
-test('in a hurry it takes longer, and never asks for more moving', () => {
-  const fast = plan(data({ target: { weight: 65, months: 3 } }));
-  assert.deepEqual([fast.longer, fast.normal.eat, fast.normal.move, fast.months], [true, 1780, 500, 5]);
-  // As it was saved before: a kilo a week
-  assert.equal(plan(data({ target: { weight: 65, pace: 1 } })).normal.eat, 1900);
+test('the count follows every choice of kilos and months exactly, also when it is too little', () => {
+  const woman = { born: 1996, height: 166, weight: 62, sex: 'female' as const };
+  const man = { born: 1996, height: 180, weight: 80, sex: 'male' as const };
+  for (const profile of [woman, man])
+    // Measured for weeks, hardly moving, and brand new
+    for (const days of [lived([], 200, 200), lived([], 20, 20), {}]) {
+      const at = (kilos: number, months: number, food = 0) => plan(data({ profile, food, target: { weight: profile.weight - kilos, months, since: TODAY, from: profile.weight } }, days));
+      for (const kilos of [1, 4, 6, 8]) {
+        const all = MONTHS.map((months) => at(kilos, months));
+        assert.deepEqual(all.map(({ months }) => months), [...MONTHS]);
+        all.forEach(({ normal, safe }, index) => {
+          assert.ok(Math.abs(normal.burn - normal.count - (kilos * 7700) / (MONTHS[index] * 30.44)) <= 6);
+          // In tens: a single kilo over 18 or over 24 months is the same
+          assert.ok(!index || normal.count > all[index - 1].normal.count || (kilos === 1 && normal.count === all[index - 1].normal.count), `${all.map(({ normal }) => normal.count)}`);
+          // Only what a body can take is ever a goal
+          assert.ok(safe ? normal.eat === normal.count : normal.eat > normal.count);
+          assert.ok(normal.eat >= (profile.sex === 'male' ? 1500 : 1200));
+        });
+        assert.equal(at(kilos, 6, 1900).normal.count, at(kilos, 6).normal.count, 'an own goal changes nothing about it');
+      }
+    }
+  const small = (months: number) => plan(data({ profile: woman, target: { weight: 54, months } }, lived([], 200, 200)));
+  assert.deepEqual([small(3).safe, small(6).safe, small(12).safe], [false, true, true]);
+  // Whoever cannot have it is told why, and what is possible: and that is true
+  const why = whyNot(small(3), 3)!;
+  assert.match(why, /^Your body burns about 1,[67]\d0 kcal a day, and 1,0\d0 is too little for it\..*Right for you: 8 kg in 6 months or more, or up to \d\.\d kg in 3 months\.$/);
+  const { kilos } = small(3).could;
+  const less = (kilos: number) => plan(data({ profile: woman, target: { weight: 62 - kilos, months: 3 } }, lived([], 200, 200))).safe;
+  assert.deepEqual([less(kilos), less(kilos + 0.2), whyNot(small(6), 6)], [true, false, null]);
 });
 
-test('nobody has to eat less than the body burns at rest, whatever the numbers', () => {
+test('as it was saved before, a kilo a week, is a wish like any other', () => {
+  assert.equal(plan(data({ target: { weight: 65, pace: 1 } })).months, 6);
+});
+
+test('nobody has to eat much less than the body burns at rest, whatever the numbers', () => {
   let count = 0;
   for (const sex of ['male', 'female'] as const)
     for (const weight of [55, 70, 90, 120, 160])
@@ -68,7 +96,7 @@ test('nobody has to eat less than the body burns at rest, whatever the numbers',
                 // With one's own goal for all days a gym day is further below
                 const left = day === found.gym && food ? Math.min(350, more / 2) : 0;
                 const rest = 10 * weight + 6.25 * 165 - 150 + (sex === 'male' ? 5 : -161);
-                assert.ok(day.burn - day.eat <= 760 + left && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= rest - 10, why);
+                assert.ok(day.burn - day.eat <= 760 + left && day.eat >= (sex === 'male' ? 1500 : 1200) && day.eat >= rest - 110, why);
               }
               assert.ok(Math.abs(found.normal.move - move) <= 5 && (!found.gym || Math.abs(found.gym.move - move - more) <= 5));
             }
@@ -79,16 +107,16 @@ test('the months count from the day the target was set', () => {
   const at = (since: string, weight: number) => data({ target: { weight: 75, months: 6, since, from: 80 }, profile: { born: 1996, height: 180, weight, sex: 'male' } });
   // Halfway in time and weight: the same end as at the start, not six months more
   const half = plan(at('2026-09-22', 77.5));
-  assert.deepEqual([half.months, half.longer, Math.abs(half.normal.burn - half.normal.eat - 210) <= 15], [3, false, true]);
+  assert.deepEqual([half.months, half.safe, Math.abs(half.normal.burn - half.normal.eat - 210) <= 15], [3, true, true]);
   assert.deepEqual(pathOf(at('2026-09-22', 77.5)), { since: '2026-09-22', from: 80, to: 75, days: 183 });
-  // Far too late: faster than is easy, and said so, but not a crash diet
+  // Far too late: that is no goal for anybody, and what is eaten stays one
   const late = plan(at('2026-01-01', 80));
-  assert.deepEqual([late.fast, late.normal.burn - late.normal.eat <= 750], [true, true]);
+  assert.deepEqual([!late.safe, late.normal.burn - late.normal.eat <= 750], [true, true]);
   assert.equal(pathOf(data({})), null);
 });
 
 test('gaining and staying', () => {
-  assert.deepEqual([plan(data({ target: { weight: 82, months: 6 } })).normal.eat, plan(data({ target: { weight: 90, months: 3 } })).normal.eat], [2610, 3030]);
+  assert.deepEqual([plan(data({ target: { weight: 82, months: 6 } })).normal.eat, plan(data({ target: { weight: 90, months: 3 } })).normal.eat], [2610, 3370]);
   const stay = plan(data({ target: { weight: 80, months: 6 } }));
   assert.deepEqual([stay.change, stay.months, stay.normal.eat], [0, 0, 2530]);
 });
