@@ -1136,6 +1136,11 @@ fn the_watch_asks_for_the_weather_and_the_phone() {
     assert_eq!((out.events, out.timeout, out.frames.len()), (vec![Event::WeatherAsked], None, 1));
     let answer = Packet { service: 0x0F, command: 4, body: vec![1, 4, 0, 1, 0x86, 0xA0] }.serialize();
     assert_eq!(out.frames[0], answer);
+    // What it says to that is no new question: answering it went on for ever, and the water had to share the connection with it
+    for again in 0..5 {
+        let out = session.receive(&watch.say(0x0F, 0x04, Tlv::new().with(0x7F, 100_000u32.to_be_bytes())));
+        assert!(out.frames.is_empty() && !out.events.contains(&Event::WeatherAsked), "{again}");
+    }
     let events = |session: &mut Session, on: u8| session.receive(&watch.say(0x0B, 0x01, Tlv::new().with(0x01, [on]))).events;
     assert_eq!((events(&mut session, 1), events(&mut session, 0)), (vec![Event::PhoneWanted(true)], vec![Event::PhoneWanted(false)]));
     let out = session.phone_found();

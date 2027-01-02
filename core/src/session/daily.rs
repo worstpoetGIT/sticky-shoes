@@ -39,6 +39,8 @@ impl Session {
 
     /// `reply` is `None` when the watch stayed silent
     pub(super) fn weather_answered(&mut self, out: &mut Output, mut bringing: Box<Bringing>, reply: Option<&Tlv>) -> Result<(), Failure> {
+        // With new weather it may ask anew
+        self.weather_asks = 0;
         let code = reply.and_then(|reply| reply.int(0x7F));
         let yes = reply.is_some() && code.is_none_or(|code| code == SUCCESS || code == weather::ALSO_YES);
         let bits = reply.and_then(|reply| reply.int(0x01)).unwrap_or(0);
@@ -75,6 +77,15 @@ impl Session {
     pub(super) fn weather_message(&mut self, packet: &Packet, out: &mut Output) -> Result<(), Failure> {
         let Ok(message) = self.open(packet) else { return Ok(()) };
         if packet.command == weather::ASK {
+            // The watch answers our answer with the same command. Answering that too went on without end, three times a second.
+            self.weather_asks = self.weather_asks.saturating_add(1);
+            if self.weather_asks > 1 {
+                // Once for the log, to see what it says
+                if self.weather_asks == 2 {
+                    self.overheard(packet, out);
+                }
+                return Ok(());
+            }
             // This one is never encrypted
             let heard = Tlv::new().with(0x01, (SUCCESS as u32).to_be_bytes());
             out.frames.push(Packet { service: weather::SERVICE, command: weather::ASK, body: heard.serialize() }.serialize());

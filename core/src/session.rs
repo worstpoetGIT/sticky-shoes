@@ -279,6 +279,8 @@ pub struct Session {
     reassembler: Reassembler,
     /// Number of the last message to our watch app
     messages: u16,
+    /// How often the watch asked for the weather since it got some
+    weather_asks: u8,
     /// Start times of workouts the app already has
     known: Vec<u64>,
 }
@@ -302,6 +304,7 @@ impl Session {
             stage: Stage::Link,
             reassembler: Reassembler::default(),
             messages: 0,
+            weather_asks: 0,
             known: Vec::new(),
         };
         let mut out = Output::default();
