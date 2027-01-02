@@ -18,7 +18,7 @@ export const HOURS = 8;
 
 /** Of all that is burned, the part that goes into digesting food */
 const DIGESTING = 0.1;
-/** Someone whose moving is not measured yet, as a part of what the body burns at rest. Only for digesting. */
+/** Someone whose moving is not measured yet, as a part of what the body burns at rest: a quiet day. For digesting, and for the first food goal. */
 const SOME_MOVING = 0.2;
 
 /** So many whole days of a kind have to be measured before our app says what is usual on them */
@@ -47,6 +47,11 @@ export function usualMoving(data: Data) {
     return own.length ? mean(own) : null;
   };
   return { normal: of('normal'), gym: data.settings.gymDays.length ? of('gym') : null };
+}
+/** Kcal of moving on a quiet day, for the first days: with it there can be a food goal at once, and it is said that it is an estimate. Null until About you is filled in. */
+export function guessedMoving(data: Data): number | null {
+  const rest = restingCalories({ ...data.settings.profile, weight: steadyWeight(data) }, dayStart(data.today).getFullYear());
+  return rest ? SOME_MOVING * rest : null;
 }
 /** Of what the watch says, what counts for eating */
 export const counted = (move: number, usual: number | null) => (usual === null || move <= usual ? move : usual + Math.min(MOST_BACK, PART_BACK * (move - usual)));

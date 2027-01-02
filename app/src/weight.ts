@@ -2,7 +2,7 @@
 import { KCAL_PER_KG, steadyWeight } from './burn.ts';
 import { dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data, Settings } from './data';
-import { burnedOn, ENOUGH_DAYS, kindOf, usualMoving } from './energy.ts';
+import { burnedOn, guessedMoving, kindOf, usualMoving } from './energy.ts';
 
 /** A target is for the long run: something to live with, not to get through */
 export const MONTHS = [3, 6, 9, 12, 18, 24] as const;
@@ -48,6 +48,8 @@ export type Plan = {
   longer: boolean;
   /** One's own food goal is too little to live on for months: `eat` is more than that */
   low: boolean;
+  /** Nobody measured yet how much somebody moves: a quiet day stands in for it */
+  guessed: boolean;
   /** The day it can be reached */
   until: string | null;
   normal: DayPlan;
@@ -64,18 +66,19 @@ export function planOf(data: Data): Plan | string | null {
   const { profile, target, food, foodGym } = data.settings;
   if (!target.weight) return null;
   const year = dayStart(data.today).getFullYear();
-  const burned = burnedOn(data, 'normal');
+  // Moving stays as it is. More of it is welcome, but never asked for to make up for a hurry.
+  const measured = usualMoving(data);
+  const guessed = measured.normal === null;
+  const moving = { normal: measured.normal ?? guessedMoving(data), gym: measured.gym };
+  const burned = burnedOn(data, 'normal', guessed ? moving.normal : null);
   if (!burned || !profile.sex) return 'Fill in all of About you first.';
   if (year - profile.born < 18) return 'Under 18 a target weight is something for a doctor.';
   const lowest = lowestWeight(profile.height);
   if (target.weight < lowest) return `That is under a healthy weight for your height. The lowest is ${lowest} kg.`;
 
-  // Moving stays as it is. More of it is welcome, but never asked for to make up for a hurry.
-  const moving = usualMoving(data);
-  if (moving.normal === null) return `Wear your watch, or carry your phone without one, for ${ENOUGH_DAYS} whole days first. Then our app knows how much you move, and what you can eat.`;
   /** One's own food goal for gym days counts from the first of them */
   const ownGym = food > 0 && !!foodGym && data.settings.gymDays.length > 0;
-  const burns = { normal: burned.all, gym: moving.gym === null && !ownGym ? null : burnedOn(data, 'gym')!.all };
+  const burns = { normal: burned.all, gym: moving.gym === null && !ownGym ? null : burnedOn(data, 'gym', guessed && moving.gym === null ? moving.normal : null)!.all };
   // By the average of a week: one morning with more water in the body is no reason to eat less
   const change = Math.round((target.weight - steadyWeight(data)) * 100) / 100;
   const tens = (value: number) => Math.round(value / 10) * 10;
@@ -89,7 +92,7 @@ export function planOf(data: Data): Plan | string | null {
     const day = (burn: number, move: number, goal: number): DayPlan => ({ burn, move: tens(move), eat: tens(eat(burn, goal)) });
     return { normal: day(burns.normal, moving.normal!, own.normal), gym: burns.gym === null ? null : day(burns.gym, moving.gym ?? moving.normal!, own.gym) };
   };
-  if (!change) return { change, months: 0, longer: false, low: false, until: null, ...each((burn, goal) => goal || burn) };
+  if (!change) return { change, months: 0, longer: false, low: false, guessed, until: null, ...each((burn, goal) => goal || burn) };
 
   // Not less than the body burns at rest, and only a little less than it burns in all: on the quietest day too
   const least = Math.min(burns.normal, burns.gym ?? Infinity);
@@ -109,6 +112,7 @@ export function planOf(data: Data): Plan | string | null {
     months: long ? Math.max(1, Math.round(long / DAYS_A_MONTH)) : null,
     longer: !food && wanted > room,
     low,
+    guessed,
     until: long ? moveDay(data.today, Math.round(long)) : null,
     ...each(eat),
   };

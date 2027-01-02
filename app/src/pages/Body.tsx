@@ -8,7 +8,7 @@ import { feel } from '../haptics';
 import { Text } from '../Text';
 import { color } from '../theme';
 import { Button, Card, Grid, Head, Label, Note, Section, Status, Tile, Touch, Words } from '../ui';
-import { aimOf, eatGoal, monthsOf } from '../weight';
+import { aimOf, eatGoal, monthsOf, planOf } from '../weight';
 import { useMayAsk } from '../workOut';
 import type { Open } from '../../App';
 import { EveryDay, Goal, TargetWeight, Weekdays, type Edit } from './forms';
@@ -153,6 +153,7 @@ export function Suggested({ open }: { open: Open }) {
   const { coach, gymDays, goals } = settings;
   const { advice } = coach ?? {};
   const reason = reasonFor(data);
+  const plan = planOf(data);
   if (!hasWish(coach)) return null;
   const taken = advice && isTaken(settings, advice);
   const normalDay = [1, 2, 3, 4, 5, 6, 0].find((day) => !gymDays.includes(day));
@@ -166,7 +167,7 @@ export function Suggested({ open }: { open: Open }) {
           <Button strong title="Answer the questions" onPress={() => open('body')} />
         </Card>
       )}
-      {!reason && <Note>Tap “What you want” and set how much you want to lose or gain, then our app works out your goals.</Note>}
+      {!reason && <Note>{typeof plan === 'string' ? plan : 'Tap “What you want” and set how much you want to lose or gain, then our app works out your goals.'}</Note>}
       {reason && advice && (
         <Card style={[styles.wide, styles.suggested]}>
           <Better name={advice.eatGym ? 'Eat, normal day' : 'Eat'} tint={color.orange} unit="kcal" to={advice.eat} now={eatGoal(data, normalDay)} />
@@ -187,6 +188,12 @@ export function Suggested({ open }: { open: Open }) {
             />
           )}
         </Card>
+      )}
+      {reason && plan && typeof plan !== 'string' && plan.longer && (
+        <Note>{`You wanted it in ${monthsOf(settings.target)} months. That is faster than is healthy, so these are the numbers of the fastest good way${plan.months ? `, in about ${plan.months} months` : ''}. They stay the same when you wish for even more.`}</Note>
+      )}
+      {reason && plan && typeof plan !== 'string' && plan.guessed && (
+        <Note>An estimate for now, from your height, weight, age and work. After three whole days our app knows how much you really move, and works them out again.</Note>
       )}
       {reason && advice && <Note>Our app looks at them again every Monday, and when you change something.</Note>}
     </>

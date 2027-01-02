@@ -1,10 +1,9 @@
 // One day of eating and burning, said so that nobody has to work anything out. Sums and words only, so that it can be tested without a phone.
-import { eatenBy, KCAL_PER_KG, mean, wholeDays } from './burn.ts';
-import { dayStart, lastDays } from './calc.ts';
+import { eatenBy, KCAL_PER_KG, wholeDays } from './burn.ts';
+import { lastDays } from './calc.ts';
 import type { Data } from './data';
 import { burnedOn, keeps, kindOf, type Burned, type Kind } from './energy.ts';
-import { mealsOf, NUTRIENTS, proteinOf, together, type MealName, type MealTimes, type Nutrients } from './foods.ts';
-import { mondayOf } from './learn.ts';
+import { isShake, mealsOf, NUTRIENTS, proteinOf, together, type MealName, type MealTimes, type Nutrients } from './foods.ts';
 import { isIt, sharesOf, type Is } from './verdict.ts';
 import { eatGoal, extraToday, planOf } from './weight.ts';
 
@@ -129,24 +128,6 @@ export function deficitsOf(data: Data): { days: DayDeficit[]; count: number; kca
   return { days: list, count: known.length, kcal, kilos: Math.round((Math.abs(kcal) / KCAL_PER_KG) * 100) / 100 };
 }
 
-/** This week so far, from the days of which all food is known. Null without any. Kcal a day, and kilos a week at this pace. `room`: so much more a day would still be as planned, when it goes too fast. */
-export function weekOf(data: Data): { days: number; eaten: number; burned: number; apart: number; kilos: number; judged: Judged; room: number } | null {
-  const all = keeps(data);
-  if (!all) return null;
-  const { today, days, food, settings } = data;
-  const whole = wholeDays(data, all.normal.rest);
-  const own = lastDays(today, 7).filter((day) => day >= mondayOf(today) && (whole.has(day) || (day === today && settings.logged?.includes(day) && days[day]?.calories != null)));
-  if (!own.length) return null;
-  const eaten = eatenBy(food);
-  const burned = own.map((day) => burnedOn(data, kindOf(data, day), days[day].calories!)!);
-  const [ate, burns] = [mean(own.map((day) => eaten[day] ?? 0)), mean(burned.map((one) => one.all))];
-  const apart = Math.round((ate - burns) / 10) * 10;
-  const goals = own.map((day) => eatGoal(data, dayStart(day).getDay()));
-  const room = Math.round((mean(goals) - ate) / 10) * 10;
-  const aim = aimOfPlan(data);
-  return { days: own.length, eaten: Math.round(ate / 10) * 10, burned: Math.round(burns / 10) * 10, apart, kilos: Math.round((apart * 70) / KCAL_PER_KG) / 10, judged: judge(ate, { ...all.normal, all: burns }, aim), room: aim < 0 && room >= FURTHER ? room : 0 };
-}
-
 /** Grams a day, as fibre is counted today: what the health service of the United Kingdom says for adults. The European food authority says at least 25. */
 export const FIBRE = 30;
 /** Of all kcal, by the European food authority, 2010 */
@@ -172,12 +153,12 @@ const goalToday = (data: Data) => {
 };
 const eatenToday = (data: Data) => data.food.filter(({ day }) => day === data.today);
 
-/** What is in the food, in the order that matters for losing fat and keeping muscle. `share`: of a day, for a single meal. */
-export function plateOf(data: Data, items = eatenToday(data), share = 1, done = !!tallyOf(data)?.done): Portion[] {
+/** What is in the food, in the order that matters for losing fat and keeping muscle. `share`: of a day, for a single meal. `shakes`: what came without a meal. */
+export function plateOf(data: Data, items = eatenToday(data), share = 1, done = !!tallyOf(data)?.done, shakes: Nutrients & { calories: number } = { calories: 0 }): Portion[] {
   const fives = (value: number) => Math.round(value / 5) * 5;
-  const goal = goalToday(data) * share;
-  const protein = share === 1 ? proteinOf(data.settings) : fives(proteinOf(data.settings) * share);
-  const fibre = Math.round(FIBRE * share);
+  const goal = (goalToday(data) - shakes.calories) * share;
+  const protein = share === 1 ? proteinOf(data.settings) : Math.max(5, fives((proteinOf(data.settings) - (shakes.protein ?? 0)) * share));
+  const fibre = Math.round((FIBRE - (shakes.fibre ?? 0)) * share);
   if (!goal || !protein) return [];
   const eaten: Nutrients = together(items);
   const [least, most] = [fives((goal * FAT.least) / 9), fives((goal * FAT.most) / 9)];
@@ -212,11 +193,14 @@ const ROOM = { least: 0.6, most: 1.4 };
 /**
  * Is it good food? Every meal of today for itself, by what the body burns, what it weighs and what was eaten before: what is left of the day
  * is shared by the meals that are left. Nothing in it: not eaten yet, or not written down. `times`: when the meals are.
+ * A protein shake is none of them: the meals share what it leaves of the day.
  */
 export function mealsToday(data: Data, times: MealTimes): (Meal | { name: MealName; aim: number })[] {
-  const goal = goalToday(data);
-  if (!goal) return [];
-  const meals = mealsOf(eatenToday(data), times);
+  const food = eatenToday(data);
+  const shakes = together(food.filter(isShake));
+  const goal = goalToday(data) - shakes.calories;
+  if (goal <= 0) return [];
+  const meals = mealsOf(food, times);
   let left = goal;
   let shares = 1;
   return sharesOf(meals.map(({ name }) => name)).map(([name, own]) => {
@@ -227,6 +211,6 @@ export function mealsToday(data: Data, times: MealTimes): (Meal | { name: MealNa
     left -= kcal;
     shares -= own;
     if (!items.length) return { name, aim };
-    return { name, kcal, aim, is: isIt(kcal, aim), portions: plateOf(data, items, share, true) };
+    return { name, kcal, aim, is: isIt(kcal, aim, name), portions: name === 'snacks' ? [] : plateOf(data, items, share, true, shakes) };
   });
 }

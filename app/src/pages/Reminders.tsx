@@ -108,7 +108,7 @@ export function Reminders({ close }: { close: () => void }) {
                 </View>
                 <Text style={styles.dim}>{about}</Text>
               </Touch>
-              {on && times.map((kind: Reminder) => {
+              {on && id !== 'water' && times.map((kind: Reminder) => {
                 const called = several ? kind[0].toUpperCase() + kind.slice(1) : name;
                 const press = (sign: string, by: number) => (
                   <Touch name={`${called}, ${by < 0 ? 'earlier' : 'later'}`} onPress={() => move(kind, by)} style={styles.step}>

@@ -81,3 +81,28 @@ test('what is taken is what is shown everywhere', () => {
   assert.deepEqual([taken.settings.goals.normal, taken.settings.goals.gym.move], [{ ...goals, move: 500 }, 900]);
   assert.equal(isTaken({ ...taken.settings, food: 2050 }, advice), false);
 });
+
+test('somebody new gets goals at once, and other ones for every wish', () => {
+  const fresh = (change: Partial<Settings> = {}): Data => ({ ...data(change), days: {} });
+  const to = (weight: number, months = 12) => adviceFor(fresh({ target: { weight, months, since: TODAY, from: 85 } }))!;
+  assert.ok(to(82).eat < to(85).eat && to(85).eat < to(88).eat, `${to(82).eat} ${to(85).eat} ${to(88).eat}`);
+  assert.ok(to(80, 24).eat > to(80, 12).eat);
+  // An estimate of a quiet day is no goal for moving
+  assert.deepEqual([to(80).move, to(80).moveGym], [goals.move, goals.move]);
+  // Worked out again as soon as it is measured
+  assert.notEqual(reasonFor(fresh()), reasonFor(data()));
+});
+
+test('every change of a wish is seen, also a small one, and for whoever is new', () => {
+  for (const days of [lastDays(TODAY, 2), lastDays(TODAY, 29)]) {
+    const wish = (kilos: number, months: number, before?: ReturnType<typeof adviceFor>) => {
+      const all = data({ gymDays: [], target: { weight: 85 - kilos, months, since: TODAY, from: 85 }, coach: { look: 'Lean and light', ...(before && { advice: before }) } });
+      return adviceFor({ ...all, days: Object.fromEntries(Object.entries(all.days).filter(([id]) => days.includes(id))) })!;
+    };
+    const first = wish(7.5, 6);
+    assert.deepEqual([wish(7, 6, first).eat - first.eat, wish(6.5, 6, first).eat - first.eat].map((more) => more >= 10), [true, true]);
+    assert.ok(wish(6.5, 6, first).eat > wish(7, 6, first).eat);
+    assert.ok(wish(7.5, 9, first).eat > first.eat, 'more months');
+    assert.equal(wish(6.5, 6, first).eat, wish(6.5, 6).eat, 'never the number of the wish before');
+  }
+});

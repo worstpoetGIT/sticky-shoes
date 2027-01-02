@@ -1,7 +1,7 @@
 // What the charts show, for a day, a week, a month or a year
 import { span } from './activities';
 import { average, dayStart, hoursStood, lastDays, sum } from './calc';
-import { minutesOf, sleepOf, type Data } from './data';
+import { minutesOf, sleepOf, watchless, type Data } from './data';
 import { color } from './theme';
 
 export const PERIODS = ['Day', 'Week', 'Month', 'Year'] as const;
@@ -44,7 +44,7 @@ export function goalOf(data: Data, day: string, metric: Metric) {
 const two = (hour: number) => String(hour).padStart(2, '0');
 
 function hoursOf(data: Data, day: string, metric: Metric): (number | null)[] {
-  if (metric === 'Stand') return hoursStood(minutesOf(day));
+  if (metric === 'Stand') return hoursStood(minutesOf(day), watchless(data.settings));
   if (metric === 'Water') {
     const drunk = data.water.filter((glass) => glass.day === day);
     return Array.from({ length: 24 }, (_, hour) => sum(drunk.filter((glass) => new Date(glass.time).getHours() === hour).map((glass) => glass.ml)));

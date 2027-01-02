@@ -38,12 +38,17 @@ export function sum(values: (number | null | undefined)[]): number | null {
   return known.length ? known.reduce((total, value) => total + value, 0) : null;
 }
 
-/** For every hour: 1 with at least one minute of steps, 0 without, null when nothing was recorded */
-export const hoursStood = (minutes: Minute[]): (number | null)[] =>
-  Array.from({ length: 24 }, (_, hour) => {
-    const own = minutes.filter((minute) => Math.floor(minute[0] / 60) === hour && (minute[1] !== null || minute[4] !== null));
-    return own.length ? Number(own.some((minute) => minute[1])) : null;
+/**
+ * For every hour: 1 with at least one minute of steps, 0 without, null when nothing was recorded. `byPhone`: without a watch a workout
+ * counts too. The phone may have lain on the bench, and phoneDay.ts writes such a minute down without steps and with 0 metres.
+ */
+export const hoursStood = (minutes: Minute[], byPhone = false): (number | null)[] => {
+  const trained = ([, steps, , metres, heart]: Minute) => byPhone && steps === null && metres === 0 && heart === null;
+  return Array.from({ length: 24 }, (_, hour) => {
+    const own = minutes.filter((minute) => Math.floor(minute[0] / 60) === hour && (minute[1] !== null || minute[4] !== null || trained(minute)));
+    return own.length ? Number(own.some((minute) => minute[1] || trained(minute))) : null;
   });
+};
 
 /**
  * Steps in a minute from which the watch counts it as exercise. Not from Huawei: found by comparing what a Watch Fit 4 showed on two days,

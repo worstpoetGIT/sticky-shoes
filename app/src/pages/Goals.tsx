@@ -35,11 +35,11 @@ export function Goals({ open }: { open: Open }) {
         <>
           <Section>EVERY DAY</Section>
           <EveryDay {...edit} only={watched ? ['water', 'sleep'] : ['water']} />
+          <Section>ABOUT YOU</Section>
+          <AboutYou {...edit} />
+          <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food, under What you want.</Note>
         </>
       )}
-      <Section>ABOUT YOU</Section>
-      <AboutYou {...edit} />
-      <Note>Used to estimate what you burn at rest and your exercise minutes. Your target weight and food goal are in Food, under What you want.</Note>
     </>
   );
 }

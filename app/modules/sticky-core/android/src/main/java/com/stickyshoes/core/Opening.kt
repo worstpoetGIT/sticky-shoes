@@ -56,6 +56,8 @@ object Opening {
     WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
       systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
       hide(WindowInsetsCompat.Type.statusBars())
+      // White buttons on a dark bar: on a phone that is set to light it was a white one under our black pages
+      isAppearanceLightNavigationBars = false
     }
     @Suppress("DEPRECATION")
     val screen = activity.windowManager.defaultDisplay

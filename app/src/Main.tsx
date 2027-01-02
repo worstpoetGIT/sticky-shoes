@@ -60,7 +60,7 @@ type Page = 'activity' | 'session' | 'plan' | 'running' | 'watch' | 'stats' | 'a
 export type Open = (page: Page | 'goals' | 'food', detail?: string) => void;
 
 /** The same order as in Dock.swift */
-const TABS: { name: string; Icon: ComponentType; Screen: ComponentType<{ open: Open }> }[] = [
+const TABS: { name: string; Icon: ComponentType<{ white?: boolean }>; Screen: ComponentType<{ open: Open }> }[] = [
   { name: 'Today', Icon: RingsIcon, Screen: Today },
   { name: 'History', Icon: ChartIcon, Screen: History },
   { name: 'Food', Icon: FoodIcon, Screen: Food },
@@ -281,7 +281,7 @@ export function Main() {
         {TABS.map(({ name, Screen }) => <Tab key={name} Screen={Screen} open={open} />)}
       </Pager>
       {pages.filter(({ name }) => name !== 'wrap').map(layer)}
-      <Footer tabs={TABS} selected={selected} at={at} bottom={under} onSelect={select} />
+      <Footer tabs={TABS} selected={selected} bottom={under} onSelect={select} />
       {/* The only one that takes the whole screen */}
       {pages.filter(({ name }) => name === 'wrap').map(layer)}
       <Credits />

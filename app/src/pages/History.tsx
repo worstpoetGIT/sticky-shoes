@@ -19,7 +19,7 @@ import { color } from '../theme';
 import { Button, Card, CardTitle, Choice, HALF, Head, Label, Section, Touch } from '../ui';
 import { useSlide } from '../useSlide';
 import type { Open } from '../../App';
-import { ThisWeek, YourDeficit } from './Calories';
+import { YourDeficit } from './Calories';
 import { EatenDays } from './Eaten';
 import { InsightsCard } from './Insights';
 import { bpm, clock, fraction, longDate } from './Today';
@@ -142,7 +142,7 @@ export function History({ open }: { open: Open }) {
               <Chart key={`${metric} ${period} ${last}`} metric={metric} period={period} day={last} onChoose={setMetric} open={open} />
               {metric === 'Sleep' && <SleepReview days={lastDays(last, DAYS[period])} />}
               {metric === 'Food' && <EatenDays open={open} />}
-              {metric === 'Calories' && <><YourDeficit /><ThisWeek /></>}
+              {metric === 'Calories' && <YourDeficit />}
             </>
           ),
           insights: <InsightsCard open={open} />,

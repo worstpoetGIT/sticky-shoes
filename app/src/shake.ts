@@ -1,16 +1,21 @@
 // The protein shake: a tap for every scoop, and it is in the food log. Sums only, so that it can be tested without a phone.
 import type { Data } from './data';
-import { nutrientsOf, type Eaten } from './foods.ts';
+import { isShake, nutrientsOf, SHAKE as ID, type Eaten, type Nutrients } from './foods.ts';
 
-const ID = 'shake-';
 const NAME = 'Protein shake';
 export const shakeId = (day: string) => ID + day;
-/** A shake is no meal: the notification for dinner still comes */
-export const isShake = (id: string) => id.startsWith(ID);
 
-/** For whoever wants muscles, and whoever has had it before */
-export const wantsShake = ({ food, settings: { coach } }: Data) =>
-  ['Lean and muscular', 'Big and strong'].includes(coach?.look ?? '') || food.some(({ id }) => id.startsWith(ID));
+/** What one scoop of somebody's own powder has: as it says on the bag, or as Google knows it. `name`: the brand. */
+export type Scoop = { name?: string; calories: number } & Required<Pick<Nutrients, 'protein'>> & Nutrients;
+/** The same words for the same powder, so that our server knows the answer when anybody asked before */
+export const powderAsked = (name: string) => `1 scoop of ${name}, protein powder, by its label, with water only`;
+const tenth = (value: number) => Math.round(value * 10) / 10;
+export const scoopFrom = (name: string, { likely, ...told }: Nutrients & { likely: number; protein: number }): Scoop => ({
+  name,
+  calories: Math.round(likely),
+  protein: tenth(told.protein),
+  ...Object.fromEntries((['fat', 'carbs', 'fibre'] as const).flatMap((key) => (told[key] === undefined ? [] : [[key, tenth(told[key])]]))),
+});
 
 /** Today's scoops of this row. Null: a shake was written down among the food, so a scoop here would count it twice. */
 export function scoopsToday({ food, today }: Data): number | null {
@@ -26,8 +31,10 @@ const NUMBERS = ['calories', 'protein', 'fat', 'carbs', 'fibre'] as const;
 const SCOOP: Eaten = { name: NAME, calories: 106, protein: 24, fat: 0, carbs: 1, fibre: 1 };
 const times = (item: Eaten, by: number): Eaten => ({ ...item, ...Object.fromEntries(NUMBERS.flatMap((key) => (item[key] === undefined ? [] : [[key, item[key] * by]]))) });
 
-/** One scoop, the same as the last one, which may have been corrected in the log */
-export function scoopOf({ food }: Data): Eaten {
+/** One scoop: as it was set, or else the same as the last one, which may have been corrected in the log */
+export function scoopOf({ food, settings: { scoop } }: Data): Eaten {
+  // Typed by hand: of another powder nobody knows the rest
+  if (scoop) return !scoop.name && scoop.calories === SCOOP.calories && scoop.protein === SCOOP.protein ? SCOOP : { ...scoop, name: scoop.name || NAME };
   const last = food.filter(({ id }) => id.startsWith(ID)).sort((a, b) => a.time - b.time).at(-1);
   if (!last) return SCOOP;
   const one = times({ name: last.name.replace(/, \d+ scoops$/, ''), calories: last.calories, ...nutrientsOf(last) }, 1 / (last.scoops ?? 1));
@@ -35,3 +42,9 @@ export function scoopOf({ food }: Data): Eaten {
   return one.name === NAME && one.calories === SCOOP.calories && one.protein === 23 ? SCOOP : one;
 }
 export const shakeWith = (one: Eaten, scoops: number): Eaten & { scoops: number } => ({ ...Object.fromEntries(Object.entries(times(one, scoops)).map(([key, value]) => [key, typeof value === 'number' ? Math.round(value) : value])) as Eaten, name: scoops > 1 ? `${one.name}, ${scoops} scoops` : one.name, scoops });
+
+/** How many scoops somebody wrote down in words, when it is powder and nothing else. Null: nobody can tell. */
+export function scoopsTyped(name: string): number | null {
+  if (!isShake({ name }) || / with |\d\s*g\b/i.test(name)) return null;
+  return Number(/^(\d+)\s*scoops?\b/i.exec(name.trim())?.[1] ?? /, (\d+) scoops$/.exec(name)?.[1] ?? 1) || null;
+}

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { dayStart, lastDays, moveDay } from '../calc';
 import { useData } from '../data';
-import { mealsOf, together } from '../foods';
+import { isShake, mealsOf, together } from '../foods';
 import { mealTimes } from '../reminders';
 import { Text } from '../Text';
 import { color } from '../theme';
@@ -40,6 +40,8 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
   const items = food.filter((item) => item.day === day);
   const { calories, protein, carbs, fat, fibre } = together(items);
   const some = items.some((item) => item.protein === undefined || item.carbs === undefined || item.fat === undefined || item.fibre === undefined);
+  const shakes = items.filter(isShake);
+  const parts: { name: string; items: typeof items }[] = [...mealsOf(items, mealTimes(settings.reminders)), ...(shakes.length ? [{ name: 'protein shake', items: shakes }] : [])];
   return (
     <>
       <Head over={longDate(dayStart(day))} title="Food"><Button small title="Done" onPress={close} /></Head>
@@ -51,7 +53,7 @@ export function Eaten({ day, close }: { day: string; close: () => void }) {
         <Fact name="Fibre" tint={color.green} {...fact(fibre)} />
       </Grid>
       {some && <Note>Some of it was logged without protein, carbs, fat or fibre, so there was more of them than this.</Note>}
-      {mealsOf(items, mealTimes(settings.reminders)).map(({ name, items }) => (
+      {parts.map(({ name, items }) => (
         <View key={name} style={styles.meal}>
           <Section>{name.toUpperCase()}</Section>
           {items.length > 1 && <Note>{inside(together(items))}</Note>}

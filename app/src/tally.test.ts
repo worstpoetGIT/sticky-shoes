@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { lastDays, moveDay } from './calc.ts';
 import type { Data, Settings } from './data';
 import type { Eaten } from './foods.ts';
-import { deficitOf, deficitsOf, FIBRE, inWords, mealsToday, plateOf, tallyOf, weekOf } from './tally.ts';
+import { deficitOf, deficitsOf, FIBRE, inWords, mealsToday, plateOf, tallyOf } from './tally.ts';
 
 /** A Thursday */
 const TODAY = '2026-07-02';
@@ -42,18 +42,6 @@ test('after the last meal: what the day did', () => {
 
 test('nothing without a body or days with the watch', () => {
   assert.equal(tallyOf({ ...data(1000), days: {} }), null);
-  assert.equal(weekOf({ ...data(1000), days: {} }), null);
-});
-
-test('the week counts whole days only', () => {
-  const all = data(2300);
-  const with_ = (calories: number[], logged?: string[]): Data => ({ ...all, settings: { ...all.settings, logged }, food: calories.map((kcal, index) => ({ id: `${index}`, day: moveDay(TODAY, -index), time: 0, name: 'x', calories: kcal })) });
-  // Thursday, Wednesday, Tuesday, Monday, and the Sunday before
-  assert.equal(weekOf(with_([2300]))?.days, undefined, 'today is not over');
-  assert.deepEqual(weekOf(with_([900, 2300, 2400, 2200, 5000])), { days: 3, eaten: 2300, burned: 2530, apart: -230, kilos: -0.2, judged: 'good', room: 0 });
-  // Far under the goal of 2320 on every day
-  assert.deepEqual([1900, 2100, 2200].map((kcal) => weekOf(with_([0, kcal, kcal, kcal]))!.room), [420, 220, 0]);
-  assert.equal(weekOf(with_([2300, 2300, 2300, 2300], [moveDay(TODAY, -3), TODAY]))!.days, 2);
 });
 
 test('the deficit: burned minus eaten, never a huge one in the morning', () => {
@@ -137,7 +125,42 @@ test('a brunch gets what belongs to breakfast and lunch, and both are gone', () 
   const all = data([{ ...meal(80, 12, 45, 170) }, { ...meal(24, 1, 0, 1) }], { protein: 150 });
   all.food = [{ ...all.food[0], time: at(11, 15), meal: 'brunch' }, { ...all.food[1], time: at(12, 10) }];
   const [brunch, dinner, ...rest] = mealsToday(all, times);
-  // 65 of 100 parts of 2320. The shake an hour later was part of it.
+  // 65 of 100 parts of 2320. The soup an hour later, without a meal of its own, was part of it.
   assert.deepEqual([rest.length, brunch.name, brunch.aim, 'is' in brunch && [brunch.kcal, brunch.is]], [0, 'brunch', 1510, [1505, 'good']]);
   assert.deepEqual([dinner.name, dinner.aim], ['dinner', 820]);
+});
+
+test('snacks have a part of their own, and dinner makes up for them', () => {
+  const times = { breakfast: 480, lunch: 780, dinner: 1140 };
+  const at = (hour: number) => new Date(2026, 6, 2, hour).getTime();
+  const all = data([meal(40, 8, 18, 64), meal(60, 12, 28, 100), meal(4, 1, 30, 50)], { protein: 150 });
+  const [breakfast, lunch, snacks] = all.food;
+  const without = mealsToday({ ...all, food: [{ ...breakfast, time: at(8) }, { ...lunch, time: at(13) }] }, times);
+  const day = mealsToday({ ...all, food: [{ ...breakfast, time: at(8) }, { ...lunch, time: at(13) }, { ...snacks, time: at(16), meal: 'snacks' }] }, times);
+  assert.deepEqual([without, day].map((one) => one.map(({ name }) => name)), [['breakfast', 'lunch', 'dinner'], ['breakfast', 'lunch', 'snacks', 'dinner']]);
+  const had = day[2];
+  assert.deepEqual('is' in had && [had.kcal, had.is, had.portions], [486, 'much', []]);
+  assert.ok(day[3].aim < without[2].aim - 200, `${day[3].aim} ${without[2].aim}`);
+});
+
+test('a protein shake is in the numbers of the day and in no meal', () => {
+  const times = { breakfast: 480, lunch: 780, dinner: 1140 };
+  const at = (hour: number) => new Date(2026, 6, 2, hour).getTime();
+  const all = data([meal(40, 8, 18, 64), meal(48, 2, 0, 2)], { protein: 150 });
+  const [breakfast, powder] = all.food;
+  const shake = { ...powder, id: 'shake-2026-07-02', name: 'Protein shake, 2 scoops', time: at(8) };
+  const plain = { ...all, food: [{ ...breakfast, time: at(8) }] };
+  const day = { ...all, food: [...plain.food, shake] };
+  const [without, withIt] = [mealsToday(plain, times), mealsToday(day, times)];
+  const kcal = (one: (typeof withIt)[number]) => ('is' in one ? one.kcal : null);
+  assert.deepEqual(withIt.map(kcal), without.map(kcal), 'no meal has it');
+  // The day has it: 48 g more protein, and the meals that are left need less
+  assert.equal(plateOf(day)[0].grams - plateOf(plain)[0].grams, 48);
+  assert.equal(tallyOf(day)!.eaten - tallyOf(plain)!.eaten, Math.round(shake.calories));
+  const protein = (one: (typeof withIt)[number]) => ('is' in one ? one.portions[0].to : 0);
+  assert.ok(protein(withIt[0]) < protein(without[0]));
+  assert.ok(withIt[2].aim < without[2].aim);
+  // Also when somebody wrote it down as breakfast, and for a shake alone there is no meal at all
+  assert.deepEqual(mealsToday({ ...day, food: [plain.food[0], { ...shake, meal: 'breakfast' }] }, times), withIt);
+  assert.ok(mealsToday({ ...all, food: [shake] }, times).every((one) => !('is' in one)));
 });

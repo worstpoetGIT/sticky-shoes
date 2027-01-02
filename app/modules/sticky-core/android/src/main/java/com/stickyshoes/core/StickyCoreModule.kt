@@ -139,6 +139,8 @@ class StickyCoreModule : Module() {
     AsyncFunction("openingReady") { Opening.appReady(); Unit }
     AsyncFunction("openingSkip") { Opening.skip() }
     AsyncFunction("keepFile") Coroutine { address: String -> withContext(Dispatchers.IO) { Photos.keep(context, address) } }
+    Function("touch") { name: String -> Touch.play(context, name) }
+    View(GlassView::class) { Name("Glass") }
     View(FilmView::class) {
       Name("Film")
       AsyncFunction("record") { view: FilmView, seconds: Double, name: String, promise: Promise -> view.record(seconds, name, promise) }

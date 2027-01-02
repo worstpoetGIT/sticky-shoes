@@ -18,6 +18,7 @@ export const TODAY: Record<string, CardOf> = {
   wrap: { name: 'Your wrap', shape: 'star', tint: color.orange },
   rings: { name: 'Rings', shape: 'flame', tint: color.red, wide: true },
   forecast: { name: 'Weight forecast', shape: 'scale', tint: color.cyan, wide: true },
+  insights: { name: 'Workout Receipt', shape: 'receipt', tint: color.orange, wide: true },
   readiness: { name: 'Recovery score', shape: 'bolt', tint: color.green },
   stress: { name: 'Stress', shape: 'pulse', tint: color.cyan },
   training: { name: 'Training load', shape: 'lift', tint: color.violet },
@@ -57,7 +58,8 @@ function possible(data: Data, list: List, used?: string[]): string[] {
     const plan = planOf(data);
     const year = wrapNow(data.today);
     // The wrap is only there around the new year
-    const not = [...(plan && typeof plan !== 'string' ? [] : ['target']), ...(canWrap && year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
+    // The rings are always on top and cannot be moved or taken off, see homeOf
+    const not = ['rings', ...(plan && typeof plan !== 'string' ? [] : ['target']), ...(canWrap && year && yearsOf(data).includes(year) ? [] : ['wrap']), ...(watchless(settings) ? MEASURED : [])];
     return all.filter((id) => !not.includes(id));
   }
   if (list === 'history') return all;
@@ -68,6 +70,8 @@ function possible(data: Data, list: List, used?: string[]): string[] {
 /** The ones on the page */
 export const cardsOf = (data: Data, list: List, used?: string[]) =>
   possible(data, list, used).filter((id) => !data.settings.hidden?.[list]?.includes(id));
+/** Today: first the rings, whatever was arranged or taken off, then the cards */
+export const homeOf = (data: Data) => ['rings', ...cardsOf(data, 'today')];
 /** The ones that can be put on it: taken off before, or an activity that was never done */
 export const removedOf = (data: Data, list: List) => {
   const shown = new Set(cardsOf(data, list));

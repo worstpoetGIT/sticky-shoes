@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { remove, saveFood, useData } from '../data';
 import { FOOD_VIEWS, showFood, useFoodView } from '../foodView';
-import { eatenAt, MEALS, mealNow, mealsIn, mealsOf, proteinOf, together, type MealName } from '../foods';
+import { eatenAt, isShake, MEALS, mealNow, mealsIn, mealsOf, proteinOf, together, type MealName } from '../foods';
 import { mealTimes } from '../reminders';
 import { useMinute } from '../useMinute';
 import { feel } from '../haptics';
@@ -14,7 +14,8 @@ import { eatGoal } from '../weight';
 import type { Open } from '../../App';
 import { FoodForm } from './FoodForm';
 import { MealIdeas, Suggested, Wanted } from './Body';
-import { Maintenance, MEAL, Plate, TodaysCalories, Shake } from './Calories';
+import { Maintenance, MEAL, Plate, TodaysCalories } from './Calories';
+import { Shake } from './Shake';
 import { inside } from './Meal';
 import { Menu, MenuToday } from './Menu';
 import { clock, longDate, number } from './Today';
@@ -66,6 +67,8 @@ function Log({ open }: { open: Open }) {
     return { ask: editing ? `${MEAL[name]}: what was it?` : `What’s for ${name}?`, under: items.length ? `${number(together(items).calories)} kcal so far` : 'Nothing logged yet' };
   });
   const wanted = proteinOf(data.settings);
+  /** Belongs to no meal, so there is none to choose */
+  const shake = !!editing && isShake(editing);
 
   const edit = (item: (typeof data.food)[number]) => {
     setSlid(undefined);
@@ -80,16 +83,18 @@ function Log({ open }: { open: Open }) {
   return (
     <>
       <Section>{editing ? 'EDIT' : 'ADD'}</Section>
+      {/* The cards can be swiped here too, but whoever wants to move an entry has to see where to */}
+      {editing && !shake && <Choice options={MEALS} names={MEAL} chosen={meal} onChoose={setChosen} />}
       <FoodForm
         key={editing?.id ?? 'new'}
         old={editing}
         ask="What was it?"
-        deck={{ cards, at: MEALS.indexOf(meal), onLand: (index) => setChosen(MEALS[index]) }}
+        deck={shake ? undefined : { cards, at: MEALS.indexOf(meal), onLand: (index) => setChosen(MEALS[index]) }}
         button={editing ? 'Save' : 'Add'}
         onSave={(item) => {
           // Another meal has another time. The same one keeps its own.
-          const moved = !editing || mealsIn(today, times)(editing) !== meal;
-          saveFood(item, editing, meal, moved ? eatenAt(meal, Date.now(), times) : editing.time);
+          const moved = !editing || (!shake && mealsIn(today, times)(editing) !== meal);
+          saveFood(item, editing, shake ? undefined : meal, moved ? eatenAt(meal, Date.now(), times) : editing.time);
           setEditing(undefined);
           setChosen(undefined);
         }}

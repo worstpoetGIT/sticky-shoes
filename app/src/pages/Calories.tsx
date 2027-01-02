@@ -5,21 +5,18 @@ import { burnOf } from '../burn';
 import { dayStart, moveDay } from '../calc';
 import { useBrutal } from '../credits';
 import { Deck } from '../Deck';
-import { sayLogged, setScoops, useData } from '../data';
+import { sayLogged, useData } from '../data';
 import { keeps, type Burned, type Kind } from '../energy';
 import type { MealName } from '../foods';
 import { feel } from '../haptics';
 import { mealTimes } from '../reminders';
-import { aimOfPlan, deficitOf, deficitsOf, inWords, mealsToday, tallyOf, weekOf, type DayDeficit, type Portion, type Tally } from '../tally';
+import { aimOfPlan, deficitOf, deficitsOf, inWords, mealsToday, tallyOf, type DayDeficit, type Portion, type Tally } from '../tally';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Shaker } from '../icons';
-import { Button, Card, CardTitle, Note, Section, Touch } from '../ui';
+import { Button, Card, Note, Section, Touch } from '../ui';
 import { verdictOf } from '../verdict';
-import { extraToday, planOf } from '../weight';
-import { MOST_SCOOPS, scoopOf, scoopsToday, shakeWith, wantsShake } from '../shake';
+import { eatGoal, extraToday, planOf } from '../weight';
 import { number } from './Today';
-import { MoreOrLess } from './Water';
 
 const KIND: Record<Kind, string> = { normal: 'Normal day', gym: 'Gym day' };
 const short = (id: string) => dayStart(id).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -55,29 +52,6 @@ function Scale({ eaten, goal, hold, burned: { rest } }: Tally) {
   );
 }
 
-/** A tap for every scoop of protein, as for the water. It is food, so it counts in the calories and the protein. */
-export function Shake() {
-  const data = useData();
-  if (!wantsShake(data)) return null;
-  const scoops = scoopsToday(data);
-  const one = scoopOf(data);
-  const { calories, protein = 0 } = scoops ? shakeWith(one, scoops) : one;
-  return (
-    <Card style={styles.shake}>
-      <CardTitle shape="shaker" tint={color.blue}>Protein shake</CardTitle>
-      {scoops === null ? <Text style={styles.small}>Already in your food log</Text> : (
-        <>
-          <View>
-            <Text style={styles.scoops}>{scoops}<Text style={styles.small}> {scoops === 1 ? 'scoop' : 'scoops'}</Text></Text>
-            <Text style={styles.small}>{scoops ? '' : 'One has '}{number(protein)} g protein, {number(calories)} kcal</Text>
-          </View>
-          <MoreOrLess Drawing={Shaker} less="One scoop less" more="One scoop more" none={scoops === 0} full={scoops === MOST_SCOOPS} onLess={() => setScoops(scoops - 1)} onMore={() => setScoops(scoops + 1)} />
-        </>
-      )}
-    </Card>
-  );
-}
-
 /** What is left today. After the last meal: what the day did to the body. */
 export function TodaysCalories() {
   const data = useData();
@@ -85,7 +59,7 @@ export function TodaysCalories() {
   const { today, food, settings: { logged } } = data;
   if (!tally) {
     const plan = planOf(data);
-    return <Note>{typeof plan === 'string' ? plan : 'Fill in About you in Goals, and wear your watch for three whole days. Then our app knows what you burn.'}</Note>;
+    return <Note>{typeof plan === 'string' ? plan : plan?.guessed ? `For now eat about ${number(eatGoal(data))} kcal a day. Wear your watch, or carry your phone without one: after three whole days our app knows what you burn, and shows it here.` : 'Fill in About you in Goals, and wear your watch, or carry your phone without one, for three whole days. Then our app knows what you burn.'}</Note>;
   }
   const { big, name, text, good } = inWords(tally);
   const deficit = deficitOf(tally);
@@ -138,7 +112,7 @@ export function TodaysCalories() {
 
 const PLATE: Record<Portion['name'], string> = { Protein: color.blue, Fibre: color.green, Fat: color.orange, Carbs: color.violet };
 
-export const MEAL: Record<MealName, string> = { breakfast: 'Breakfast', brunch: 'Brunch', lunch: 'Lunch', dinner: 'Dinner' };
+export const MEAL: Record<MealName, string> = { breakfast: 'Breakfast', brunch: 'Brunch', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks' };
 const TONE = { little: color.orange, good: color.green, much: color.red };
 
 /** Is it good food: a card for every meal, to be swiped, with an honest word about it. It begins with the last one that was eaten. */
@@ -327,35 +301,6 @@ export function YourDeficit() {
   );
 }
 
-/** What decides whether the weight goes the right way */
-export function ThisWeek() {
-  const data = useData();
-  const week = weekOf(data);
-  if (!tallyOf(data)) return null;
-  return (
-    <>
-      <Section big>This week</Section>
-      {week ? (
-        <Card style={styles.wide}>
-          <View accessible>
-            <Text style={[styles.big, { color: week.judged === 'good' ? color.green : color.text }]}>{number(Math.abs(week.apart))}</Text>
-            <Text style={styles.name}>kcal a day {week.apart <= 0 ? 'less' : 'more'} than you burned</Text>
-          </View>
-          <View style={styles.rows}>
-            <Row name="Eaten, a day" value={number(week.eaten)} tint={color.orange} />
-            <Row name="Burned, a day" value={`≈ ${number(week.burned)}`} tint={color.red} />
-          </View>
-          <Text style={styles.text}>
-            {week.kilos === 0 ? 'At this pace your weight stays about the same.' : `At this pace you ${week.kilos < 0 ? 'lose' : 'gain'} about ${Math.abs(week.kilos)} kg a week.`}{week.room > 0 ? ` That is faster than your plan: you can eat about ${number(week.room)} more a day.` : ''} From {week.days} whole {week.days === 1 ? 'day' : 'days'} so far.
-          </Text>
-        </Card>
-      ) : (
-        <Note>Finish a day with “That was all for today” in Food, under Goals, and your week begins to count.</Note>
-      )}
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   wide: { width: '100%', padding: 16, gap: 12 },
   roomy: { gap: 16 },
@@ -392,8 +337,6 @@ const styles = StyleSheet.create({
   sign: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   spot: { width: 9, height: 9, borderRadius: 5 },
   picked: { gap: 8, alignItems: 'flex-start' },
-  shake: { justifyContent: 'space-between' },
-  scoops: { color: color.text, fontSize: 29, fontWeight: '700' },
   portion: { gap: 5 },
   thin: { height: 6, borderRadius: 3, backgroundColor: '#1c1c1e', overflow: 'hidden' },
   full: { height: 6, borderRadius: 3 },

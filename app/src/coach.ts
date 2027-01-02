@@ -45,11 +45,13 @@ export function reasonFor(data: Data): string | null {
   if (!hasWish(coach) || !plan || typeof plan === 'string') return null;
   const { job, hours, days, ...said } = coach.life ?? {};
   // No weight: with one from every morning there would be new goals every morning
-  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort()]);
+  return JSON.stringify([mondayOf(data.today), coach.look, coach.words ?? '', [job, hours, days, said], [profile.born, profile.height, profile.sex], target.weight, monthsOf(target), target.since ?? '', [...gymDays].sort(), ...(plan.guessed ? ['guessed'] : [])]);
 }
 
-/** So little between the old goals and the new is no reason to change them */
+/** So little between the goals of last week and the new ones is no reason to change them */
 const SAME = 40;
+/** Only another Monday came, and nobody wished for anything else */
+const sameWish = (a: string, b: string) => JSON.stringify(JSON.parse(a).slice(1)) === JSON.stringify(JSON.parse(b).slice(1));
 
 export function adviceFor(data: Data): Advice | null {
   const of = reasonFor(data);
@@ -61,8 +63,10 @@ export function adviceFor(data: Data): Advice | null {
   const gym = data.settings.gymDays.length > 0;
   const usual = usualMoving(data);
   // What is usual is what the food goal counts on. Moving more than what still counts is welcome, but nothing that has to be.
-  const move = to(10, usual.normal!);
-  const moveGym = to(10, Math.min(usual.gym ?? move, usual.normal! + STILL_COUNTS));
+  // Before it was measured the goals for moving stay as they are: an estimate of a quiet day is nothing to aim at
+  const { goals } = data.settings;
+  const move = usual.normal === null ? goals.normal.move : to(10, usual.normal);
+  const moveGym = usual.normal === null ? goals.gym.move : to(10, Math.min(usual.gym ?? move, usual.normal + STILL_COUNTS));
   const found: Advice = {
     of,
     day: data.today,
@@ -73,8 +77,8 @@ export function adviceFor(data: Data): Advice | null {
   };
   const old = coach.advice;
   const near = (a?: number, b?: number) => a === b || (a !== undefined && b !== undefined && Math.abs(a - b) < SAME);
-  // Another week with nearly the same numbers: the old ones stay
-  if (old && near(old.eat, found.eat) && near(old.eatGym, found.eatGym) && near(old.move, found.move) && near(old.moveGym, found.moveGym) && old.protein === found.protein)
+  // Another week with nearly the same numbers: the old ones stay. Whoever changes a wish sees every change.
+  if (old && sameWish(old.of, of) && near(old.eat, found.eat) && near(old.eatGym, found.eatGym) && near(old.move, found.move) && near(old.moveGym, found.moveGym) && old.protein === found.protein)
     return { ...found, eat: old.eat, eatGym: old.eatGym, move: old.move, moveGym: old.moveGym, ideas: old.ideas };
   return found;
 }

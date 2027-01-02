@@ -140,7 +140,7 @@ export const WrapCard = ({ year, open }: { year: number; open: Open }) => (
   </Touch>
 );
 
-/** As wide as the page, below the chart */
+/** As wide as the page: on Today, and on History below the chart */
 export function InsightsCard({ open }: { open: Open }) {
   const data = useData();
   const range = newestOf(data, 'Week');

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { span } from '../activities';
 import { Bars } from '../Bars';
 import { average, dayStart, lastDays, moveDay, sum } from '../calc';
-import { napsOf, sleepOf, useData } from '../data';
+import { napsOf, sleepOf, useData, watchless } from '../data';
 import { METRICS, PERIODS, barsOf, goalOf, show, valueOf, type Period } from '../metrics';
 import { asleepIn } from '../naps';
 import { Night } from '../Night';
@@ -113,7 +113,7 @@ export function Stats({ metric, from, open, close }: { metric: Shown; from?: str
         )}
       </Grid>
       {metric === 'Sleep' && <SleepReview days={lastDays(end, DAYS[period])} />}
-      {metric === 'Stand' && <Note>An hour counts when you walked in at least one minute of it.</Note>}
+      {metric === 'Stand' && <Note>An hour counts when you walked in at least one minute of it{watchless(data.settings) ? ', or trained in it' : ''}.</Note>}
       {metric === 'Sleep' && period === 'Day' && !nights.length && <Note>No night from the watch for this day.</Note>}
     </>
   );

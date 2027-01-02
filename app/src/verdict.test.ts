@@ -5,6 +5,7 @@ import { MEALS } from './foods.ts';
 import { isIt, sharesOf, verdictOf } from './verdict.ts';
 
 test('too little, right and too much of a meal', () => {
+  assert.deepEqual([isIt(20, 260, 'snacks'), isIt(400, 260, 'snacks')], ['good', 'much'], 'nobody has too few snacks');
   assert.deepEqual([300, 449, 450, 600, 690, 691].map((kcal) => isIt(kcal, 600)), ['little', 'little', 'good', 'good', 'good', 'much']);
 });
 
@@ -14,9 +15,11 @@ test('the meals of a day always make a whole day, and brunch is breakfast and lu
   assert.deepEqual(of('brunch'), [['brunch', 65], ['dinner', 35]]);
   assert.deepEqual(of('breakfast', 'brunch'), [['breakfast', 25], ['brunch', 40], ['dinner', 35]]);
   assert.deepEqual(of('brunch', 'lunch'), [['brunch', 25], ['lunch', 40], ['dinner', 35]]);
-  for (let which = 0; which < 16; which++) {
+  assert.deepEqual(of('breakfast', 'snacks'), [['breakfast', 23], ['lunch', 36], ['snacks', 10], ['dinner', 32]]);
+  assert.deepEqual(of('brunch', 'snacks'), [['brunch', 59], ['snacks', 10], ['dinner', 32]]);
+  for (let which = 0; which < 32; which++) {
     const all = sharesOf(MEALS.filter((_, at) => which & (1 << at)));
-    assert.ok(Math.abs(all.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9 && all.every(([, share]) => share > 0.1), `${which}`);
+    assert.ok(Math.abs(all.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9 && all.every(([, share]) => share > 0.09), `${which}`);
   }
 });
 

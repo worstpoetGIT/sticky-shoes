@@ -39,7 +39,7 @@ export function phoneDay(day: string, walked: Walked[], workouts: Workout[], kg:
         if (at >= from && at < end) own.add(minuteOf(at));
       }
     for (const at of own) {
-      const [, steps, , metres] = all.get(at) ?? [at, null, null, null];
+      const [, steps, , metres] = all.get(at) ?? [at, null, null, 0];
       all.set(at, [at, steps, whole ? calories / whole : null, metres, null, null, null]);
       training.add(at);
     }
@@ -50,6 +50,6 @@ export function phoneDay(day: string, walked: Walked[], workouts: Workout[], kg:
     minutes,
     calories: calories === null ? null : Math.round(calories),
     exercise: minutes.length ? minutes.filter((minute) => training.has(minute[0]) || (minute[1] ?? 0) >= BRISK).length : null,
-    stand: minutes.length ? sum(hoursStood(minutes)) : null,
+    stand: minutes.length ? sum(hoursStood(minutes, true)) : null,
   };
 }

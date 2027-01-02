@@ -35,6 +35,7 @@ object Notices {
   private const val PLAN = "notices.plan"
   private const val SKIPPED = "notices.skipped"
   private const val GYM = "gym"
+  private const val WATER = "water"
 
   private fun alarm(context: Context, id: String): PendingIntent = PendingIntent.getBroadcast(
     context, 0, Intent(context, NoticeTime::class.java).setData(Uri.parse("stickyshoes://notice/${Uri.encode(id)}")),
@@ -100,7 +101,8 @@ object Notices {
       val skip = Intent(context, NoticeTime::class.java).setAction(SKIP).setData(Uri.parse("stickyshoes://skip/${Uri.encode(id)}"))
       note.addAction(0, "Not today", PendingIntent.getBroadcast(context, 0, skip, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
-    manager.notify(id, 1, note.build())
+    // Water comes every hour: a new one takes the place of the last
+    manager.notify(if (page == WATER) WATER else id, 1, note.build())
   }
 
   fun skipped(context: Context) = Store.notes(context).getStringSet(SKIPPED, emptySet()).orEmpty().toList()

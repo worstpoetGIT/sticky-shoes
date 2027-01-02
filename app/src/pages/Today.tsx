@@ -12,7 +12,7 @@ import { duration } from '../route';
 import { useSession } from '../session';
 import { Text } from '../Text';
 import { color } from '../theme';
-import { Cards, cardsOf, TODAY } from '../cards';
+import { Cards, homeOf, TODAY } from '../cards';
 import { asleepIn } from '../naps';
 import { moodWord, stressWord, trainingOf } from '../training';
 import { Button, Card, CardTitle, HALF, Head, InPhoto, Note, ShareButton, Touch } from '../ui';
@@ -22,7 +22,7 @@ import { dayOf, planOf } from '../weight';
 import type { Open } from '../../App';
 import { ReadinessCard } from './Readiness';
 import { useClock } from './Running';
-import { WrapCard } from './Insights';
+import { InsightsCard, WrapCard } from './Insights';
 import { LiftsCard } from './Lifts';
 import { WaterCard } from './Water';
 import { ForecastCard, WeightCard } from './Weight';
@@ -241,7 +241,7 @@ export function Today({ open }: { open: Open }) {
         <Touch onPress={() => void turnCounting(true).catch(() => {})} style={styles.problem}><Text style={styles.problemText}>Your steps are not counted. Tap to allow Health and fitness.</Text></Touch>
       )}
       {!photo && <Now open={open} />}
-      <Cards order={cardsOf(data, 'today')} of={TODAY}>
+      <Cards order={homeOf(data)} of={TODAY}>
         {{
           rings: (
             <Card style={styles.whole}>
@@ -273,6 +273,7 @@ export function Today({ open }: { open: Open }) {
           calories: <CaloriesCard open={open} />,
           weight: <WeightCard open={open} />,
           forecast: <ForecastCard open={open} />,
+          insights: <InsightsCard open={open} />,
           target: <TargetCard open={open} />,
           steps: (
             <Card style={styles.tile}>

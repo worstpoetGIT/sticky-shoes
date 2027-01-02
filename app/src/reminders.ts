@@ -1,16 +1,16 @@
 // Which notifications come in the next days, from what was planned. Sums only, so that it can be tested without a phone.
 import { dayId, dayStart, isGymDay, moveDay } from './calc.ts';
 import type { Data } from './data';
-import { AHEAD, together } from './foods.ts';
+import { isShake, AHEAD, together } from './foods.ts';
 import { aimOn, planOn, progress } from './gym.ts';
 import { menuOf, SLOTS, type Slot } from './menu.ts';
 import { span } from './activities.ts';
 import { insightOf, rangeOf } from './insights.ts';
-import { isShake } from './shake.ts';
+import { hoursOf, IN_A_DAY, thirstWords } from './thirst.ts';
 import { isLastOfMonth, toldOf, type Kept } from './stress.ts';
 
 /** When they come, in minutes after midnight */
-const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, water: 16 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60, stress: 21 * 60, stressweek: 9 * 60 };
+const TIMES = { gym: 15 * 60 + 30, breakfast: 8 * 60, lunch: 13 * 60, dinner: 19 * 60, weigh: 7 * 60 + 30, receipt: 10 * 60, stress: 21 * 60, stressweek: 9 * 60, /** Every hour, see thirst.ts */ water: 0 };
 export type Reminder = keyof typeof TIMES;
 /** What can be turned on and off. The three meals are one. */
 export const SWITCHES = [
@@ -19,7 +19,7 @@ export const SWITCHES = [
   { id: 'receipt', name: 'Workout Receipt', about: 'every Monday, for the week before', first: true, times: ['receipt'] },
   { id: 'stress', name: 'Stress report', about: 'every evening, and on the last one of a month for all of it', first: true, times: ['stress'] },
   { id: 'stressweek', name: 'Stress of the week', about: 'every Monday, for the week before', first: true, times: ['stressweek'] },
-  { id: 'water', name: 'Water', about: 'until you reached your goal', first: false, times: ['water'] },
+  { id: 'water', name: 'Water', about: 'every hour from 6:00 to 1:00 at night, until you reached your goal. Ignore it, and it gets rude.', first: false, times: ['water'] },
   { id: 'weigh', name: 'Weigh yourself', about: 'every Friday', first: true, times: ['weigh'] },
 ] as const satisfies { id: string; name: string; about: string; first: boolean; times: Reminder[] }[];
 export type Switch = (typeof SWITCHES)[number]['id'];
@@ -58,8 +58,25 @@ export function weekInShort(data: Data): string {
   return facts.length ? `${facts.join(', ')}.${headline ? ` ${headline}` : ''}` : '';
 }
 
+/** The water, every hour until the goal is reached. It begins with yesterday, whose last ones come after midnight. */
+function thirstOf({ settings, today, water }: Data, now: number): Notice[] {
+  if (!settings.water || !isOn(settings.reminders, 'water')) return [];
+  const drinks = (day: string) => water.filter((drink) => drink.day === day);
+  return Array.from({ length: DAYS + 1 }, (_, index) => moveDay(today, index - 1)).flatMap((day) => {
+    const own = drinks(day);
+    const left = settings.water - own.reduce((sum, { ml }) => sum + ml, 0);
+    // Whoever drank after midnight has heard it
+    if (left <= 0 || (day < today && drinks(today).length)) return [];
+    return hoursOf(day, own.map(({ time }) => time)).flatMap(({ minutes, ignored }) => {
+      const time = new Date(dayStart(day));
+      time.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+      return time.getTime() > now ? [{ id: `water-${day}-${minutes}`, kind: 'water' as const, ...thirstWords(day, minutes, ignored, left), time: time.getTime() / 1000 }] : [];
+    });
+  });
+}
+
 export function noticesOf(data: Data, now: number, written: Kept = {}): Notice[] {
-  const { settings, today, food, lifts, water, activity } = data;
+  const { settings, today, food, lifts, activity } = data;
   const { reminders } = settings;
   const found: Notice[] = [];
   for (let ahead = 0; ahead < WEEKS * 7; ahead++) {
@@ -91,15 +108,13 @@ export function noticesOf(data: Data, now: number, written: Kept = {}): Notice[]
       if (menu.some((meal) => meal.id === id) || (id !== 'dinner' && brunched)) continue;
       const due = dayStart(day).getTime() + timeOf(reminders, id) * 60_000;
       // Written down already, a little earlier
-      if (!eaten.some(({ id, time }) => time > due - AROUND && !isShake(id))) say(id, name, `What’s for ${name.toLowerCase()}? Tap to write it down.`);
+      if (!eaten.some((item) => item.time > due - AROUND && !isShake(item) && item.meal !== 'snacks')) say(id, name, `What’s for ${name.toLowerCase()}? Tap to write it down.`);
     }
     for (const { id, name, words, items, open, done } of menu) {
       if (done || (id !== 'dinner' && brunched)) continue;
       const kcal = items.length ? `${together(open).calories} kcal` : '';
       say(id satisfies Slot, name, [words, open.map((item) => item.name).join(', '), kcal].filter(Boolean).join(' · '));
     }
-    const drunk = water.reduce((sum, drink) => sum + (drink.day === day ? drink.ml : 0), 0);
-    if (settings.water && drunk < settings.water) say('water', 'Time for some water', 'A bottle now makes the rest of the day easier.');
     // Our app reads the watch about every 20 minutes, and then puts the numbers of the day in
     if (settings.watch !== 'none') {
       const { title, body } = ahead ? { title: 'Your stress today', body: 'The report of your day is ready.' } : toldOf(data, 'day', day, written);
@@ -116,7 +131,11 @@ export function noticesOf(data: Data, now: number, written: Kept = {}): Notice[]
     }
     if (week === 5 && !settings.weights?.[day]) say('weigh', 'Weigh yourself', 'After the toilet, before you eat or drink. Only the average counts.');
   }
-  return found.sort((a, b) => a.time - b.time).slice(0, MOST);
+  const thirst = thirstOf(data, now);
+  // What comes first counts. The water of later days is planned when our app wakes up next.
+  const first = (list: Notice[], most: number) => list.sort((a, b) => a.time - b.time).slice(0, most);
+  const others = first(found, MOST - Math.min(IN_A_DAY, thirst.length));
+  return first([...others, ...first(thirst, MOST - others.length)], MOST);
 }
 
 /** "Today 13:45", "Tomorrow 08:00", "Fri 07:30". `time` in seconds since 1970. */

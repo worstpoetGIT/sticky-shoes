@@ -35,3 +35,13 @@ test('the time of a scene in the wrap is never read back from its animation', ()
   // It may still be the end of the scene before: on 30 December 2026 the show raced through ten of them in a tenth of a second
   assert.doesNotMatch(readFileSync(join(import.meta.dirname, 'pages/Wrap.tsx'), 'utf8'), /duration:[^,]*\.value/);
 });
+
+test('two cards fit next to each other on every phone, however narrow', () => {
+  const code = readFileSync(join(import.meta.dirname, 'ui.tsx'), 'utf8');
+  const half = Number(/HALF = \{ width: '([\d.]+)%' \}/.exec(code)![1]);
+  assert.ok(half * 2 <= 98, 'there has to be a gap');
+  const grid = /\n  grid: \{(.*)\}/.exec(code)![1];
+  // A gap in points next to a width in percent: on a phone of 360 points it was a fifth of a point too much
+  assert.doesNotMatch(grid, /\b(gap|columnGap):/);
+  assert.match(grid, /justifyContent: 'space-between'/);
+});

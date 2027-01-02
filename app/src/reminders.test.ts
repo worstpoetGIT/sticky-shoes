@@ -70,7 +70,7 @@ test('a protein shake before dinner is no dinner', () => {
 
 test('water, weighing and the receipt', () => {
   const found = noticesOf(data({}), at(6));
-  assert.deepEqual(today(found).map(({ kind }) => kind), ['weigh', 'breakfast', 'lunch', 'gym', 'water', 'dinner', 'stress']);
+  assert.deepEqual(today(found).filter(({ kind }) => kind !== 'water').map(({ kind }) => kind), ['weigh', 'breakfast', 'lunch', 'gym', 'dinner', 'stress']);
   assert.deepEqual(found.filter(({ kind }) => kind === 'receipt').map(({ id }) => id).slice(0, 3), ['receipt-2026-12-28', 'receipt-2027-01-04', 'receipt-2027-01-11']);
   assert.equal(noticesOf(data({ reminders: only('receipt') }), at(6)).length, 8);
   assert.deepEqual(found.filter(({ kind }) => kind === 'weigh').map(({ id }) => id), ['weigh-2026-12-25'], 'only on Friday');
@@ -101,4 +101,6 @@ test('after a brunch nobody is asked for breakfast or lunch, only for dinner', (
   const brunch = { id: 'b', day: '2026-12-25', time: at(10, 30), name: 'Eggs and pancakes', calories: 900, meal: 'brunch' as const };
   assert.deepEqual(today(noticesOf(data({ reminders: only('meals') }, { food: [brunch] }), at(11))).map(({ kind }) => kind), ['dinner']);
   assert.deepEqual(today(noticesOf(data({ reminders: only('meals') }, { food: [{ ...brunch, meal: undefined }] }), at(11))).map(({ kind }) => kind), ['lunch', 'dinner']);
+  // A few nuts are no dinner
+  assert.deepEqual(today(noticesOf(data({ reminders: only('meals') }, { food: [{ ...brunch, time: at(18), meal: 'snacks' }] }), at(18, 15))).map(({ kind }) => kind), ['dinner']);
 });

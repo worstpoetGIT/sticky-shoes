@@ -17,6 +17,23 @@ check "the app runs" 'adb shell pidof $app >/dev/null'
 check "it did not crash" '! adb logcat -d | grep -qE "FATAL EXCEPTION|Fatal signal|ReactNativeJS.*(Error|TypeError)"'
 adb logcat -d > tried/log-opened.txt
 
+# Most people have no Pixel: other sizes, and three buttons at the bottom instead of a line
+bars=com.android.internal.systemui.navbar
+for phone in "samsung 1080x2340 480 threebutton" "xiaomi 1080x2400 440 threebutton" "small 720x1600 320 threebutton" "tiny 720x1280 360 gestural" "big 1440x3120 560 gestural"; do
+  read -r name size density buttons <<< "$phone"
+  adb shell am force-stop $app
+  adb shell wm size "$size"; adb shell wm density "$density"
+  for one in gestural threebutton; do adb shell cmd overlay disable $bars.$one; done
+  adb shell cmd overlay enable $bars.$buttons
+  sleep 3
+  adb logcat -c
+  adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
+  sleep 12
+  adb exec-out screencap -p > "tried/1-size-$name.png"
+  check "it runs on a phone like $name, $size" 'adb shell pidof $app >/dev/null && ! adb logcat -d | grep -qE "FATAL EXCEPTION|Fatal signal|ReactNativeJS.*(Error|TypeError)"'
+done
+adb shell wm size reset; adb shell wm density reset
+
 # The recording by itself, with the app closed and the screen off
 adb root >/dev/null; sleep 3
 adb shell am force-stop $app

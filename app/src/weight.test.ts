@@ -22,7 +22,7 @@ const plan = (all: Data) => planOf(all) as Plan;
 
 test('five kilos in six months is about 200 kcal a day less', () => {
   // At rest 1780, digesting 250, by moving 500
-  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, low: false, until: '2027-06-23', normal: { burn: 2530, move: 500, eat: 2320 }, gym: null });
+  assert.deepEqual(plan(data({})), { change: -5, months: 6, longer: false, low: false, guessed: false, until: '2027-06-23', normal: { burn: 2530, move: 500, eat: 2320 }, gym: null });
 });
 
 test('a gym day burns more, and half of that is there to be eaten', () => {
@@ -114,8 +114,10 @@ test('only what the watch measured counts, for each kind of day, and never a goa
   assert.deepEqual([plan(early).gym, eatGoal(early, 5)], [null, plan(early).normal.eat]);
   // One's own goal for gym days does not wait for that
   assert.equal(eatGoal({ ...early, settings: { ...early.settings, food: 2600, foodGym: 2700 } }, 5), 2700);
-  // And too few days of any kind are no plan at all
-  assert.match(planOf(data({}, { '2026-12-21': day(900), '2026-12-20': day(800) })) as string, /3 whole days/);
+  // With too few days of any kind a quiet day stands in for them, and it is said. Neither of the two is taken for a usual one.
+  const first = plan(data({}, { '2026-12-21': day(900), '2026-12-20': day(800) }));
+  assert.deepEqual([first.guessed, first.normal, found.guessed], [true, plan(data({}, {})).normal, false]);
+  assert.ok(first.normal.move < 500 && first.normal.eat < first.normal.burn);
 });
 
 test('no plan without a target, a body, or a healthy one', () => {

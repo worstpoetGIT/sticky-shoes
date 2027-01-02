@@ -247,9 +247,9 @@ const KINDS: Record<string, string> = {
 
 /** The first day of a wrap, in December, and its last one, in January */
 export const WRAP_FROM = 30;
-export const WRAP_UNTIL = 14;
+export const WRAP_UNTIL = 1;
 
-/** The year whose wrap can be seen: from the 30th of December up to and with the 14th of January. Null on all other days. */
+/** The year whose wrap can be seen: from the 30th of December up to and with the 1st of January. Null on all other days. */
 export function wrapNow(today: string): number | null {
   const [year, month, day] = today.split('-').map(Number);
   return month === 12 && day >= WRAP_FROM ? year : month === 1 && day <= WRAP_UNTIL ? year - 1 : null;

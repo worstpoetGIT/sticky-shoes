@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayStart } from './calc.ts';
+import { dayStart, hoursStood } from './calc.ts';
 import { phoneDay, type Walked } from './phoneDay.ts';
 
 const DAY = '2026-05-04';
@@ -22,6 +22,17 @@ test('a workout counts once, also when the phone counted steps in it', () => {
   // Lifting has no steps, but it is exercise
   const lift = phoneDay(DAY, [], [{ time: at(18) * 1000, end: at(19) * 1000, minutes: 60, calories: 210 }], 70, at(20));
   assert.deepEqual([lift.calories, lift.exercise, lift.minutes[0].slice(0, 3)], [210, 60, [1080, null, 3.5]]);
+});
+
+test('an hour with a workout is an hour stood, also with the phone on the bench', () => {
+  const gym = { time: at(18, 30) * 1000, end: at(19, 30) * 1000, minutes: 60, calories: 210 };
+  const day = phoneDay(DAY, walk(9, 5), [gym], 70, at(22));
+  assert.equal(day.stand, 3);
+  const hours = hoursStood(day.minutes, true);
+  assert.deepEqual([hours[9], hours[10], hours[18], hours[19], hours[20]], [1, null, 1, 1, null], 'the chart says the same');
+  assert.equal(hoursStood(day.minutes)[18], null, 'with a watch only steps count, as before');
+  // Steps in the same hour do not make two of it
+  assert.equal(phoneDay(DAY, walk(18, 5), [gym], 70, at(22)).stand, 2);
 });
 
 test('only what is of this day, and only until now', () => {

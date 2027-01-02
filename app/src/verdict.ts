@@ -4,11 +4,20 @@ import { MEALS, type MealName } from './foods.ts';
 
 /** So much of a day belongs to each meal */
 const SHARE = { breakfast: 0.25, lunch: 0.4, dinner: 0.35 };
+/** What snacks may have of a day. The meals give it up, and only on a day with snacks. */
+const SNACKS = 0.1;
 /**
  * The meals of a day, and what belongs to each. Brunch is breakfast and lunch in one, so it gets what belongs to both, and they are gone.
  * Whoever had one of them as well has a smaller brunch.
  */
 export function sharesOf(eaten: MealName[]): [MealName, number][] {
+  const meals = mealShares(eaten);
+  if (!eaten.includes('snacks')) return meals;
+  const less = meals.map(([name, share]): [MealName, number] => [name, share * (1 - SNACKS)]);
+  // Before dinner: that is the meal which can still make up for them
+  return [...less.slice(0, -1), ['snacks', SNACKS], ...less.slice(-1)];
+}
+function mealShares(eaten: MealName[]): [MealName, number][] {
   const had = (name: MealName) => eaten.includes(name);
   if (!had('brunch')) return [['breakfast', SHARE.breakfast], ['lunch', SHARE.lunch], ['dinner', SHARE.dinner]];
   const both = had('breakfast') && had('lunch');
@@ -18,8 +27,8 @@ export function sharesOf(eaten: MealName[]): [MealName, number][] {
   return all.map(([name, share]) => [name, share / sum]);
 }
 export type Is = 'little' | 'good' | 'much';
-/** Near the mark is on the mark */
-export const isIt = (kcal: number, aim: number): Is => (kcal < 0.75 * aim ? 'little' : kcal <= 1.15 * aim ? 'good' : 'much');
+/** Near the mark is on the mark. Nobody has too few snacks. */
+export const isIt = (kcal: number, aim: number, meal?: MealName): Is => (meal !== 'snacks' && kcal < 0.75 * aim ? 'little' : kcal <= 1.15 * aim ? 'good' : 'much');
 
 /** Lists of different length, so that it takes long until the same words come together again */
 const LITTLE = [

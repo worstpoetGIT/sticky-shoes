@@ -1,6 +1,6 @@
 // The fields of Goals and Settings, which someone new also gets one after the other
 import { Fragment, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { dayStart, type Profile, type RingGoals } from '../calc';
 import { useData, type Settings } from '../data';
 import { Text } from '../Text';
@@ -33,8 +33,10 @@ const OTHER_GOALS = [
 export function Goal({ name, unit, step, most, tint, value, onChange }: {
   name: string; unit: string; step: number; most: number; tint: string; value: number; onChange: (value: number) => void;
 }) {
+  // On a narrow phone the number needs the room
+  const narrow = useWindowDimensions().width < 375;
   const press = (sign: string, next: number) => (
-    <Touch name={`${name} ${sign}`} onPress={() => onChange(Math.min(most, Math.max(0, next)))} style={styles.step}>
+    <Touch name={`${name} ${sign}`} onPress={() => onChange(Math.min(most, Math.max(0, next)))} style={[styles.step, narrow && styles.slim]}>
       <Text style={styles.sign}>{sign}</Text>
     </Touch>
   );
@@ -113,7 +115,7 @@ export function AboutYou({ settings: { profile }, change }: Edit) {
         <Card key={key}>
           <Label>{name}</Label>
           {key === 'born' ? <Year value={profile.born} onDone={(born) => about({ born })} /> : (
-            <NumberField decimal={key === 'weight'} value={profile[key]} most={most} onDone={(value) => about({ [key]: value })} />
+            <NumberField decimal value={profile[key]} most={most} onDone={(value) => about({ [key]: value })} />
           )}
         </Card>
       ))}
@@ -202,9 +204,10 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 5 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   step: { width: 32, height: 38, alignItems: 'center', justifyContent: 'center' },
+  slim: { width: 24 },
   sign: { color: color.text, fontSize: 24, lineHeight: 28, fontWeight: '600' },
-  value: { flexDirection: 'row', alignItems: 'center' },
-  number: { width: 56, fontSize: 19, fontWeight: '700', textAlign: 'center' },
+  value: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  number: { width: 56, flexShrink: 1, fontSize: 19, fontWeight: '700', textAlign: 'center' },
   unit: { color: color.dim, fontSize: 13 },
   amount: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   many: { minWidth: 44, fontSize: 24, fontWeight: '700', paddingVertical: 0 },

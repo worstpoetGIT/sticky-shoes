@@ -171,7 +171,7 @@ function Tiles({ list }: { list: List }) {
     {removed.length > 0 && (
       <View style={styles.rows}>
         {removed.map((id) => (
-          <View key={id} style={[styles.tile, styles.removed, { width: (width - GAP) / 2 }]}>
+          <View key={id} style={[styles.tile, styles.removed, { width: Math.floor((width - GAP) / 2) }]}>
             <Sign plus name={`Add ${cards[id].name}`} onPress={() => putBack(id)} />
             <View style={styles.title}><CardTitle shape={cards[id].shape} tint={cards[id].tint}>{cards[id].name}</CardTitle></View>
           </View>

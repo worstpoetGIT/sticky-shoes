@@ -110,3 +110,9 @@ test('a minute is exercise from the steps on from which the watch counts it, or 
   assert.deepEqual([lifted(4, 130), lifted(5, 130), lifted(20, 121)].map((minutes) => summary(minutes, 30).exercise), [0, 5, 0]);
   assert.equal(summary([...lifted(3, 130), ...lifted(3, 130).map(([at, ...rest]): Minute => [at + 10, ...rest])], 30).exercise, 0, 'not in a row');
 });
+
+test('a height with decimals counts as it is, and only the watch gets whole centimetres', () => {
+  const tall = (height: number) => ({ born: 1990, height, weight: 70, sex: 'male' as const });
+  assert.ok(restingCalories(tall(177.8), 2026)! > restingCalories(tall(177), 2026)!);
+  assert.deepEqual([wearerOf(tall(177.8), 2026)!.height, wearerOf(tall(177.25), 2026)!.height], [178, 177]);
+});

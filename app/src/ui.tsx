@@ -27,7 +27,7 @@ export const Cell = ({ width, children }: { width: number } & Inside) => (
 export const Card = ({ children, style }: Inside & Style) => <View style={[styles.card, style]}>{children}</View>;
 export function Grid({ children }: Inside) {
   const photo = useContext(InPhoto);
-  return <View style={styles.grid}>{photo ? Children.map(children, (card) => card && <Cell width={photo.cell}>{card}</Cell>) : children}</View>;
+  return <View style={photo ? styles.cells : styles.grid}>{photo ? Children.map(children, (card) => card && <Cell width={photo.cell}>{card}</Cell>) : children}</View>;
 }
 export const Label = ({ children }: Inside) => <Text style={styles.label}>{children}</Text>;
 export const Note = ({ children }: Inside) => <Text style={styles.note}>{children}</Text>;
@@ -219,12 +219,12 @@ export const Toggle = ({ title, about, on, onChange }: { title: string; about: s
 );
 
 /** Words next to each other, of which one is chosen */
-export const Choice = <T extends string>({ options, chosen, onChoose }: { options: readonly T[]; chosen: T; onChoose: (option: T) => void }) =>
+export const Choice = <T extends string>({ options, names, chosen, onChoose }: { options: readonly T[]; names?: Record<T, string>; chosen: T; onChoose: (option: T) => void }) =>
   useContext(InPhoto) ? null : (
     <View style={styles.choice}>
       {options.map((option) => (
         <Touch key={option} onPress={() => onChoose(option)} style={styles.option}>
-          <Text style={[styles.optionText, option === chosen && styles.chosen]}>{option}</Text>
+          <Text style={[styles.optionText, option === chosen && styles.chosen]}>{names?.[option] ?? option}</Text>
         </Touch>
       ))}
     </View>
@@ -256,27 +256,32 @@ export function Words({ value, onDone, placeholder, most }: { value: string; onD
   return <Field value={text} onChangeText={setText} onBlur={done} placeholder={placeholder} maxLength={most} multiline submitBehavior="blurAndSubmit" />;
 }
 
-/** A number that is kept when typing ends */
+/** A number that is kept when typing ends, and also when the field goes away in the middle of it */
 export function NumberField({ value, onDone, most = 99_999, plain = false, decimal = false, style }: {
   value: number;
   onDone: (value: number) => void;
   most?: number;
   /** Without a thousands separator, for years */
   plain?: boolean;
-  /** Two digits behind the point, for kilos: kept as the scales say it */
+  /** Two digits behind the point, for kilos and centimetres: kept as they were measured */
   decimal?: boolean;
   style?: TextInputProps['style'];
 }) {
   const [typed, setTyped] = useState<string | null>(null);
+  const now = useRef(() => {});
+  now.current = () => {
+    const number = Math.min(most, Math.round((Number(typed ?? value) || 0) * 100) / 100);
+    if (typed !== null && number !== value) onDone(number);
+  };
+  useEffect(() => () => now.current(), []);
   return (
     <Field
       value={typed ?? (plain ? String(value || '') : value.toLocaleString('en'))}
       onFocus={() => setTyped(value ? String(value) : '')}
       onChangeText={(text) => setTyped(decimal ? text.replace(',', '.').replace(/[^\d.]/g, '') : text.replace(/\D/g, ''))}
       onBlur={() => {
-        const number = Math.min(most, Math.round((Number(typed ?? value) || 0) * 100) / 100);
+        now.current();
         setTyped(null);
-        if (number !== value) onDone(number);
       }}
       selectTextOnFocus
       keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
@@ -296,7 +301,10 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: color.text },
   fact: { color: color.text, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unit: { color: color.dim, fontSize: 13, fontWeight: '400' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  // Two halves are 97 % of the page, and the gap is the rest, on every phone. With a gap of 10 points the second card fell into the next
+  // row on all phones that are only 360 points wide.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  cells: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   row: { flexDirection: 'row' },
   headline: { flexShrink: 1 },
   share: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },

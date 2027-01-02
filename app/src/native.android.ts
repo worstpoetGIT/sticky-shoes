@@ -4,6 +4,7 @@ import type { ComponentType, Ref } from 'react';
 import type { ViewProps } from 'react-native';
 import type { StickyCore } from './core';
 
+export type Touch = 'knock' | 'brush' | 'drop';
 /** What only the Android edition has, see Track.kt */
 type OnAndroid = {
   trackStart(): Promise<void>;
@@ -12,6 +13,8 @@ type OnAndroid = {
   trackTake(): [number, number, number | null, number, number][];
   /** Puts a picture or a video into the photos */
   keepFile(address: string): Promise<void>;
+  /** What the finger feels on the dock, see Touch.kt */
+  touch(name: Touch): void;
   batteryFree(): boolean;
   batteryAllow(): void;
   addListener(event: 'fixes', tell: () => void): { remove(): void };
@@ -48,6 +51,8 @@ export const native = new Proxy({} as StickyCore & OnAndroid, {
 });
 /** The dock of iOS 26. Everyone else gets the bar of Footer.tsx. */
 export const NativeDock = (_: { style?: object; selected: number; onChoose: (event: { nativeEvent: { index: number } }) => void }) => null;
+/** What lies behind it, blurred and bent, see Glass.kt */
+export const NativeGlass: ComponentType<ViewProps> | null = requireNativeView<ViewProps>('StickyCore', 'Glass');
 /** Films what is inside of it. `record` gives the address of the video, see FilmView.swift and FilmView.kt. */
 export type Filming = { record(seconds: number, name: string): Promise<string> };
 export const NativeFilm = requireNativeView<ViewProps & { ref?: Ref<Filming> }>('StickyCore', 'Film') as ComponentType<ViewProps & { ref?: Ref<Filming> }>;

@@ -13,7 +13,7 @@ import type { Plan } from './places';
 import { thinned, zonesOf, type Zones } from './zones';
 import { has, idsOf, note, noted, readAll, readOne, sendRoutes, watchActivities, wipe, write, type Kind } from './db';
 import { nutrientsOf, type Eaten, type Meal, type MealName } from './foods';
-import { MOST_SCOOPS, scoopOf, shakeId, shakeWith } from './shake';
+import { MOST_SCOOPS, scoopOf, scoopsTyped, shakeId, shakeWith, type Scoop } from './shake';
 import { learned, mondayOf } from './learn';
 import type { GymAims, GymPlan } from './gym';
 import type { Lifts, LiftSet } from './lifts';
@@ -108,6 +108,8 @@ export type Settings = {
   /** The goals for moving were chosen, so our app does not learn them */
   keepMove?: true;
   bottle: number;
+  /** One scoop of protein powder. Not there: see shake.ts. */
+  scoop?: Scoop;
   profile: Profile;
   target: Target;
   /** Kilos by day, as weighed */
@@ -241,6 +243,15 @@ export function setScoops(scoops: number) {
   if (scoops < 1) return old && remove('food', old.id);
   if (scoops > MOST_SCOOPS) return;
   save('food', shakeId(data.today), { ...(old ? { day: old.day, time: old.time } : stamp()), ...shakeWith(scoopOf(data), scoops), ...(old?.meal && { meal: old.meal }) });
+}
+/** Of the powder that somebody has. The shake of today follows, the days before stay as they were. */
+export function setScoop(scoop: Scoop) {
+  saveSettings({ scoop });
+  for (const { id, ...item } of data.food.filter(({ day }) => day === data.today)) {
+    const scoops = id === shakeId(data.today) ? null : scoopsTyped(item.name);
+    if (id === shakeId(data.today)) setScoops(item.scoops ?? 1);
+    else if (scoops) save('food', id, { ...item, calories: Math.round(scoop.calories * scoops), protein: Math.round(scoop.protein * scoops) });
+  }
 }
 export const saveLifts = (day: string, sets: LiftSet[]) =>
   save('activity', LIFTS + day, sets.length ? ({ day, sets } satisfies Lifts) : null);

@@ -79,21 +79,28 @@ export const proteinGoal = (kilos: number) => Math.round((kilos * 1.6) / 10) * 1
 /** One's own, else by the weight */
 export const proteinOf = ({ protein, profile }: { protein?: number; profile: { weight: number } }) => protein || proteinGoal(profile.weight);
 
-export const MEALS = ['breakfast', 'brunch', 'lunch', 'dinner'] as const;
+export const MEALS = ['breakfast', 'brunch', 'lunch', 'dinner', 'snacks'] as const;
 export type MealName = (typeof MEALS)[number];
-/** When the notifications of these come. Brunch has none: it is whenever somebody says so. */
-export type MealTimes = Record<Exclude<MealName, 'brunch'>, number>;
+/** Those that the clock knows. Brunch and snacks are whenever somebody says so. */
+export type ByClock = Exclude<MealName, 'brunch' | 'snacks'>;
+/** When the notifications of these come */
+export type MealTimes = Record<ByClock, number>;
 /** So long before its notification a meal begins */
 export const AHEAD = 90;
 /** After midnight it still belongs to dinner */
 const MORNING = 4 * 60;
 /** Which meal it is by the clock. `minute` after midnight. */
-export function mealAt(minute: number, times: MealTimes): Exclude<MealName, 'brunch'> {
+export function mealAt(minute: number, times: MealTimes): ByClock {
   if (minute < MORNING) return 'dinner';
   return (['lunch', 'dinner'] as const).findLast((name) => minute >= times[name] - AHEAD) ?? 'breakfast';
 }
-type Logged = { time: number; meal?: MealName };
-/** So close to a brunch, whatever has no meal of its own was part of it: a shake, or a recipe of Yum Yum */
+type Logged = { time: number; meal?: MealName; id?: string; name?: string };
+/** What the entry of the button for scoops begins with, see shake.ts */
+export const SHAKE = 'shake-';
+const WHEY = /^(\d+\s*(scoops?|g)\s+(of\s+)?)?(whey( protein)?( isolate| concentrate)?( shake| powder)?|protein (shake|powder))( with [\w ]+)?(, \d+ scoops)?$/i;
+/** A protein shake is no meal, also when somebody wrote it down as one: it counts for the day, and for no breakfast, lunch or dinner */
+export const isShake = ({ id, name }: { id?: string; name?: string }) => !!id?.startsWith(SHAKE) || WHEY.test(name?.trim() ?? '');
+/** So close to a brunch, whatever has no meal of its own was part of it, like a recipe of Yum Yum */
 const AT_TABLE = 2 * 60 * 60_000;
 /** Which meal each of these was: as somebody said, else by the clock. All of one day. */
 export function mealsIn<T extends Logged>(food: T[], times: MealTimes): (item: T) => MealName {
@@ -116,13 +123,14 @@ export function eatenAt(meal: MealName, now: number, times: MealTimes): number {
   const date = new Date(now);
   const minute = date.getHours() * 60 + date.getMinutes();
   const clock = mealAt(minute, times);
-  if (meal === clock || (meal === 'brunch' && clock !== 'dinner')) return now;
+  if (meal === clock || meal === 'snacks' || (meal === 'brunch' && clock !== 'dinner')) return now;
   const usual = new Date(now);
   usual.setHours(0, meal === 'brunch' ? (times.breakfast + times.lunch) / 2 : times[meal], 0, 0);
   return Math.min(now, usual.getTime());
 }
-/** What was eaten on a day, as its meals: only those there were */
-export function mealsOf<T extends Logged>(food: T[], times: MealTimes): { name: MealName; items: T[] }[] {
+/** What was eaten on a day, as its meals: only those there were, and without the shakes */
+export function mealsOf<T extends Logged>(all: T[], times: MealTimes): { name: MealName; items: T[] }[] {
+  const food = all.filter((item) => !isShake(item));
   const nameOf = mealsIn(food, times);
   return MEALS.map((name) => ({ name, items: food.filter((item) => nameOf(item) === name) })).filter(({ items }) => items.length);
 }
